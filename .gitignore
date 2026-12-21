@@ -1,0 +1,35 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# Pilot pack from the organisers (contains synthetic customer names/phones)
+dellivery_pack/
+
+# Private walkthrough notes
+.notes/
+
+# Raw TMS probe output (sandbox data)
+scripts/probe_output/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node / frontend build
+node_modules/
+frontend/dist/
+
+# Eval run outputs (the summary report in docs/ is committed)
+eval/reports/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
