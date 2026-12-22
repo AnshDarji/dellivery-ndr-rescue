@@ -37,7 +37,8 @@ const howrah = () => { const T = 74, E = 168, top = (x: number) => { const a = M
   for (let x = -156, i = 0; x <= 156; x += 24, i++) o += line(x, 30, x, top(x)) + (x < 156 ? (x < 0 ? line(x, 30, x + 24, top(x + 24)) : line(x, top(x), x + 24, 30)) : '')
   return o + rect(-176, 22, 352, 8, D) + [-T, T].map(x => rect(x - 5, 0, 10, 110, A) + rect(x - 11, 0, 22, 14, B)).join('') }
 
-export const van = `<g class="van"><path d="M-46 -8V-40h52v32zM6 -8V-33h17l14 14v11z" fill="#fff"/><path d="M12 -20v-8h9l8 8z" fill="#cfe0f5"/><path d="M-46 -22H6" stroke="#f26a2e" stroke-width="5"/><circle cx="-28" cy="-7" r="7.500" fill="#1a1d2e"/><circle cx="20" cy="-7" r="7.500" fill="#1a1d2e"/><circle cx="-28" cy="-7" r="2.500" fill="#fff"/><circle cx="20" cy="-7" r="2.500" fill="#fff"/></g>`
+const wheel = (x: number) => `<g transform="translate(${x} -7)"><g class="wheel"><circle r="7.5" fill="#1a1d2e"/><path d="M0-5V5M-5 0H5" stroke="#fff" stroke-width="1.5"/><circle r="2.2" fill="#ffc93c" stroke="none"/></g></g>`
+export const van = `<g class="van"><path class="wind" d="M-54 -34h-16M-56 -24h-26M-54 -14h-14"/><path d="M-46 -8V-40h52v32zM6 -8V-33h17l14 14v11z" fill="#fff"/><path d="M12 -20v-8h9l8 8z" fill="#cfe0f5"/><path d="M-46 -22H6" stroke="#f26a2e" stroke-width="5"/>${wheel(-28)}${wheel(20)}</g>`
 
 const delhi = () => `<g transform="translate(-66 0)">${qutub()}</g><g transform="translate(30 0)">${indiaGate()}</g>`
 export interface Stop { city: string; draw: () => string; tone: number; size: number; says: string }

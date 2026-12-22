@@ -2,6 +2,11 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — Gold, and a truck that drives as you scroll
+Buttons, ticks and highlights are gold now; orange still means a problem and nothing else. Scrolling down drives the truck forward over the globe, scrolling up reverses it. When the globe is out of view the truck continues on a small road at the top, where each part of the page is a parcel that turns from orange to gold.
+
+**What went wrong first:** the first version dropped to 26 frames a second on a processor slowed down four times, because it changed a style on the whole page in every frame and kept turning a globe nobody could see. It now touches only the truck, and only while it moves: 60 frames a second in the same test. With "reduce motion" switched on, the globe and the wheels stay still.
+
 ## 23 Dec — Final design, and a gap it exposed
 **What changed:** the whole site was rebuilt in one approved design. Orders, Results and Tests are now separate pages in plain words, and "Try it as a customer" on the landing page is the live agent. Seven Indian landmarks stand on a turning globe; each city's failed parcel is booked as the van passes.
 

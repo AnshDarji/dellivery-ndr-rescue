@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { LANGUAGES, REASONS, call, day, why } from './api'
 import { ChatBox, Progress, useChat } from './Chat'
 import { Globe } from './Globe'
+import { Road } from './Road'
 import { City, Header, Icon, type IconName, Lab, Tick } from './parts'
 
 /** Tomorrow, or Monday when tomorrow is a Sunday: the same rule the agent follows. */
@@ -20,6 +21,7 @@ export function Landing() {
   return (
     <div className="landing">
       <Header />
+      <Road />
       <main>
         <section className="hero">
           <h1>Failed delivery? <em>Fixed in one chat.</em></h1>
@@ -31,12 +33,12 @@ export function Landing() {
         <ul className="facts wrap">{FACTS.map(([icon, title, detail]) => <li key={title}><Icon name={icon} /><div><b>{title}</b><span>{detail}</span></div></li>)}</ul>
         <How />
         <Try />
-        <section className="box wide">
+        <section className="box wide" id="test">
           <h2>One order, one delivery</h2>
           <p className="lead">Courier systems sometimes fail in the middle of a booking. Simple software tries again and sends a second van. In our tests, we never did.</p>
           <Lab />
         </section>
-        <section className="box wide end">
+        <section className="box wide end" id="end">
           <h2>Each returned parcel costs a brand ₹150 to ₹200</h2>
           <p className="lead">One quick message can save the delivery.</p>
           <a className="button main" href="#try">Try the chat</a>
