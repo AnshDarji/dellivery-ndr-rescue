@@ -1,0 +1,179 @@
+"""Dellivery TMS client. Behaviour it relies on is measured in docs/tms-notes.md.
+
+Every write carries a key derived from (tenant, ndr_id, action) only. The body is left out on
+purpose: the TMS replays a repeated key, so one NDR can never get two bookings from us.
+Exceptions carry error codes, never request bodies, so addresses cannot leak into logs.
+"""
+
+import hashlib
+import random
+import threading
+from collections import deque
+
+import httpx
+
+from .clock import SystemClock
+
+
+class TmsError(Exception):
+    def __init__(self, code: str, status: int | None = None):
+        super().__init__(f"{code} (HTTP {status})" if status else code)
+        self.code, self.status = code, status
+
+
+class TmsRejected(TmsError):
+    """The TMS refused the request (4xx), so nothing was changed."""
+
+
+class TmsOptedOut(TmsRejected):
+    """409: this customer opted out. Send them nothing more."""
+
+
+class TmsUnavailable(TmsError):
+    """Retries ran out. For a write, the outcome is unknown until the shipment is re-read."""
+
+
+class RateLimiter:
+    """At most `limit` calls in any `window` seconds. Share one instance per API key."""
+
+    def __init__(self, clock, limit: int = 30, window: float = 60.0):
+        self.clock, self.limit, self.window = clock, limit, window
+        self._calls: deque[float] = deque()
+        self._lock = threading.Lock()
+
+    def try_acquire(self) -> float:
+        """Take a slot and return 0, or return the seconds until one frees up."""
+        with self._lock:
+            now = self.clock.monotonic()
+            while self._calls and now - self._calls[0] >= self.window:
+                self._calls.popleft()
+            if len(self._calls) < self.limit:
+                self._calls.append(now)
+                return 0.0
+            return self.window - (now - self._calls[0]) + 0.01
+
+
+def idempotency_key(tenant: str, ndr_id: str, action: str) -> str:
+    return "ndr-" + hashlib.sha256("\x1f".join((tenant, ndr_id, action)).encode()).hexdigest()[:40]
+
+
+class TmsClient:
+    MAX_ATTEMPTS = 5
+
+    def __init__(self, base_url: str, api_key: str, tenant: str, *, clock=None, limiter=None,
+                 transport: httpx.BaseTransport | None = None, max_wait: float = 75.0):
+        self.tenant = tenant
+        self.clock = clock or SystemClock()
+        self.limiter = limiter or RateLimiter(self.clock)
+        self.max_wait = max_wait  # seconds one call may spend waiting; must exceed one rate-limit window
+        self._http = httpx.Client(base_url=base_url, transport=transport, timeout=15,
+                                  headers={"Authorization": f"Bearer {api_key}"})
+
+    # --- reads ---
+    def list_ndrs(self, status: str = "open", per_page: int = 50):
+        page = 1
+        while page:
+            body = self._call("GET", "/v1/ndr", params={"status": status, "page": page, "per_page": per_page})
+            yield from body["data"]
+            page = body.get("next_page")
+
+    def shipment(self, awb: str) -> dict:
+        return self._call("GET", f"/v1/shipments/{awb}")
+
+    def pincode_ok(self, pincode: str) -> bool:
+        body = self._call("GET", f"/v1/pincodes/{pincode}")
+        return bool(body.get("valid") and body.get("serviceable"))
+
+    # --- writes ---
+    def reattempt(self, ndr_id: str, awb: str, date: str, slot: str) -> dict:
+        def applied(s):
+            # Match date and slot too: someone else's booking must not be reported as ours.
+            booked = str(s.get("next_attempt"))
+            return s.get("status") == "REATTEMPT_SCHEDULED" and date in booked and slot in booked
+        return self._write(ndr_id, awb, "reattempt", {"date": date, "slot": slot, "note": "customer chat"}, applied)
+
+    def update_address(self, ndr_id: str, awb: str, address: dict) -> dict:
+        def applied(s):
+            now = s.get("address") or {}
+            return all(now.get(k) == address[k] for k in ("line1", "landmark", "pincode"))
+        return self._write(ndr_id, awb, "address", address, applied)
+
+    def switch_to_prepaid(self, ndr_id: str, awb: str) -> dict:
+        return self._write(ndr_id, awb, "payment-mode", {"mode": "prepaid"}, lambda s: bool(s.get("payment_link")))
+
+    def return_to_origin(self, ndr_id: str, awb: str, reason: str) -> dict:
+        return self._write(ndr_id, awb, "rto", {"reason": reason}, lambda s: s.get("status") == "RTO_CONFIRMED")
+
+    def opt_out(self, ndr_id: str, awb: str) -> dict:
+        return self._write(ndr_id, awb, "opt-out", {}, lambda s: s.get("opted_out") is True)
+
+    def _write(self, ndr_id, awb, action, body, applied) -> dict:
+        key = idempotency_key(self.tenant, ndr_id, action)
+        try:
+            return self._call("POST", f"/v1/shipments/{awb}/{action}", json=body, headers={"Idempotency-Key": key})
+        except TmsUnavailable:
+            # A failed response does not prove a failed write, so look before reporting.
+            shipment = self.shipment(awb)
+            if applied(shipment):
+                return shipment
+            raise
+
+    def _call(self, method: str, path: str, **kwargs) -> dict:
+        waited, code, status = 0.0, "NO_RESPONSE", None
+
+        def wait(seconds: float) -> bool:
+            nonlocal waited
+            if waited + seconds > self.max_wait:
+                return False
+            waited += seconds
+            self.clock.sleep(seconds)
+            return True
+
+        for attempt in range(self.MAX_ATTEMPTS):
+            while delay := self.limiter.try_acquire():
+                if not wait(delay):
+                    raise TmsUnavailable("RATE_LIMITED")
+            try:
+                resp = self._http.request(method, path, **kwargs)
+            except httpx.TransportError:
+                resp, code, status = None, "NO_RESPONSE", None
+            if resp is not None:
+                status = resp.status_code
+                try:
+                    body = resp.json()
+                except ValueError:
+                    body = None
+                if status < 300 and isinstance(body, dict):
+                    return body
+                code = _error_code(body)
+                if status == 409 and code == "OPTED_OUT":
+                    raise TmsOptedOut(code, status)
+                if 400 <= status < 500 and status != 429:
+                    raise TmsRejected(code, status)
+            if attempt == self.MAX_ATTEMPTS - 1:
+                break
+            if status == 429:
+                delay = _retry_after(resp) + 0.5
+            else:
+                delay = min(8.0, 0.5 * 2**attempt) + random.random() * 0.3
+            if not wait(delay):
+                break
+        raise TmsUnavailable(code, status)
+
+
+def _retry_after(resp: httpx.Response) -> float:
+    try:
+        return max(0.0, float(resp.headers.get("Retry-After", 5)))
+    except ValueError:
+        return 5.0
+
+
+def _error_code(body) -> str:
+    """Find the code whether it is top level or nested under "error"."""
+    if isinstance(body, dict):
+        for candidate in (body.get("code"), body.get("error")):
+            if isinstance(candidate, dict):
+                candidate = candidate.get("code")
+            if isinstance(candidate, str):
+                return candidate
+    return "UNKNOWN"
