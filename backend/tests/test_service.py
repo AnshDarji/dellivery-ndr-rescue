@@ -77,6 +77,22 @@ def test_crash_after_the_tms_write_is_finished_later_without_a_second_booking(se
     assert fake.events("AWB9") == ["REATTEMPT_SCHEDULED"] and row(service, cid).state == "done"
 
 
+def test_after_a_crash_the_customer_is_answered_at_once(service, fake, monkeypatch):
+    cid = begin(service)
+    service.receive(cid, "tomorrow morning")
+    store, free = service._store, service._free
+    monkeypatch.setattr(service, "_store", lambda *a: (_ for _ in ()).throw(RuntimeError("server died")))
+    monkeypatch.setattr(service, "_free", lambda lease: None)  # a dead server frees nothing
+    with pytest.raises(RuntimeError):
+        service.receive(cid, "yes")
+    monkeypatch.setattr(service, "_store", store)
+    monkeypatch.setattr(service, "_free", free)
+    service.after_restart()
+    replies = service.receive(cid, "yes")  # they send it again, and hear the answer to the first one
+    assert len(replies) == 1 and "booked" in replies[0]
+    assert fake.events("AWB9") == ["REATTEMPT_SCHEDULED"]
+
+
 def test_many_workers_book_once(service, fake):
     cid = begin(service)
     service.receive(cid, "tomorrow morning")

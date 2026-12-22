@@ -21,6 +21,9 @@ from .clock import SystemClock
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
+PINCODE_SECONDS = 3600
+
+
 class TmsError(Exception):
     def __init__(self, code: str, status: int | None = None):
         super().__init__(f"{code} (HTTP {status})" if status else code)
@@ -98,6 +101,7 @@ class TmsClient:
         self.limiter = limiter or RateLimiter(self.clock)
         self.reserve = reserve  # set for polling, see RateLimiter
         self.max_wait = max_wait  # seconds one call may spend waiting; must exceed one rate-limit window
+        self._pincodes: dict[str, tuple[bool, float]] = {}  # answers we already have, and when we got them
         self.log = lambda **call: None  # told about every write, see with_log
         self._http = httpx.Client(base_url=base_url, transport=transport, timeout=15,
                                   headers={"Authorization": f"Bearer {api_key}"})
@@ -136,8 +140,14 @@ class TmsClient:
         return self._call("GET", f"/v1/shipments/{awb}")
 
     def pincode_ok(self, pincode: str) -> bool:
+        """Remembered for an hour: with 30 calls a minute, asking twice makes someone else wait."""
+        known, asked_at = self._pincodes.get(pincode, (False, -PINCODE_SECONDS))
+        if self.clock.monotonic() - asked_at < PINCODE_SECONDS:
+            return known
         body = self._call("GET", f"/v1/pincodes/{pincode}")
-        return bool(body.get("valid") and body.get("serviceable"))
+        ok = bool(body.get("valid") and body.get("serviceable"))
+        self._pincodes[pincode] = ok, self.clock.monotonic()
+        return ok
 
     # --- writes ---
     def reattempt(self, ndr_id: str, awb: str, date: str, slot: str, correction: int = 0, note: str = "customer chat") -> dict:

@@ -85,7 +85,10 @@ if __name__ == "__main__":
     states = {"depth": 3, "states": sum(w["states"] for w in walks), "steps_tried": sum(w["steps_tried"] for w in walks),
               "violations": sum(len(w["violations"]) for w in walks)}
     report = {"made_on": str(dt.date.today()), "chats": sample, "messages": messages, "reader": who, "checker": states}
-    (ROOT / "backend/ndr_agent/report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+    path = ROOT / "backend/ndr_agent/report.json"
+    if path.exists() and (crash := json.loads(path.read_text(encoding="utf-8")).get("crash")):
+        report["crash"] = crash  # made by eval/crash_test.py
+    path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
 
     ours, simple = broken["ours"], broken["simple"]
     text = f"""# Evaluation report

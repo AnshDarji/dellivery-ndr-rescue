@@ -6,6 +6,7 @@ interface Score { right: number; total: number }
 interface Report {
   chats?: { all: Score; by_language: Record<string, Score> }
   messages?: Record<string, { right: number; missed: number; wrong: number }>; reader?: string
+  crash?: { chats: number; kills: number; seconds: number; exactly_right: number; booked_twice: number }
   checker?: { states: number; depth: number; violations: number }
 }
 
@@ -14,7 +15,7 @@ export function Proof() {
   const [report, setReport] = useState<Report>({})
   const [error, setError] = useState('')
   useEffect(() => { call<Report>('/quality').then(setReport, e => setError(why(e))) }, [])
-  const { chats, checker, messages } = report
+  const { chats, checker, crash, messages } = report
   return (
     <>
       <Scene />
@@ -30,6 +31,7 @@ export function Proof() {
           <h2>Other tests</h2>
           <ul className="tests">
             {chats && <li><strong>{chats.all.right} of {chats.all.total}</strong><span>sample chats ended with the right booking. We knew these chats while building, so they do not show how well we understand new people.</span></li>}
+            {crash && <li><strong>{crash.exactly_right} of {crash.chats}</strong><span>chats ended with the right booking while we killed our own server {crash.kills} times in {crash.seconds} seconds and one courier call in four failed. {crash.booked_twice === 0 ? 'Nobody was booked twice.' : `${crash.booked_twice} were booked twice.`} The courier system here is our copy.</span></li>}
             {checker && <li><strong>{checker.states.toLocaleString('en-IN')}</strong><span>situations tried by a program, up to {checker.depth} steps long. {checker.violations === 0 ? 'It never broke a safety rule.' : `${checker.violations} safety rules were broken.`}</span></li>}
             {messages && <li><strong>{messages.all.right} of {messages.all.right + messages.all.missed + messages.all.wrong}</strong><span>messy new messages understood the first time. For the other {messages.all.missed} we asked again. We read {messages.all.wrong || 'none'} wrongly, and nothing is saved without a yes.</span></li>}
           </ul>

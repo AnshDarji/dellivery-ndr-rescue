@@ -109,6 +109,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if background:
+            service.after_restart()
             worker.start()
         yield
         worker.stop()

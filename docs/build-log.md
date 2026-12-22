@@ -2,6 +2,15 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec, night — We killed our own server three times, and found four frozen customers
+We ran 36 chats at once with a courier system that fails one call in four, and killed the server in the middle. Good news: nobody was booked twice and nobody was told "booked" when it was not. Bad news: 4 of 36 customers got no answer for up to five minutes. Their chat was still leased to the dead server.
+
+**Why the lease is that long:** one message may have to wait for the courier system several times, and two workers must never handle the same chat. **What we changed:** there is only one server process, so any lease found at startup belongs to a dead one. It is freed at once. And when the customer sends the message again, they now hear the answer to the first one too, instead of silence.
+
+`eval/crash_test.py` repeats this with 60 chats: 60 of 60 end with exactly the right booking.
+
+**Also:** a pincode is now asked once an hour, not every time. With 30 courier calls a minute, asking twice makes someone else wait.
+
 ## 23 Dec, night — Three features from reading how others fight failed deliveries
 We read what courier and voice companies write about this problem. Three things came up again and again: bad addresses, customers who never answer a message, and systems that fail in the middle.
 

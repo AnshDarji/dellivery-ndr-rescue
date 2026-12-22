@@ -100,5 +100,13 @@
   "states": 6670,
   "steps_tried": 23324,
   "violations": 0
+ },
+ "crash": {
+  "chats": 60,
+  "kills": 3,
+  "seconds": 65,
+  "finished": 60,
+  "exactly_right": 60,
+  "booked_twice": 0
  }
 }

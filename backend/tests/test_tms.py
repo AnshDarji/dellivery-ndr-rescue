@@ -83,3 +83,11 @@ def test_listing_follows_pages(tms, fake):
     for i in range(120):
         fake.add(f"X{i}")
     assert len(list(tms.list_ndrs())) == 121
+
+
+def test_a_pincode_is_asked_once_an_hour(tms, fake, clock):
+    asked = len(fake.requests)
+    assert tms.pincode_ok("411021") and tms.pincode_ok("411021") and tms.with_log(print).pincode_ok("411021")
+    assert len(fake.requests) == asked + 1
+    clock.advance(3601)
+    assert tms.pincode_ok("411021") and len(fake.requests) == asked + 2

@@ -170,8 +170,10 @@ class Service:
             message_id = message.id
         self.work_on(conversation_id)
         with self.session() as s:
-            return list(s.scalars(select(db.MessageRow.text).where(db.MessageRow.reply_to == message_id)
-                                  .order_by(db.MessageRow.id)))
+            # Replies to this message, and to earlier ones that a crash had left unanswered until now.
+            return list(s.scalars(select(db.MessageRow.text).where(
+                db.MessageRow.conversation_id == conversation_id, db.MessageRow.id > message_id,
+                db.MessageRow.reply_to <= message_id).order_by(db.MessageRow.id)))
 
     def work_on(self, conversation_id: str, wait: bool = True) -> None:
         """Handle every waiting message of one conversation, then anything that is due."""
@@ -311,6 +313,12 @@ class Service:
         return None
 
     # --- background work ---
+    def after_restart(self) -> None:
+        """There is one server process, so a lease found at startup belongs to a dead one. Free it, or its customer waits."""
+        with self.session() as s:
+            s.execute(update(db.ConversationRow).where(db.ConversationRow.lease.is_not(None)).values(lease=None, lease_until=None))
+            s.commit()
+
     def run_due(self) -> int:
         """Reminders, handovers, unfinished messages and unknown writes."""
         now = self.now()
