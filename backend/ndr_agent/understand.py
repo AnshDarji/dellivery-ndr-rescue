@@ -35,9 +35,9 @@ def _rx(words: str = "", stems: str = ""):
 
 
 SLOTS = {
-    "morning": _rx("(?:before|b4|by) (?:noon|12)|12 (?:baje )?se pehle|morning|mornin|morn|mrng|mrning|subah|subha|subh|sbh|savere|sawere|सुबह|सवेरे", "காலை|kaalai|kalaila"),
-    "afternoon": _rx("afternoon|aftrnoon|aftr noon|afternun|(?<!before )(?<!b4 )(?<!by )noon|after lunch|dopahar|dopeher|दोपहर", "மதிய|madhiyam|mathiyam"),
-    "evening": _rx("evening|evenin|evng|eve|tonight|2nite|night|shaam|sham|shyam|raat|शाम|रात", "மாலை|இரவு|சாயங்கால|maalai|saa?yangal"),
+    "morning": _rx("(?:before|b4|by) (?:noon|12)|12 (?:baje )?se pehle|mornings?|mornin|morn|mrng|mrning|subah|subha|subh|sbh|savere|sawere|सुबह|सवेरे", "காலை|kaalai|kalaila"),
+    "afternoon": _rx("afternoons?|aftrnoon|aftr noon|afternun|(?<!before )(?<!b4 )(?<!by )noon|after lunch|dopahar|dopeher|दोपहर", "மதிய|madhiyam|mathiyam"),
+    "evening": _rx("evenings?|evenin|evng|eve|tonight|2nite|night|shaam|sham|shyam|raat|शाम|रात", "மாலை|இரவு|சாயங்கால|maalai|saa?yangal"),
 }
 RELATIVE_DAYS = [  # longest first: "day after tomorrow" contains "tomorrow"
     (2, _rx("day after (?:tomorrow|tommorow|tomorow|tmrw|tmr|tom)|day after|parso|parson|परसों|परसो", r"நாளை ?மறுநாள்|நாளன்னைக்கு|நாளை மறு|naalai marunaal|naalann?a?ik+u|nalann?a?ik+u")),
@@ -55,6 +55,7 @@ WEEKDAYS = [
 ]
 MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
 CALENDAR = re.compile(rf"(?<!\d)(\d{{1,2}})(?:st|nd|rd|th)? ?(?:(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(?:uary|ruary|ch|il|e|y|ust|t|tember|ober|ember)?|tarikh|तारीख|தேதி)(?!{_L})", re.I)
+SLASHED = re.compile(r"(?<![\d/-])(\d{1,2})[/-](\d{1,2})(?![\d/-])")  # "23/12"; also a house number, so only a near date counts
 ORDINAL = re.compile(  # "on 24th", "24th afternoon", but not "4th floor"
     rf"(?<!{_L})(?:on (?:the )?)?(\d{{1,2}})(?:st|nd|rd|th)(?!{_L})(?! ?(?:floor|cross|main|street|road|block|phase|stage|lane|sector|avenue))", re.I)
 CLOCK = re.compile(rf"(?<!\d)(\d{{1,2}})(?::\d\d)? ?(?:(am|pm|baje|bje|बजे)(?!{_L})|(மணி|mani(?:kku)?))", re.I)
@@ -347,6 +348,10 @@ def find_day(text: str, today: dt.date) -> dt.date | None:
     for m in ORDINAL.finditer(text):
         if day := _calendar_day(int(m[1]), None, today):
             days.add(day)
+    for m in SLASHED.finditer(text):
+        day = _calendar_day(int(m[1]), MONTHS[int(m[2]) - 1], today) if 1 <= int(m[2]) <= 12 else None
+        if day and (day - today).days <= 10:
+            days.add(day)
     for m in CALENDAR.finditer(text):
         day = _calendar_day(int(m[1]), m[2], today)
         if day:
@@ -419,7 +424,7 @@ def parse_address(text: str) -> Address:
     first = next((i for i, part in enumerate(line) if re.search(r"\d", part)), 0)
     line = [part for i, part in enumerate(line) if i >= first or not TALK.search(part)]
     # A deliverable line needs a house number; without one this may be ordinary text, or a village.
-    is_time = line and any(rx.search(line[0]) for rx in (ORDINAL, CALENDAR, CLOCK)) and not PLACE.search(line[0])  # "24th afternoon"
+    is_time = line and (any(rx.search(line[0]) for rx in (ORDINAL, CALENDAR, CLOCK)) or SLASHED.search(line[0]) and find_slot(line[0])) and not PLACE.search(line[0])  # "24th afternoon"
     if line and re.search(r"\d", line[0]) and not is_time:
         a.line1 = ", ".join(line)
     elif line and not NO_NUMBER.search(rest):

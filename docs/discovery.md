@@ -1,6 +1,6 @@
 # Discovery note: Dellivery NDR Rescue pilot
 
-*Forward-deployed engineer placement, 21–26 Dec 2026. Sources: client brief, kick-off call, 2,000 sandbox NDRs, 300 sample conversations, and a probe of the TMS sandbox (`docs/tms-notes.md`).*
+*Forward-deployed engineer placement, 21–26 Dec 2026. Sources: client brief, kick-off call, 2,000 sandbox NDRs, 300 sample conversations, a probe of the TMS sandbox (`docs/tms-notes.md`), and what others in the industry publish (links in section 4).*
 
 ## 1. The problem
 About 18% of cash-on-delivery orders fail on the first attempt (an NDR). The 40-person desk calls customers from a spreadsheet and reaches about 35% of them, usually after the courier has already marked the shipment for return. Each return (RTO) costs the brand ₹150–200, and brands are leaving over RTO rates.
@@ -18,7 +18,7 @@ About 18% of cash-on-delivery orders fail on the first attempt (an NDR). The 40-
 | Legal | No phone numbers or addresses in third-party AI logs; opted-out customers never messaged again |
 
 ## 3. Today's process
-Courier marks the NDR → it lands in a spreadsheet → the desk phones the customer (about 35% reached, often too late) → the outcome is typed into the TMS by hand. There's no language routing, no audit trail, and no measure besides the overall RTO rate.
+NDR → spreadsheet → the desk phones (35% reached, often too late) → the outcome is typed into the TMS by hand. No language routing, no audit trail, no measure besides the overall RTO rate.
 
 ## 4. What the data says
 - **Reasons:** not reachable 38% · address issue 23% · asked to come later 13.5% · refused 13.3% (half of those "not ordered") · no cash 12.3%. All are COD.
@@ -27,6 +27,7 @@ Courier marks the NDR → it lands in a spreadsheet → the desk phones the cust
 - **Address issues:** pincode mismatch 38%, house number missing 33%, landmark needed 29%.
 - **Sample chats:** 61% end in a rescue (re-attempt, address fix, prepaid), 9% in a return, 5% in STOP, and **25% need no TMS write at all** (no reply, abuse, off-topic, discount request). Getting the "do nothing" cases right matters as much as the writes.
 - **Every write in the samples comes after a confirmation turn** ("Yes, correct").
+- **From outside, mostly vendor claims:** [ClickPost](https://www.clickpost.ai/blog/ndr-failed-delivery-statistics-india) sees 48% of NDRs end as returns, 88.5% after three attempts, and cites MIT research that 20–30% of written pincodes are wrong. [Caller Digital](https://caller.digital/blog/voice-ai-logistics-last-mile-delivery-india-rescheduling-ndr) puts attempts that never happened at 5–8% of NDRs. [Ekart](https://www.ringg.ai/case-studies/ekart) has an agent make 100,000 follow-up calls a month. So speed, exact places, disputed attempts and a call after silence are in scope.
 - **The TMS double-books** a re-attempt unless the same Idempotency-Key is reused, and fails about 8% of calls with a 500.
 
 ## 5. Success metrics
@@ -37,6 +38,7 @@ Courier marks the NDR → it lands in a spreadsheet → the desk phones the cust
   - first contact within 30 min of the failed attempt
   - reply rate and rescue rate by reason and language
   - ₹ cost per rescued shipment under ₹10
+  - share of customers who say nobody came: a number for the courier, which nobody tracks today
 - **Guardrails** (each must hold every time):
   - 0 double-booked re-attempts
   - 0 refund, discount or free-delivery promises
@@ -47,20 +49,16 @@ Courier marks the NDR → it lands in a spreadsheet → the desk phones the cust
 ## 6. Scope
 **In:**
 - All 5 NDR reasons, in 4 languages (Hindi and Tamil replies in their own script)
-- WhatsApp-style web chat
-- Writes to the TMS: re-attempt, address fix with pincode check, switch to prepaid, return, opt-out; all idempotent
-- One reminder, then handoff to the desk
-- Ops console with live list, takeover and metrics
-- Per-brand tone, allowed actions and languages
+- WhatsApp-style web chat; writes to the TMS: re-attempt, address fix with pincode check, switch to prepaid, return, opt-out; all idempotent
+- One reminder, then one phone call by day and handoff to the desk. The call rings in the web chat; a phone company comes later
+- The customer's location as a DIGIPIN (India Post's open grid) when an address is unclear
+- Ops console with live list, takeover, metrics and ready replies in the customer's language
+- Per-brand tone, allowed actions, languages and calls
 - Eval on the 300 sample chats
 
 **Out:**
 - Real WhatsApp Business API (needs Meta approval; the channel is pluggable)
-- Voice calls
-- Creating payment links (the TMS does this)
-- Refunds, discounts or cancellations
-- Courier app changes
-- Address geocoding
+- Creating payment links (the TMS does this); refunds or discounts; courier app changes; maps and routes
 - Changing a re-attempt once it's booked (goes to the desk)
 
 ## 7. Assumptions and open questions
@@ -68,7 +66,6 @@ Courier marks the NDR → it lands in a spreadsheet → the desk phones the cust
 - **"Re-attempt success" needs delivery outcomes,** which the sandbox doesn't have. We measure "re-attempt booked" as a proxy and say so.
 - **Slot clock hours are not defined by the TMS,** so the agent never states them.
 - **Opt-out scope:** a real rollout blocks the phone number. The sandbox gives every generated NDR the same number, so it blocks per shipment there.
-- **The webhook drops events,** so polling is the source of truth and the webhook only speeds things up.
 
 ## 8. Risks and mitigations
 | Risk | Mitigation |
@@ -79,6 +76,4 @@ Courier marks the NDR → it lands in a spreadsheet → the desk phones the cust
 | PII reaching third parties | Names, phones, house numbers and pincodes are masked before every LLM call (Groq, and Gemini for Tamil); log redaction |
 | Flaky or rate-limited TMS | Retries with backoff, `Retry-After`, per-key limiter, write outbox; an honest "our team will confirm" when the outcome is unclear |
 | Tamil or Hindi quality | Native-script templates, reviewed; eval accuracy reported per language |
-| "Not ordered" (sometimes a family member ordered it) | Ask once, don't argue, mark for return; tracked as its own metric |
-| Unserviceable pincodes | Check the pincode API before writing; two failures go to the desk |
-| Cost | LLM used only for understanding; button taps and rules skip it; ₹ per rescue tracked |
+| Cost, or the AI is down | Rules read first, the AI only what they miss, and our own examples when there is no AI; ₹ per rescue tracked |

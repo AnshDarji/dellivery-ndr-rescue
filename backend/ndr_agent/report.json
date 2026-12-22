@@ -65,13 +65,13 @@
  "messages": {
   "all": {
    "right": 77,
-   "missed": 24,
-   "wrong": 4
+   "missed": 23,
+   "wrong": 5
   },
   "en": {
    "right": 18,
-   "missed": 10,
-   "wrong": 2
+   "missed": 9,
+   "wrong": 3
   },
   "hinglish": {
    "right": 20,
@@ -97,7 +97,7 @@
  "reader": "our rules and our own examples; the AI step is not measured yet",
  "checker": {
   "depth": 3,
-  "states": 6670,
+  "states": 6728,
   "steps_tried": 23324,
   "violations": 0
  },

@@ -29,11 +29,11 @@ Not started: LLM step, backend, database, customer chat, ops console, deployment
 ### Problems found in review
 Fixed on 22 December, each with a test in `backend/tests/test_review_fixes.py`: a "yes" to a reminder returning the order, no answer to late replies, STOP lost when the TMS is down, reminders at night, refusing same-day slots too early, an old booking confirmed as a new one, pincodes in HTTP logs, wrong dates. The agent now also books the delivery after an address fix.
 
-## Status on 23 December
-Working locally, in Docker and on the real TMS sandbox: backend, test hooks, polling, chat, console, metrics, proof page, safety checker, desk correction, incident note, brand rules.
+## Status on 23 December, morning
+Working locally, in Docker and on the real TMS sandbox: backend, test hooks, polling, chat, console, metrics, tests page, safety checker, desk correction, brand rules. Added in the night: twice as many real messages understood, a yes heard in all its forms, "nobody came", the exact place, a phone call after silence, ready replies for the team, and a server that survives being killed.
 
 Left:
-1. **Live link.** `scripts/deploy_aws.sh` is ready but has not been run; it needs the owner's AWS login.
+1. **Live link.** `scripts/deploy_aws.sh` is rehearsed but has not been run on AWS; it needs the owner's login. The account works in Sydney (`ap-southeast-2`) only.
 2. **AI step with real keys**, scored on new messages (`eval/report.py --llm`).
 3. Sunday inside the window, testable from 24 December.
 4. A Hindi and a Tamil speaker reading the templates.

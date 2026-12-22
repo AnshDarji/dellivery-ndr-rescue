@@ -29,12 +29,12 @@ A chat passes only if the TMS ends up exactly right: the right write, once, with
 ## New, messy messages: 77 of 105
 Read by our rules and our own examples; the AI step is not measured yet. "Asked again" is safe. "Wrong" costs the customer an extra message, because nothing is saved without a yes.
 
-**How fair is this?** We wrote these 105 messages after improving the agent and ran them once: 66 were right. The agent we had the day before got 37. After that first run we fixed a few day names and tuned the matcher on its own examples, so the score above is a little flattered. On the 291 messages we did study it gets 290, which says little.
+**How fair is this?** We wrote these 105 messages after improving the agent and ran them once: 66 were right. The agent we had the day before got 37. After that first run we fixed a few day names and tuned the matcher on its own examples, so the score above is a little flattered. On the 291 messages we did study it gets 289, which says little.
 
 | | Right | Asked again | Wrong |
 |---|---|---|---|
-| all | 77 | 24 | 4 |
-| en | 18 | 10 | 2 |
+| all | 77 | 23 | 5 |
+| en | 18 | 9 | 3 |
 | hinglish | 20 | 8 | 2 |
 | hi | 17 | 3 | 0 |
 | ta | 13 | 2 | 0 |
@@ -50,4 +50,4 @@ Half of the failures lose the answer after the write went through. The simple ag
 | Told "booked" when it was not | 0 | 0 |
 
 ## Safety checker: 0 broken promises
-6,670 conversation states and 23,324 steps, 3 steps deep, over 21 messages, silence, and a TMS that is down or loses answers. It covers those messages in every order, not every possible sentence.
+6,728 conversation states and 23,324 steps, 3 steps deep, over 21 messages, silence, and a TMS that is down or loses answers. It covers those messages in every order, not every possible sentence.

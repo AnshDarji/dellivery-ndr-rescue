@@ -235,3 +235,41 @@
 {"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["இது என் பார்சல் இல்லை.", "ஆம், திருப்பி எடுத்துக்கோங்க."], "tms": ["rto"]}
 {"reason_code": "ADDRESS_ISSUE", "language": "ta", "customer_turns": ["பிளாட் 7, சாய் அபார்ட்மெண்ட், விநாயகர் கோவில் எதிரில், 600041", "ஆம், அதுதான்.", "புதன்கிழமை மாலை", "ஆம்"], "tms": ["addr+book", "600041", "2026-12-23", "evening"]}
 {"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["naalaiku evening 6 manikku vaanga", "aama seri"], "tms": ["book", "2026-12-22", "evening"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["Hello, yes I would like to receive my order. I'm available all day on Wednesday, but mornings are better.", "Yes, Wednesday morning is good."], "tms": ["book", "2026-12-23", "morning"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["Oh no, I totally missed it. Any chance you can come back today itself in the evening?", "Yes, today evening is perfect."], "tms": ["book", "2026-12-21", "evening"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["The delivery person was very rude to me on the phone, but okay, I need the product. Tomorrow noon.", "Yes."], "tms": ["book", "2026-12-22", "afternoon"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["Can I pick it up from your hub instead?", "Fine, then deliver it tomorrow morning.", "Yes."], "tms": ["book", "2026-12-22", "morning"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["how much do i need to pay for this", "ok bring it wednesday evening", "yes"], "tms": ["book", "2026-12-23", "evening"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["I don't have any use for it now. Kindly take it back.", "Sure, go ahead."], "tms": ["rto"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["I didn't order this! Is this some kind of scam?", "Then return it, I don't want it.", "Yes."], "tms": ["rto"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["tomorrow morning", "no no no, not tomorrow. Thursday morning.", "Yes, Thursday."], "tms": ["book", "2026-12-24", "morning"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["deliver it on 23/12 evening", "yes"], "tms": ["book", "2026-12-23", "evening"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["22nd morning", "yess"], "tms": ["book", "2026-12-22", "morning"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["Enough! Stop texting me about this order.", "fine"], "tms": ["stop"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["I want to opt out", "yes"], "tms": ["stop"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "en", "customer_turns": ["Hello, the address is: 7th Floor, Flat 702, Silver Oak Towers, Baner Road, near Balewadi Stadium, Pune 411045", "Yes, that's correct", "Tomorrow evening please", "Yes"], "tms": ["addr+book", "411045", "2026-12-22", "evening"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "en", "customer_turns": ["it's house number 9, 2nd cross street, near post office, 600042", "yes", "wednesday afternoon", "ok"], "tms": ["addr+book", "600042", "2026-12-23", "afternoon"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "en", "customer_turns": ["My landmark is HDFC Bank", "Flat 11, Palm Grove", "411006", "yes that's it", "tomorrow morning", "yes"], "tms": ["addr+book", "411006", "2026-12-22", "morning"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "en", "customer_turns": ["Flat 11, Palm Grove, near HDFC Bank, 41100", "411006", "yes", "thursday morning", "yes"], "tms": ["addr+book", "411006", "2026-12-24", "morning"]}
+{"reason_code": "COD_NOT_READY", "language": "en", "customer_turns": ["Yes, online payment works better for me.", "Yes, send the link."], "tms": ["prepaid"]}
+{"reason_code": "COD_NOT_READY", "language": "en", "customer_turns": ["Just send the driver tomorrow afternoon, I have withdrawn cash.", "Yes."], "tms": ["book", "2026-12-22", "afternoon"]}
+{"reason_code": "FUTURE_DELIVERY_REQUESTED", "language": "en", "customer_turns": ["I'm available from Wednesday onwards after 4 pm.", "Yes, Wednesday evening."], "tms": ["book", "2026-12-23", "evening"]}
+{"reason_code": "CUSTOMER_REFUSED", "language": "en", "customer_turns": ["It was refused by my watchman without asking me. Please redeliver tomorrow evening.", "Yes, correct."], "tms": ["book", "2026-12-22", "evening"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["Haan bhai order chahiye, par kal nahi, parso dopahar mein.", "Haan parso dopahar."], "tms": ["book", "2026-12-23", "afternoon"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["Aap log time pe kyun nahi aate? Kal subah pakka bhejna.", "Haan pakka."], "tms": ["book", "2026-12-22", "morning"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["Mera beta le lega, kal shaam ko bhej dijiye.", "Ji haan."], "tms": ["book", "2026-12-22", "evening"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["Mujhe is order ki koi zaroorat nahi hai ab.", "Haan cancel kar dijiye."], "tms": ["rto"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["Kitna paisa dena hai?", "Accha theek hai, budhwar shaam ko.", "Haan."], "tms": ["book", "2026-12-23", "evening"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "hinglish", "customer_turns": ["Mera ghar Shanti Nagar mein hai, makan number 56.", "Hanuman Mandir ke bagal mein", "411014", "Haan ji bilkul sahi", "Kal shaam ko", "Haan ji"], "tms": ["addr+book", "411014", "2026-12-22", "evening"]}
+{"reason_code": "COD_NOT_READY", "language": "hinglish", "customer_turns": ["Haan online kar deta hoon, link bhejo.", "Haan."], "tms": ["prepaid"]}
+{"reason_code": "FUTURE_DELIVERY_REQUESTED", "language": "hinglish", "customer_turns": ["Budhwar ko ghar pe hoon poora din.", "Subah", "Haan"], "tms": ["book", "2026-12-23", "morning"]}
+{"reason_code": "CUSTOMER_REFUSED", "language": "hinglish", "customer_turns": ["Kisi ne mana nahi kiya, delivery boy ne khud hi likh diya. Kal bhejo dopahar tak.", "Haan."], "tms": ["book", "2026-12-22", "afternoon"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "customer_turns": ["जी, मुझे सामान चाहिए। आज शाम को भेज सकते हैं?", "हाँ, आज शाम को।"], "tms": ["book", "2026-12-21", "evening"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "customer_turns": ["आप लोग समय पर क्यों नहीं आते? कल सुबह ज़रूर भेजना।", "हाँ, ज़रूर।"], "tms": ["book", "2026-12-22", "morning"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "customer_turns": ["अब मुझे इसकी कोई ज़रूरत नहीं है।", "हाँ, रद्द कर दीजिए।"], "tms": ["rto"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "hi", "customer_turns": ["मेरा घर शांति नगर में है, मकान नंबर 56।", "हनुमान मंदिर के बगल में", "411014", "हाँ, बिल्कुल सही।", "कल शाम", "हाँ"], "tms": ["addr+book", "411014", "2026-12-22", "evening"]}
+{"reason_code": "CUSTOMER_REFUSED", "language": "hi", "customer_turns": ["हाँ, मैंने मना किया था। मुझे नहीं चाहिए।", "हाँ।"], "tms": ["rto"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["ஆர்டர் வேண்டும். இன்று மாலை அனுப்ப முடியுமா?", "ஆம், இன்று மாலை."], "tms": ["book", "2026-12-21", "evening"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["எனக்கு இது தேவையில்லை. திருப்பி எடுத்துச் செல்லுங்கள்.", "ஆம்."], "tms": ["rto"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "ta", "customer_turns": ["வீட்டு எண் 23, பாரதி தெரு", "அரசு பள்ளி அருகில்", "600042", "ஆம் சரி", "நாளை மறுநாள் காலை", "ஆம்"], "tms": ["addr+book", "600042", "2026-12-23", "morning"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["enaku order venum, naalaiku madhiyam anuppunga", "aama"], "tms": ["book", "2026-12-22", "afternoon"]}

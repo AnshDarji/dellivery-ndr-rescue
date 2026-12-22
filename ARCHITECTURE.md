@@ -12,6 +12,7 @@ flowchart LR
     Engine[engine.py<br/>decides]
     Rules[understand.py<br/>rules read first]
     Reader[reader.py<br/>AI reads the rest]
+    Similar[similar.py<br/>our examples, if no AI]
     Words[messages.py<br/>fixed templates]
     Client[tms.py<br/>rate limit, retries, keys]
   end
@@ -21,6 +22,7 @@ flowchart LR
   API --> Service --> Engine
   Engine --> Rules
   Engine -- masked text --> Reader --> LLM[Groq / Gemini]
+  Reader -. no answer .-> Similar
   Engine --> Words
   Engine -- after a clear yes --> Client --> TMS
   Service <--> DB[(Postgres)]
@@ -29,12 +31,12 @@ flowchart LR
 ## The life of one message
 1. The message is saved as "not handled".
 2. A worker takes a **lease** on the conversation, so two never work on it at once.
-3. Rules read it. Only if they cannot, the AI reads a **masked** copy and picks a meaning from a fixed list.
+3. Rules read it. Only if they cannot, the AI reads a **masked** copy and picks a meaning from a fixed list. Without a key, or when the AI fails, `similar.py` looks for the most alike of about 500 examples on our own server.
 4. The engine decides. Before any write it asks a question that states exactly what will be saved.
 5. After a clear yes, the TMS client writes with a fixed **idempotency key**.
 6. The new state, the replies, the steps and "handled" are saved in **one transaction**.
 
-If the server dies anywhere in between, the lease runs out and the message is run again. That is safe because of step 5.
+If the server dies anywhere in between, the restarted one frees the old leases at once and the message is run again. That is safe because of step 5. `eval/crash_test.py` kills the server three times during 60 chats: all 60 end exactly right.
 
 ## Never booking twice
 The TMS gives the same answer to a repeated `Idempotency-Key` and books again for a new one. We measured this before writing the client.
@@ -44,6 +46,17 @@ The TMS gives the same answer to a repeated `Idempotency-Key` and books again fo
 - **Desk correction:** a person can replace a wrong booking on purpose. It gets its own key, needs a reason and is kept on record.
 
 `checker.py` visits every state it can reach within three steps, including a TMS that is down or loses answers, and tests these rules in each one.
+
+## What counts as a yes
+A wrong yes books a delivery nobody wanted, so this is plain code, never the AI.
+- A clear yes-word and nothing else: "haan ji", "perfect", "👍".
+- Or a yes that repeats exactly what we asked: "Yes, please send it back." Another day, time or address, a "but" or a question mark, and it is not a yes: we ask again.
+
+## When nobody replies
+One reminder after 30 minutes. An hour later the team gets the order, and the agent makes **one** phone call, by day only, never after STOP. The call speaks the same fixed templates with the voice of the customer's own device, and every key sends an ordinary reply through the same path as the chat. So a call can do nothing a chat cannot. Today it rings in the open web page; a phone company would be one more channel.
+
+## An exact place
+`digipin.py` turns the phone's position into India Post's DIGIPIN, about 4 by 4 metres, with their published method. It travels as an ordinary message, is confirmed like any address, and is saved in the landmark, the only free text the TMS has. Places the phone is unsure about (over 100 metres) are refused. Masked before any AI call.
 
 ## Data
 | Table | Holds |
@@ -75,4 +88,4 @@ The TMS gives the same answer to a repeated `Idempotency-Key` and books again fo
 | STOP covers one shipment in the sandbox | The phone number | Test orders all share one phone. `OPTOUT_SCOPE=phone` is for a real rollout |
 
 ## What we would do next
-Real WhatsApp, a rate limit shared between processes, delivery results from the courier (the TMS does not report them, so today "rescued" means "agreed and booked"), and a voice call when nobody replies.
+Real WhatsApp and a phone company behind the call, a rate limit shared between processes, and delivery results from the courier (the TMS does not report them, so today "rescued" means "agreed and booked").
