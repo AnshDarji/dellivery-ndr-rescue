@@ -63,11 +63,11 @@ DELIVERY_CUE = _rx(
     "வேண்டும்|வாருங்கள்|வாங்க|அனுப்பு|கொண்டு|வரலாம்|vaanga|venum|anuppu")
 
 OPT_OUT_RX = _rx(
-    r"unsubscribe|opt ?out|stop (?:messag|text|send|contact|call|whatsapp)\w*|do ?n[o']?t (?:message|text|contact|call) me"
+    r"never (?:message|text|contact|call) me|(?:remove|delete) my (?:number|contact)|leave me alone|unsubscribe|opt ?out|stop (?:messag|text|send|contact|call|whatsapp)\w*|do ?n[o']?t (?:message|text|contact|call) me"
     r"|(?:bhejna|message|messages|msg|sms) (?:karna |bhejna )?band (?:karo|kar do|kro|kijiye)"
     r"|(?:message|messages|msg|sms) (?:mat|nahi|na) (?:karo|kro|bhejo|bhejna|karna|kijiye)"
     r"|(?:मैसेज|मेसेज|संदेश) (?:भेजना |करना )?(?:बंद|मत)|भेजना बंद",
-    "ஸ்டாப்|நிறுத்து|(?:மெசேஜ்|செய்தி|குறுஞ்செய்தி)[^ ]* (?:அனுப்பாதீ|அனுப்ப வேண்டாம்)")
+    "ஸ்டாப்|நிறுத்து|(?:மெசேஜ்|செய்தி|குறுஞ்செய்தி)[^ ]* (?:அனுப்பாதீ|அனுப்ப வேண்டாம்|பண்ணாதீ|பண்ண வேண்டாம்)|(?:message|msg) (?:anuppa|anupa|panna)(?:dh|th|d)")
 STOP_WORD = _rx("stop|स्टॉप")
 NOT_A_STOP = _rx("bus stop|stop delivery|stop the delivery|don't stop|dont stop|do not stop")
 
@@ -77,7 +77,7 @@ ABUSE_RX = _rx(
     "|बेकार|पागल|बेवकूफ|परेशान मत|दिमाग मत",
     "பயனற்ற|தொல்லை|முட்டாள்|வேஸ்ட்")
 PRICE_RX = _rx(
-    r"discount|refund|cashback|coupon|offer|less price|reduce the price|price kam|kam karo|kam kar do|free delivery|\d+ ?% off"
+    r"(?:return|give back|give) my money|discount|refund|cashback|coupon|offer|less price|reduce the price|price kam|kam karo|kam kar do|free delivery|\d+ ?% off"
     "|छूट|डिस्काउंट|रिफंड|कम करो|कम कर दो", "தள்ளுபடி|டிஸ்கவுண்ட்|ரீஃபண்ட்|விலை குறை")
 HUMAN_RX = _rx("help|human|agent|representative|customer care|talk to (?:someone|a person)|kisi se baat|insaan se baat"
                "|मदद|किसी से बात|हेल्प", "உதவி|ஹெல்ப்")

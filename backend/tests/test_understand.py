@@ -10,7 +10,8 @@ MONDAY = dt.date(2026, 12, 21)
 
 @pytest.mark.parametrize("text", [
     "STOP", "stop.", "Pls stop", "Stop messaging me", "don't message me", "मैसेज मत भेजो", "स्टॉप", "ஸ்டாப்",
-    "STOP STOP STOP", "Stop sending these messages, deliver tomorrow or not I don't care", "message mat bhejo"])
+    "STOP STOP STOP", "Stop sending these messages, deliver tomorrow or not I don't care", "message mat bhejo",
+    "never message me again", "remove my number", "Leave me alone", "எனக்கு மெசேஜ் பண்ணாதீங்க", "message anuppadheenga"])
 def test_opt_out(text):
     assert understand(text, MONDAY).intent == OPT_OUT
 
@@ -46,7 +47,7 @@ def test_day(text, offset):
     ("Aaj match kaun jeeta?", None),
     ("You useless people", ABUSE),
     ("Flat 3, Shyam Nagar, near Shiv Mandir, 411001", ADDRESS),
-    ("cancel", RTO), ("upi", PREPAID)])
+    ("return my money", PRICE), ("cancel", RTO), ("upi", PREPAID)])
 def test_intent(text, intent):
     assert understand(text, MONDAY).intent == intent
 

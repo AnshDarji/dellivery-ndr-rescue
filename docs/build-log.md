@@ -2,6 +2,15 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 22 Dec — 60 new messages showed what 300/300 was hiding
+**What happened:** we wrote 60 realistic messages the rules had never seen. The rules understood 34. They got 300/300 on the sample chats because those reuse a few sentences.
+
+**The serious part:** six ways of saying STOP were missed, such as "leave me alone" and "remove my number". "Return my money" was read as a request to return the order.
+
+**What we changed:** fixed those, which gives 38 of 60. Those fixes were made after seeing the messages, so only the first score is a fair one. The rest is left for the LLM step. We also planted bugs in a copy of the agent: the sample chats missed many of them, so we added tests for what a customer is promised.
+
+Run `.venv/bin/python eval/run_messages.py` for the current score.
+
 ## 22 Dec — TMS client, conversation logic and first eval
 **What we did:** built the TMS client, a fake TMS that copies the measured sandbox behaviour, rule-based understanding in four languages, the conversation engine, and an eval that checks what ended up in the TMS. No LLM, database or live TMS calls yet.
 

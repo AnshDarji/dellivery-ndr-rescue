@@ -20,6 +20,7 @@ python3 -m venv .venv && .venv/bin/pip install -e 'backend[dev]'   # set up
 .venv/bin/python scripts/check.py                                   # every check; must pass before a commit
 .venv/bin/python scripts/check.py --fast                            # skips the slower mutation check
 .venv/bin/python eval/run_eval.py --show                            # score the sample chats and print failures
+.venv/bin/python eval/run_messages.py                               # score single realistic messages per language
 ```
 
 ## Where things are

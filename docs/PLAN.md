@@ -38,7 +38,8 @@ Not started: LLM step, backend, database, customer chat, ops console, deployment
 | 7 | HTTP client logs full URLs at INFO, including pincodes | Turn that logger down and add a redaction filter |
 | 9 | A second chat about the same shipment reuses the key, so the TMS replays the first booking. We would confirm the new date while the old one stands. | Compare the reply with what we asked for; if they differ, tell the desk |
 | 10 | We refuse "this evening" from 15:00, but the brief allows today. A test chat could fail on this. | Refuse only slots that are over: morning from 12:00, afternoon from 17:00, evening from 21:00 |
-| 8 | Tests do not notice if HELP is ignored, the city is wrong, an address is logged or the return reason is lost | One test and one planted bug for each |
+| 8 | Tests missed 20 of the bugs planted in review | Mostly closed on 22 December (`tests/test_promises.py`). Left: address in HTTP logs, a rule that catches promises made without the listed words |
+| 11 | Only 38 of 60 new realistic messages are understood correctly (`eval/run_messages.py`). Weakest: Tamil in English letters | The LLM step, scored on new messages it was not tuned on. Fix the wrong dates in the rules |
 
 ## What makes it stand out
 One line: *the LLM understands, code decides, templates speak, and every decision can be explained.*
@@ -68,7 +69,7 @@ Each phase ends with the `phase-gate` skill.
 - *Accept:* pages show real numbers. With failures on, 100 chats give zero double bookings.
 
 **26 December: submit by evening**
-- README (setup, test login, feature status, AI usage log), ARCHITECTURE.md (diagram, data model, trade-offs), three-line summary, walkthrough practice. No new features.
+- README (setup, test login, feature status, AI usage log), ARCHITECTURE.md (diagram, data model, trade-offs), three-line summary, walkthrough practice. Run the `final-review` workflow once, after asking the user. No new features.
 - *Accept:* link and repo open in a private window; no secrets in the git history.
 
 ## If time runs short, cut in this order
