@@ -73,10 +73,10 @@ Courier marks the NDR → it lands in a spreadsheet → the desk phones the cust
 ## 8. Risks and mitigations
 | Risk | Mitigation |
 |---|---|
-| Double booking under retries | Idempotency key per NDR + action; at most one write per NDR; verified against the sandbox |
+| Double booking under retries | Idempotency key per NDR + action; at most one booking per NDR; key behaviour verified against the sandbox |
 | Wrong date ("kal", "parso", late night) | Code works out dates in IST; the confirmation states weekday + date; nothing is written without a "yes" |
 | AI promising discounts or refunds | The AI never writes customer-facing text; fixed templates plus a check for promise words |
-| PII reaching third parties | Masking before every LLM call; Claude runs on Bedrock inside our own AWS account (Mumbai); log redaction |
+| PII reaching third parties | Names, phones, house numbers and pincodes are masked before every LLM call (Groq, and Gemini for Tamil); log redaction |
 | Flaky or rate-limited TMS | Retries with backoff, `Retry-After`, per-key limiter, write outbox; an honest "our team will confirm" when the outcome is unclear |
 | Tamil or Hindi quality | Native-script templates, reviewed; eval accuracy reported per language |
 | "Not ordered" (sometimes a family member ordered it) | Ask once, don't argue, mark for return; tracked as its own metric |

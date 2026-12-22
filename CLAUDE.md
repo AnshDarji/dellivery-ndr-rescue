@@ -2,7 +2,7 @@
 
 An agent that chats with customers whose cash-on-delivery delivery failed (an "NDR") and fixes the delivery in the logistics company's system (the "TMS"). Hackathon entry, due 26 December 2026.
 
-`docs/discovery.md` summarises the client brief. The original brief and the judging criteria are not in this repo. Never invent what they say; ask.
+`docs/PLAN.md` holds the scoring, the exact test hooks, the stack and the phases. `docs/discovery.md` summarises the client brief. The full brief may be in `.notes/` (private, never commit it). Half the score is a live walkthrough, so the user must be able to explain every line: prefer simple code and explain each piece in a few plain lines.
 
 ## Never break these
 1. No TMS write without a clear yes to a message that stated exactly what will be written.
