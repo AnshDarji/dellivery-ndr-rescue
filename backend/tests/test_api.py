@@ -102,3 +102,28 @@ def test_the_failure_test_gives_the_same_answer_every_time(web):
     first = web.post("/api/lab", json={"failure_rate": 0.3}).json()
     assert first == web.post("/api/lab", json={"failure_rate": 0.3}).json()
     assert (first["simple"]["booked_twice"], first["ours"]["booked_twice"]) == (17, 0)
+
+
+def test_an_order_that_still_needs_a_delivery_waits_for_the_team_until_finished(desk):
+    chat = desk.post("/api/demo/start", json={"reason_code": "COD_NOT_READY", "language": "en"}).json()["chat"]
+    desk.post(f"/api/chat/{chat}", json={"text": "I will pay online"})
+    desk.post(f"/api/chat/{chat}", json={"text": "yes"})
+    ids = lambda state: [r["id"] for r in desk.get(f"/api/conversations?state={state}").json()]  # noqa: E731
+    assert (ids("desk"), ids("done")) == ([chat], [])
+    counts = desk.get("/api/counts").json()
+    assert (counts["desk"], counts["done"]) == (1, 0)
+    assert desk.post(f"/api/conversations/{chat}/finish").status_code == 200
+    assert (ids("desk"), ids("done")) == ([], [chat])
+
+
+def test_search_finds_an_order_by_number_city_or_shop(desk):
+    chat = desk.post("/api/demo/start", json={"reason_code": "COD_NOT_READY", "language": "en"}).json()["chat"]
+    row = desk.get(f"/api/conversations/{chat}").json()
+    for words in (row["awb"].lower(), row["city"].lower(), row["brand"][:4].lower()):
+        assert [r["id"] for r in desk.get("/api/conversations", params={"search": words}).json()] == [chat]
+    assert desk.get("/api/conversations", params={"search": "%"}).json() == []
+
+
+def test_signing_out_closes_the_console(desk):
+    desk.post("/api/logout")
+    assert desk.get("/api/counts").status_code == 401

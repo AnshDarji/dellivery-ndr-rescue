@@ -1,6 +1,6 @@
 import { LETTERS } from './logo'
 import { useEffect, useRef, useState } from 'react'
-import { STOPS, SLOT, cityPicture, floor, ground, rim, standing } from './art'
+import { STOPS, SLOT, floor, ground, landmark, rim, standing } from './art'
 import { call, why } from './api'
 
 const LINES = {
@@ -20,9 +20,27 @@ export const Logo = () => (
   </svg>
 )
 
-/** One of our own drawings from art.ts. The text comes from our code, never from a visitor. */
-export const City = ({ name, waiting }: { name: string; waiting?: boolean }) =>
-  <i className={`city ${waiting ? 'waiting' : ''}`} dangerouslySetInnerHTML={{ __html: cityPicture(name) }} />
+/** The first letters of a town, as on a milestone. Indian scripts are cut between whole letters. */
+function letters(town: string): string {
+  const name = town.replace(/[^\p{L}\p{M}]/gu, '')
+  return /^[a-z]/i.test(name) ? name.slice(0, 3).toUpperCase() : [...new Intl.Segmenter().segment(name)].slice(0, 2).map(part => part.segment).join('')
+}
+
+/** A famous city shows its landmark. Any other town in India gets a highway milestone with its own letters. */
+export function City({ name, waiting }: { name: string; waiting?: boolean }) {
+  const kind = `city ${waiting ? 'waiting' : ''}`, drawing = landmark(name)
+  if (drawing) return <i className={kind} dangerouslySetInnerHTML={{ __html: drawing }} />
+  return (
+    <i className={kind}>
+      <svg className="milestone" viewBox="4 2 52 56" aria-hidden="true">
+        <path className="stone" d="M10 54V25a20 20 0 0 1 40 0v29z" /><path className="top" d="M10 27v-2a20 20 0 0 1 40 0v2z" />
+        <path d="M10 54V25a20 20 0 0 1 40 0v29M10 27h40M6 54h48" />
+        {name.trim() ? <text x="30" y="46">{letters(name)}</text> : <path className="pin" d="M30 50c-5-5.5-7-8.5-7-11.5a7 7 0 0 1 14 0c0 3-2 6-7 11.5z" />}
+      </svg>
+    </i>
+  )
+}
+export const cityName = (city: string) => city.trim().replace(/(^|\s)[a-z]/g, letter => letter.toUpperCase()) || 'City not given'
 
 export function Header() {
   const here = location.pathname
@@ -75,7 +93,7 @@ export function Lab() {
         <input type="range" min={0} max={60} step={10} value={rate} onChange={e => setRate(Number(e.target.value))} /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="sides">{side('Simple software', result?.simple)}{side('NDR Rescue', result?.ours)}</div>
-      <p className="small">A real test, run on the server with 100 customers on our copy of the courier system. Each blue box is a customer. An orange box on top is a second van sent by mistake.</p>
+      <p className="small">Each blue box is a customer. An orange box on top is a second van sent by mistake. This test runs now, with 100 customers, on our own copy of the courier system.</p>
     </div>
   )
 }

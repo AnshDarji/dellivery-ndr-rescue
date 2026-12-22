@@ -29,7 +29,7 @@ export const REASONS: Record<string, string> = {
 export const OUTCOMES: Record<string, string> = {
   reattempt: 'Delivery booked', address_update: 'Address fixed', prepaid: 'Paying online', rto: 'Return confirmed',
   opt_out: 'Said STOP', close_politely: 'Closed politely', no_promise: 'Asked for money off', redirect: 'Off topic',
-  no_reply: 'No reply', open: 'In progress',
+  no_reply: 'No reply', by_team: 'Finished by the team', open: 'In progress',
 }
 const DESK: Record<string, string> = {
   no_reply: 'No reply after one reminder', customer_asked: 'Asked for a person', not_understood: 'We could not understand them',
@@ -46,8 +46,8 @@ export const time = (at: string) =>
   new Date(at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 export const clock = (at: string) =>
   new Date(at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })
-export const day = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+export const day = (date: string, locale = 'en-IN') =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: locale === 'en-IN' ? 'short' : 'long' })
 export const ago = (at: string) => {
   const minutes = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000))
   return minutes < 1 ? 'just now' : minutes < 60 ? `${minutes} min` : minutes < 2880 ? `${Math.round(minutes / 60)} h` : `${Math.round(minutes / 1440)} days`

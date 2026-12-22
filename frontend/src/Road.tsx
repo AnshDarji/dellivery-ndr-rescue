@@ -41,7 +41,7 @@ export function Road() {
     <nav className={`road ${shown ? 'shown' : ''}`} aria-label="Parts of this page" ref={road}>
       <div>
         {STOPS.map(([id, name], i) => (
-          <a key={id} href={`#${id}`} style={{ left: `${place(i)}%` }} className={i <= reached ? 'reached' : ''} aria-current={i === reached ? 'location' : undefined}><i /><span>{name}</span></a>
+          <a key={id} href={`#${id}`} aria-label={name} style={{ left: `${place(i)}%` }} className={i <= reached ? 'reached' : ''} aria-current={i === reached ? 'location' : undefined}><i /><span>{name}</span></a>
         ))}
         <svg viewBox="-86 -46 128 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: van }} />
       </div>

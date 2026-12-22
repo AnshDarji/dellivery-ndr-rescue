@@ -2,6 +2,20 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — We used the site as three people: a visitor, a customer and a team member
+We walked every page on a laptop and a phone, wrote down where we got stuck, and fixed it.
+
+**What was really broken, not only ugly:**
+- The team could not finish an order. The only way out was to hand it back to the agent. Now there is "Mark as finished"; if the customer writes again, the order comes back to the team, and nothing can be booked by the agent.
+- Orders paid online, where a delivery still has to be booked, were hidden under Finished. They now wait under "Needs you".
+- "We understood" could say "not clear, so we ask" next to a finished booking, because it looked at the last message instead of the last clear one.
+- Search only knew order numbers, which the list does not show. It now finds a city or a shop too.
+- An order without a city showed the shop's name as if it were a city, and every town without a landmark had the same drawing. Towns now get a highway milestone with their own letters.
+
+**What we made simpler:** one place for the counts instead of three, details behind one tap on Results and Tests, chat buttons in the customer's language, STOP small and apart from the normal replies, plain words instead of ours, and a sign-in page that says what is behind it.
+
+**The drive across India** is a choice now: without a tap the page scrolls as usual. Each quote on the globe is one our agent understands; we left out Marathi, Telugu and Bengali script because it does not read them.
+
 ## 23 Dec — A logo with an idea in it
 The icon in a blue square looked like every template, so it is gone. The name is now the logo, and its "u" is a U-turn: a parcel on its way back turns round. The browser tab shows only that "u", dark on light tabs and white on dark ones.
 

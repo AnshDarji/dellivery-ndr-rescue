@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { LANGUAGES, REASONS, call, rupees, why } from './api'
-import { City, Icon, type IconName } from './parts'
+import { City, Icon, type IconName, cityName } from './parts'
 
 interface Group { name: string; chats: number; rescued: number }
 type Place = 'rescued' | 'returned' | 'waiting' | 'stopped' | 'desk' | 'other'
@@ -13,7 +13,7 @@ interface Numbers {
 }
 
 const PLACES: [Place, string][] = [['rescued', 'Rescued'], ['returned', 'Sent back'], ['waiting', 'Waiting for a reply'], ['stopped', 'Said STOP'], ['desk', 'With your team'], ['other', 'Closed without a booking']]
-const length = (m: number | null) => m === null ? 'none yet' : m < 90 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`
+const length = (m: number | null) => m === null ? 'none yet' : m < 1 ? '< 1 min' : m < 90 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`
 
 export function Results() {
   const [n, setN] = useState<Numbers | null>(null)
@@ -22,12 +22,12 @@ export function Results() {
   if (!n) return <p className="empty">{error || 'Counting…'}</p>
   if (!n.contacted) return <main className="wrap"><div className="pagehead"><h1>No results yet</h1></div><section className="box"><p>Numbers appear here after the first failed delivery.</p></section></main>
   const perReturn = n.rescued ? n.return_cost_avoided_at_most / n.rescued : 0
-  const card = (icon: IconName, value: string, label: string, days: (number | null)[]) => {
-    const most = Math.max(...days.map(d => d ?? 0), 1)
+  const card = (icon: IconName, value: string, label: string, days: (number | null)[] = []) => {
+    const most = Math.max(...days.map(d => d ?? 0), 1), worthIt = days.filter(Boolean).length > 1  // one bar is no trend
     return (
       <div className="inner"><p><Icon name={icon} /><strong>{value}</strong></p><span>{label}</span>
-        <div className="days" role="img" aria-label={`Last 7 days: ${days.map(d => d ?? 'none').join(', ')}`}>{days.map((d, i) => <i key={i} style={{ height: Math.max(3, (d ?? 0) / most * 44) }} />)}</div>
-        <small>Last 7 days</small></div>
+        {worthIt && <><div className="days" role="img" aria-label={`Last 7 days: ${days.map(d => d ?? 'none').join(', ')}`}>{days.map((d, i) => <i key={i} style={{ height: Math.max(3, (d ?? 0) / most * 44) }} />)}</div>
+        <small>Last 7 days</small></>}</div>
     )
   }
   const bars = (title: string, groups: Group[], names: Record<string, string>) => (
@@ -37,16 +37,20 @@ export function Results() {
     <main className="wrap">
       <div className="pagehead"><h1>{n.rescued} of {n.contacted} failed deliveries rescued</h1>{n.rescued_percent !== null && <Ring percent={n.rescued_percent} />}</div>
       <section className="box results">
+        <p className="lead">Rescued means the customer agreed to a new delivery, a fixed address or online payment.</p>
         <Flow all={n.contacted} where={n.where} />
         <div className="cards">
           {card('clock', length(n.minutes_to_resolve_median), 'usual time to fix an order', n.days.map(d => d.minutes))}
-          {card('once', String(n.double_bookings), 'orders booked twice by the agent', n.days.map(() => n.double_bookings))}
+          {card('once', String(n.double_bookings), 'orders booked twice by the agent')}
           {card('money', rupees(n.return_cost_avoided_at_most), 'return cost saved, at most', n.days.map(d => d.rescued * perReturn))}
           {card('send', String(n.contacted_within_30_min), 'customers messaged within 30 min', n.days.map(d => d.fast))}
         </div>
+        <p className="small">The courier system does not tell us if the parcel then arrived, so the saved cost is the most it can be.</p>
+        <details>
+        <summary>See it by reason, city and language</summary>
         <div className="groups">
           {bars('Rescued, by reason', n.by_reason, REASONS)}
-          <div><h2>Rescued, by city</h2><ul className="cities">{n.by_city.slice(0, 7).map(c => <li key={c.name}><City name={c.name} /><b>{c.name || 'Not given'}</b><Share part={c.rescued} all={c.chats} /><span>{c.rescued} of {c.chats}</span></li>)}</ul></div>
+          <div><h2>Rescued, by city</h2><ul className="cities">{n.by_city.slice(0, 7).map(c => <li key={c.name}><City name={c.name} /><b>{cityName(c.name)}</b><Share part={c.rescued} all={c.chats} /><span>{c.rescued} of {c.chats}</span></li>)}</ul></div>
           {bars('Rescued, by language', n.by_language, LANGUAGES)}
         </div>
         <dl className="more">
@@ -54,8 +58,8 @@ export function Results() {
           <div><dt>AI cost per rescue, limit ₹10</dt><dd>{n.rupees_per_rescue === null ? 'none yet' : rupees(n.rupees_per_rescue)}</dd></div>
           <div><dt>Kept with the team to compare</dt><dd>{n.groups.holdout ?? 0}</dd></div>
         </dl>
-        <p className="small">Rescued means the customer agreed to a new delivery, a fixed address or online payment. The courier system does not tell us if the parcel then arrived, so the saved cost is the most it can be.
-          From the live feed, one in five new orders stays with the team, so the two can be compared.</p>
+        <p className="small">One in five new orders from the live feed stays with the team, so we can compare the two.</p>
+        </details>
       </section>
     </main>
   )

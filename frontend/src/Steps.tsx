@@ -29,16 +29,17 @@ export function describe({ kind, data }: Step): [string, string?] | null {
     case 'delivery_failed': return ['Delivery failed', `${REASONS[data.reason]}, attempt ${data.attempt}`]
     case 'understood': {
       const gave = (data.gave ?? []).map((part: string) => PARTS[part])
-      const parts = data.intent === 'address_update' || (!data.intent && gave.length) ? gave.length ? gave : ['the address is wrong'] : [data.yes ? 'a clear yes' : data.no && !data.intent ? 'a no' : data.intent ? MEANING[data.intent] : 'not clear, so we ask', data.day && day(data.day), data.slot]
-      return [`Understood by ${data.by === 'llm' ? 'the AI' : 'our rules'}`, parts.filter(Boolean).join(', ')]
+      const parts = data.intent === 'address_update' || (!data.intent && gave.length) ? gave.length ? gave : ['the address is wrong'] : [data.yes ? 'a clear yes' : data.no && !data.intent ? 'a no' : data.intent ? MEANING[data.intent] : !data.day && !data.slot && 'not clear, so we ask again', data.day && day(data.day), data.slot]
+      return [data.by === 'llm' ? 'The AI understood' : 'We understood', parts.filter(Boolean).join(', ')]
     }
     case 'asked_ai': return ['The AI saw only this', `“${data.saw}”`]
-    case 'said': return [SAID[data.template] ?? 'First message', 'one of our fixed messages']
+    case 'said': return [SAID[data.template] ?? 'Sent the first message']
     case 'tms_write': return data.status === 'sending' ? null
-      : [`${actionName(data.action)}: ${data.status}`, data.code ?? (data.status === 'confirmed' ? `key ${data.key}…, so it cannot be done twice` : `key ${data.key}…`)]
+      : [`${actionName(data.action)}: ${data.status === 'confirmed' ? 'saved' : data.status}`, data.code ?? (data.status === 'confirmed' ? 'The courier system saved it. It cannot be saved twice.' : undefined)]
     case 'handed_to_desk': return ['Passed to the team', deskReason(data.reason)]
     case 'taken_over': return ['A person took over']
     case 'handed_back': return ['Handed back to the agent']
+    case 'finished_by_team': return ['The team finished this order']
     case 'desk_replied': return ['The team wrote to the customer']
     case 'booking_corrected': return ['The team changed the booking', `${day(data.old_day)} ${data.old_slot} → ${day(data.day)} ${data.slot}. ${data.why ?? ''}`]
     default: return [kind]

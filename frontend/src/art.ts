@@ -41,26 +41,29 @@ const wheel = (x: number) => `<g transform="translate(${x} -7)"><g class="wheel"
 export const van = `<g class="van"><path class="wind" d="M-54 -34h-16M-56 -24h-26M-54 -14h-14"/><path d="M-46 -8V-40h52v32zM6 -8V-33h17l14 14v11z" fill="#fff"/><path d="M12 -20v-8h9l8 8z" fill="#cfe0f5"/><path d="M-46 -22H6" stroke="#f26a2e" stroke-width="5"/>${wheel(-28)}${wheel(20)}</g>`
 
 const delhi = () => `<g transform="translate(-66 0)">${qutub()}</g><g transform="translate(30 0)">${indiaGate()}</g>`
-export interface Stop { city: string; draw: () => string; tone: number; size: number; says: string }
-/** The cities on the globe. Each quote is a message our agent understood as "tomorrow morning". */
+export interface Stop { city: string; draw: () => string; tone: number; size: number; says: string; lang: string }
+/** The cities on the globe. Each customer writes as people there do, and our agent understood every one as "tomorrow morning". */
 export const STOPS: Stop[] = [
-  { city: 'Mumbai', draw: gateway, tone: 1, size: .98, says: 'kal subah bhej do' },
-  { city: 'Jaipur', draw: hawaMahal, tone: 2, size: .98, says: 'कल सुबह भेज दीजिए' },
-  { city: 'Delhi', draw: delhi, tone: 5, size: .95, says: 'haan kal subah theek hai' },
-  { city: 'Agra', draw: taj, tone: 4, size: .8, says: 'kal subah' },
-  { city: 'Hyderabad', draw: charminar, tone: 1, size: .98, says: 'tomorrow morning' },
-  { city: 'Madurai', draw: gopuram, tone: 2, size: .98, says: 'நாளை காலை வாருங்கள்' },
-  { city: 'Kolkata', draw: howrah, tone: 3, size: .64, says: 'come tmrw morning' },
+  { city: 'Mumbai', draw: gateway, tone: 1, size: .98, says: 'kal subah bhej do na', lang: 'hi-Latn' },
+  { city: 'Jaipur', draw: hawaMahal, tone: 2, size: .98, says: 'कल सुबह भेज दीजिए', lang: 'hi' },
+  { city: 'Delhi', draw: delhi, tone: 5, size: .95, says: 'kal subah bhej do', lang: 'hi-Latn' },
+  { city: 'Agra', draw: taj, tone: 4, size: .8, says: 'कल सुबह भिजवा दीजिए', lang: 'hi' },
+  { city: 'Hyderabad', draw: charminar, tone: 1, size: .98, says: 'tomorrow morning bhej do', lang: 'hi-Latn' },
+  { city: 'Madurai', draw: gopuram, tone: 2, size: .98, says: 'நாளை காலை வாருங்கள்', lang: 'ta' },
+  { city: 'Kolkata', draw: howrah, tone: 3, size: .64, says: 'kal subah pathao please', lang: 'hi-Latn' },
 ]
 
 // The same landmarks cropped to a small square: drawing, x, y, width, height.
-const building = () => rect(-40, 0, 46, 104) + rect(6, 0, 38, 72, B) + [18, 42, 66].map(y => rect(-30, y, 10, 12, D) + rect(-13, y, 10, 12, D) + (y < 60 ? rect(18, y, 10, 12, D) : '')).join('')
 const PICTURES: Record<string, [() => string, number, number, number, number]> = {
   mumbai: [gateway, -102, -152, 204, 156], jaipur: [hawaMahal, -92, -172, 184, 176], delhi: [indiaGate, -72, -164, 144, 168],
   agra: [taj, -86, -208, 172, 212], hyderabad: [charminar, -78, -198, 156, 202], madurai: [gopuram, -72, -216, 144, 220], kolkata: [howrah, -182, -126, 364, 130],
 }
-export function cityPicture(city: string): string {
-  const [draw, x, y, w, h] = PICTURES[city.replace(/^new /i, '').toLowerCase()] ?? [building, -56, -112, 116, 116]
+const OTHER_NAMES: Record<string, string> = { 'new delhi': 'delhi', bombay: 'mumbai', calcutta: 'kolkata' }
+/** The landmark of a famous city, or null: every other town gets a milestone (see City in parts.tsx). */
+export function landmark(city: string): string | null {
+  const name = city.trim().toLowerCase(), found = PICTURES[OTHER_NAMES[name] ?? name]
+  if (!found) return null
+  const [draw, x, y, w, h] = found
   return `<svg viewBox="${x} ${y} ${w} ${h}" aria-hidden="true"><g class="landmark" fill="none" stroke-linejoin="round" stroke-width="${Math.max(w, h) / 62}">${draw()}</g></svg>`
 }
 

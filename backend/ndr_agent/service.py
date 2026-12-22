@@ -355,6 +355,19 @@ class Service:
             return ("taken_over" if mode == "human" else "handed_back"), {}
         self._desk_step(conversation_id, step)
 
+    def finish(self, conversation_id: str) -> None:
+        """The team is done with this order. If the customer writes again, it comes back to the team."""
+        def step(row, c, s):
+            if not (row.mode == "human" or c.state == HANDED_OFF or c.state == DONE and c.desk_reason):
+                raise NotAllowed("The agent is still working on this order.")
+            if c.desk_reason == "write_outcome_unknown" and c.settle_tries < MAX_SETTLE_TRIES:
+                raise NotAllowed("We are still checking if the courier system saved this. Please wait a few minutes.")
+            row.mode = "agent"
+            if c.state != OPTED_OUT:  # a STOP stays a STOP
+                c.state, c.outcome, c.desk_reason, c.pending = DONE, c.outcome or "by_team", None, None
+            return "finished_by_team", {}
+        self._desk_step(conversation_id, step)
+
     def desk_reply(self, conversation_id: str, text: str) -> None:
         def step(row, c, s):
             if c.state == OPTED_OUT:

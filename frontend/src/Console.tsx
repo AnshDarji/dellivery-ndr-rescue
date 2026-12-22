@@ -1,7 +1,7 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
 import { ApiError, LANGUAGES, OUTCOMES, REASONS, ago, call, day, deskReason, rupees, time, why } from './api'
 import { Bubbles, type Message } from './Chat'
-import { City, Header, Icon, type IconName, Scene, Tick } from './parts'
+import { City, Header, Icon, Scene, Tick, cityName } from './parts'
 import { type Step, StepLine, actionName, describe } from './Steps'
 
 interface Row {
@@ -31,23 +31,24 @@ function SignIn({ done }: { done: () => void }) {
     <main>
       <form className="box signin" onSubmit={submit}>
         <h1>Team sign in</h1>
+        <p>Here the team helps customers when the agent is not sure.</p>
         <label>Name<input name="username" autoComplete="username" required autoFocus /></label>
         <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
         <button className="main">Sign in</button>
         {error && <p className="error" role="alert">{error}</p>}
-        <p className="small">The test login is in the project README.</p>
+        <p className="small">Just looking? <a href="/#try">Try the chat</a>, it needs no login. Judges find the login in the <a href="https://github.com/AnshDarji/dellivery-ndr-rescue#readme">project README</a>.</p>
       </form>
     </main>
   )
 }
 
 const VIEWS = [['desk', 'Needs you'], ['active', 'In progress'], ['done', 'Finished'], ['', 'All']] as const
-const needsYou = (r: Row) => r.state === 'handed_off' || r.mode === 'human'
+const needsYou = (r: Row) => r.state === 'handed_off' || r.mode === 'human' || r.state === 'done' && r.desk_reason !== null
 const booking = (b: Booking) => `${day(b.date)}, ${b.slot}`
 
 /** What is going on with an order, in one line. */
 const status = (r: Row) => r.mode === 'human' ? 'You are handling this'
-  : r.state === 'done' && r.desk_reason === 'book_delivery' ? `${OUTCOMES[r.outcome ?? '']}, delivery still to be booked`
+  : r.state === 'done' && r.desk_reason === 'book_delivery' ? 'Delivery still to be booked'
   : r.desk_reason ? deskReason(r.desk_reason) : r.state === 'active' ? 'Waiting for the customer' : OUTCOMES[r.outcome ?? 'open'] ?? r.outcome ?? ''
 
 export function Desk() {
@@ -81,20 +82,18 @@ export function Desk() {
       <option value="">{label}</option>{Object.entries(options).map(([code, text]) => <option key={code} value={code}>{text}</option>)}
     </select>
   )
-  const total = (icon: IconName, value: string | number | undefined, label: string, hot = false) => <li className={hot ? 'hot' : ''}><Icon name={icon} /><b>{value ?? '…'}</b><span>{label}</span></li>
   const n = counts.desk
   return (
     <main className="wrap">
       <div className="pagehead">
-        <h1>{n === undefined ? 'Orders' : n === 0 ? 'No orders need you' : n === 1 ? '1 order needs you' : `${n} orders need you`}</h1>
-        <div className="views">{VIEWS.map(([code, label]) => <button key={code} aria-pressed={view === code} onClick={() => { setView(code); setRows(null); open(null) }}>{label}</button>)}</div>
+        <div>
+          <h1>{n === undefined ? 'Orders' : n === 0 ? 'No orders need you' : n === 1 ? '1 order needs you' : `${n} orders need you`}</h1>
+          {counts.rupees_waiting > 0 && <p className="lead">Worth {rupees(counts.rupees_waiting)}. The biggest risk is on top.</p>}
+        </div>
+        <div className="views">{VIEWS.map(([code, label]) => <button key={code} aria-pressed={view === code} onClick={() => { setView(code); setRows(null); open(null) }}>{label}{code && <small>{counts[code]}</small>}</button>)}</div>
       </div>
-      <ul className="box totals">
-        {total('bell', n, 'need you', true)}{total('running', counts.active, 'in progress')}{total('once', counts.done, 'finished')}
-        {total('money', counts.rupees_waiting === undefined ? undefined : rupees(counts.rupees_waiting), 'order value waiting')}
-      </ul>
       <div className="filters">
-        <input type="search" aria-label="Find by order number" placeholder="Find by order number" value={filters.search} onChange={e => setFilters({ ...filters, search: e.target.value })} />
+        <input type="search" aria-label="Find by order number, city or shop" placeholder="Order number, city or shop" value={filters.search} onChange={e => setFilters({ ...filters, search: e.target.value })} />
         {choose('reason', 'Any reason', REASONS)}{choose('language', 'Any language', LANGUAGES)}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
@@ -104,12 +103,13 @@ export function Desk() {
             ? <p className="empty">{view === 'desk' && !filters.search ? 'Nobody is waiting for you. The agent is handling every chat.' : 'No orders match.'}</p>
             : <ul>{rows.map(r => (
               <li key={r.id}><button aria-pressed={r.id === selected} onClick={() => open(r.id)}>
-                <City name={r.city} waiting={needsYou(r)} /><b>{r.city || r.brand}</b><b className="amount" title="Cash on delivery">{rupees(r.cod_amount)}</b>
+                <City name={r.city} waiting={needsYou(r)} /><b>{cityName(r.city)}</b><b className="amount" title="Cash on delivery">{rupees(r.cod_amount)}</b>
                 <span>{status(r)}</span><small>{r.brand}</small><small className="ago"><Icon name="clock" />{ago(r.updated_at)}</small>
               </button></li>))}</ul>}
         </section>
         {selected && <Case key={selected} id={selected} close={() => open(null)} changed={load} />}
       </div>
+      <button className="signout" onClick={() => { void call('/logout', {}).finally(() => location.assign('/')) }}>Sign out</button>
     </main>
   )
 }
@@ -131,6 +131,7 @@ function headline(d: Detail): [string, string] {
   if (d.desk_reason === 'change_after_done') return ['Customer wants to change something', `${booked} Only you can change it.`]
   if (d.state === 'done' && d.desk_reason === 'book_delivery') return [OUTCOMES[d.outcome ?? ''] ?? 'Saved', 'The new delivery still has to be booked by your team.']
   if (d.desk_reason) return HELP[d.desk_reason] ?? [deskReason(d.desk_reason), booked]
+  if (d.outcome === 'by_team') return ['Finished by the team', 'If the customer writes again, the order comes back to you.']
   if (d.mode === 'human') return ['You are talking to this customer', `The agent stays silent. ${booked}`]
   if (d.state === 'opted_out') return ['The customer said STOP', 'Nobody can message them again.']
   if (d.state === 'active') return ['Waiting for the customer', 'The agent is handling this chat.']
@@ -141,7 +142,7 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
   const [data, setData] = useState<Detail | null>(null)
   const [tms, setTms] = useState<Tms | null>(null)
   const [error, setError] = useState('')
-  const [side, setSide] = useState<'story' | 'courier' | 'note'>('story')
+  const [side, setSide] = useState<'story' | 'courier' | 'summary'>('story')
   const [changing, setChanging] = useState(false)
 
   const load = useCallback(() => call<Detail>(`/conversations/${id}`).then(setData, e => setError(why(e))), [id])
@@ -166,6 +167,7 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
   return (
     <article className="box case" aria-label={`Order ${data.awb}`}>
       <button className="back" onClick={close}>‹ All orders</button>
+      <p className="meta small"><span>{data.brand}, {cityName(data.city)}</span><span>Order {data.awb}</span><span>{rupees(data.cod_amount)} cash on delivery</span><span>Phone {data.phone}</span></p>
       {changing && data.booked ? <Change booked={data.booked} cancel={() => setChanging(false)} save={async body => { const ok = await act('correct', body); if (ok) setChanging(false); return ok }} />
         : <>
           <Path data={data} />
@@ -174,7 +176,8 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
           <div className="actions">
             {canChange && <button className={needsYou(data) ? 'main' : ''} onClick={() => setChanging(true)}><Icon name="edit" />Change the delivery time</button>}
             {!stopped && !human && <button className={needsYou(data) && !canChange ? 'main' : ''} onClick={() => act('takeover')}><Icon name="send" />Reply to the customer</button>}
-            {human && <button onClick={() => act('handback')}>Hand back to the agent</button>}
+            {needsYou(data) && <button className={data.state === 'done' && !human ? 'main' : ''} onClick={async () => { if (await act('finish')) close() }}><Icon name="once" />Mark as finished</button>}
+            {human && !stopped && <button onClick={() => act('handback')}>Hand back to the agent</button>}
           </div>
         </>}
       {error && <p className="error" role="alert">{error}</p>}
@@ -186,14 +189,13 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
         </div>
         <div>
           <div className="views" role="group" aria-label="More about this order">
-            {([['story', 'What happened'], ['courier', 'Courier'], ['note', 'Note']] as const).map(([code, label]) => <button key={code} aria-pressed={side === code} onClick={() => setSide(code)}>{label}</button>)}
+            {([['story', 'History'], ['courier', 'Courier'], ['summary', 'Summary']] as const).map(([code, label]) => <button key={code} aria-pressed={side === code} onClick={() => setSide(code)}>{label}</button>)}
           </div>
           {side === 'story' && <ol className="steps" tabIndex={0} aria-label="Steps">{data.steps.map((s, i) => <StepLine key={i} step={s} />)}</ol>}
           {side === 'courier' && <Courier tms={tms} data={data} />}
-          {side === 'note' && <Note data={data} tms={tms} />}
+          {side === 'summary' && <Summary data={data} tms={tms} />}
         </div>
       </div>
-      <p className="meta small"><span>{data.brand}, {data.city}</span><span>Order {data.awb}</span><span>{rupees(data.cod_amount)} cash on delivery</span><span>{rupees(data.at_risk)} at risk with return cost</span><span>Phone {data.phone}</span><span>{REASONS[data.reason]}, {time(data.failed_at)}</span></p>
     </article>
   )
 }
@@ -248,7 +250,11 @@ function Change({ booked, save, cancel }: { booked: Booking; save: (body: unknow
   )
 }
 
-const plain = (code: string) => { const words = code.replaceAll('_', ' ').toLowerCase(); return words[0].toUpperCase() + words.slice(1) }
+const plain = (code: string) => {
+  if (code === 'NDR') return 'Delivery failed'
+  const words = code.replaceAll('_', ' ').toLowerCase()
+  return words[0].toUpperCase() + words.slice(1)
+}
 
 function Courier({ tms, data }: { tms: Tms | null; data: Detail }) {
   if (!tms) return <p className="empty">Asking the courier system…</p>
@@ -256,13 +262,14 @@ function Courier({ tms, data }: { tms: Tms | null; data: Detail }) {
     <>
       <p className="now"><small>In the courier system now</small><strong>{tms.next_attempt ? booking(tms.next_attempt) : plain(tms.status)}</strong></p>
       <ol className="steps" tabIndex={0} aria-label="Steps">{tms.timeline.map((e, i) => <li key={i}><time>{time(e.at)}</time><span>{plain(e.event)}</span></li>)}</ol>
-      {data.writes.length > 0 && <table><thead><tr><th>We asked it to</th><th>Result</th><th>Rounds</th></tr></thead>
-        <tbody>{data.writes.map(w => <tr key={w.key}><td>{actionName(w.action)}</td><td>{w.status}</td><td>{w.tries}</td></tr>)}</tbody></table>}
+      {data.writes.length > 0 && <table><thead><tr><th>We asked it to</th><th>Result</th><th>Tries</th></tr></thead>
+        <tbody>{data.writes.map(w => <tr key={w.key}><td>{actionName(w.action)}<small>key {w.key.slice(0, 12)}…</small></td><td>{w.status === 'confirmed' ? 'Saved' : plain(w.status)}</td><td>{w.tries}</td></tr>)}</tbody></table>}
+      {data.writes.length > 0 && <p className="small">The same request always carries the same key, so the courier system can save it only once.</p>}
     </>
   )
 }
 
-function Note({ data, tms }: { data: Detail; tms: Tms | null }) {
+function Summary({ data, tms }: { data: Detail; tms: Tms | null }) {
   const [copied, setCopied] = useState(false)
   const lines = data.steps.map(s => ({ s, d: describe(s) })).filter(x => x.d && x.s.kind !== 'said')
   const correction = data.steps.find(s => s.kind === 'booking_corrected')
@@ -276,7 +283,7 @@ function Note({ data, tms }: { data: Detail; tms: Tms | null }) {
   return (
     <>
       <pre tabIndex={0}>{note}</pre>
-      <button onClick={() => { void navigator.clipboard.writeText(note).then(() => setCopied(true)) }}>{copied ? 'Copied' : 'Copy note'}</button>
+      <button onClick={() => { void navigator.clipboard.writeText(note).then(() => setCopied(true)) }}>{copied ? 'Copied' : 'Copy summary'}</button>
     </>
   )
 }

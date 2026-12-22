@@ -231,3 +231,35 @@ def test_polling_waits_for_a_busy_tms_instead_of_starting_over(service, clock, f
     service.poll()
     with service.session() as s:
         assert len(s.scalars(select(db.NdrRow)).all()) == 131
+
+
+def test_the_team_can_finish_an_order_and_hears_from_the_customer_again(service, fake):
+    cid = begin(service)
+    with pytest.raises(NotAllowed):  # the agent is still working on it
+        service.finish(cid)
+    service.receive(cid, "HELP")
+    service.finish(cid)
+    with service.session() as s:
+        row = s.get(db.ConversationRow, cid)
+        assert (row.state, row.mode, row.outcome, row.desk_reason) == ("done", "agent", "by_team", None)
+    service.receive(cid, "tomorrow morning")
+    with service.session() as s:
+        assert s.get(db.ConversationRow, cid).state == "handed_off"  # back to the team, and nothing was booked
+    assert fake.events("AWB9") == []
+
+
+def test_finishing_keeps_stop_and_never_hides_an_unknown_booking(service, fake):
+    cid = begin(service)
+    service.receive(cid, "tomorrow morning")
+    fake.script = ["500"] * 50
+    service.receive(cid, "yes")
+    with pytest.raises(NotAllowed):  # we do not know yet if the courier saved it
+        service.finish(cid)
+    fake.script = []
+    service.receive(cid, "STOP")
+    service.set_mode(cid, "human")
+    service.finish(cid)
+    with service.session() as s:
+        row = s.get(db.ConversationRow, cid)
+        assert (row.state, row.mode, row.outcome) == ("opted_out", "agent", "opt_out")
+    assert service.receive(cid, "hello") == []

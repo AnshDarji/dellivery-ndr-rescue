@@ -11,15 +11,27 @@ export interface ChatData {
 
 /** Replies a customer can tap instead of typing. */
 const QUICK: Record<string, { yes: string[]; slot: string[]; want: string[] }> = {
-  en: { yes: ['Yes', 'No'], slot: ['Morning', 'Afternoon', 'Evening'], want: ['tomorrow morning', 'tomorrow evening', "I don't want it, take it back", 'STOP'] },
-  hinglish: { yes: ['haan ji', 'nahi'], slot: ['Subah', 'Dopahar', 'Shaam'], want: ['kal subah bhej do', 'kal shaam ko aana', 'nahi chahiye, wapas le jao', 'STOP'] },
-  hi: { yes: ['हाँ', 'नहीं'], slot: ['सुबह', 'दोपहर', 'शाम'], want: ['कल सुबह भेज दीजिए', 'कल शाम को आना', 'नहीं चाहिए, वापस ले जाओ', 'STOP'] },
-  ta: { yes: ['ஆம்', 'இல்லை'], slot: ['காலை', 'மதியம்', 'மாலை'], want: ['நாளை காலை வாருங்கள்', 'நாளை மாலை வாருங்கள்', 'வேண்டாம், திருப்பி அனுப்புங்கள்', 'STOP'] },
+  en: { yes: ['Yes', 'No'], slot: ['Morning', 'Afternoon', 'Evening'], want: ['tomorrow morning', 'tomorrow evening', "I don't want it, take it back"] },
+  hinglish: { yes: ['haan ji', 'nahi'], slot: ['Subah', 'Dopahar', 'Shaam'], want: ['kal subah bhej do', 'kal shaam ko aana', 'nahi chahiye, wapas le jao'] },
+  hi: { yes: ['हाँ', 'नहीं'], slot: ['सुबह', 'दोपहर', 'शाम'], want: ['कल सुबह भेज दीजिए', 'कल शाम को आना', 'नहीं चाहिए, वापस ले जाओ'] },
+  ta: { yes: ['ஆம்', 'இல்லை'], slot: ['காலை', 'மதியம்', 'மாலை'], want: ['நாளை காலை வாருங்கள்', 'நாளை மாலை வாருங்கள்', 'வேண்டாம், திருப்பி அனுப்புங்கள்'] },
+}
+
+/** The page around the chat, in the customer's own language. */
+const WORDS: Record<string, { type: string; send: string; stop: string; booked: string; locale: string }> = {
+  en: { type: 'Type a message', send: 'Send', stop: 'Stop messages', booked: 'Booked', locale: 'en-IN' },
+  hinglish: { type: 'Message likhein', send: 'Bhejein', stop: 'Message band karein', booked: 'Book ho gaya', locale: 'en-IN' },
+  hi: { type: 'मैसेज लिखें', send: 'भेजें', stop: 'मैसेज बंद करें', booked: 'बुक हो गया', locale: 'hi-IN' },
+  ta: { type: 'செய்தி', send: 'அனுப்பு', stop: 'செய்திகளை நிறுத்து', booked: 'பதிவாகியுள்ளது', locale: 'ta-IN' },
 }
 
 export function Bubbles({ messages, mine, working }: { messages: Message[]; mine: 'customer' | 'desk'; working?: boolean }) {
   const list = useRef<HTMLDivElement>(null)
-  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }) }, [messages.length, working])
+  useEffect(() => {
+    const toEnd = () => list.current?.scrollTo({ top: list.current.scrollHeight })
+    toEnd()
+    void document.fonts.ready.then(toEnd)  // the letters change height once our fonts arrive
+  }, [messages.length, working])
   return (
     <div className="bubbles" role="log" aria-live="polite" aria-label="Messages" tabIndex={0} ref={list}>
       {messages.map(m => (
@@ -72,7 +84,8 @@ export function useChat(id: string | null) {
 export function ChatBox({ live, chat }: { live: ReturnType<typeof useChat>; chat: ChatData }) {
   const { waiting, error, send } = live
   const [text, setText] = useState('')
-  const quick = QUICK[chat.language] ?? QUICK.en
+  const quick = QUICK[chat.language] ?? QUICK.en, words = WORDS[chat.language] ?? WORDS.en
+  const booked = chat.state === 'done' && chat.outcome === 'reattempt' && chat.day && chat.slot
   const options = chat.state !== 'active' || chat.with_person ? [] : chat.pending ? quick.yes
     : chat.expecting === 'slot' ? quick.slot : chat.expecting === 'day' || chat.expecting === 'want' ? quick.want : []
   const shown = waiting ? [...chat.messages, { id: -1, from: 'customer' as const, text: waiting, at: new Date().toISOString() }] : chat.messages
@@ -85,13 +98,16 @@ export function ChatBox({ live, chat }: { live: ReturnType<typeof useChat>; chat
   return (
     <div className="chatbox">
       <Bubbles messages={shown} mine="customer" working={waiting !== null} />
+      {booked && <p className="booked"><Tick />{words.booked}: {day(chat.day!, words.locale)}, {quick.slot[['morning', 'afternoon', 'evening'].indexOf(booked)].toLowerCase()}</p>}
       {chat.state === 'opted_out' && <p className="small">You said STOP. We will not message you again.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {options.length > 0 && !waiting && <div className="quick">{options.map(o => <button key={o} onClick={() => submit(o)}>{o}</button>)}</div>}
       <form onSubmit={e => { e.preventDefault(); void submit(text) }}>
-        <input value={text} onChange={e => setText(e.target.value)} placeholder="Type a message" aria-label="Your message" maxLength={2000} />
-        <button className="main" disabled={!text.trim() || waiting !== null}>Send</button>
+        <input value={text} onChange={e => setText(e.target.value)} placeholder={words.type} aria-label="Your message" maxLength={2000} />
+        <button className="main" disabled={!text.trim() || waiting !== null}>{words.send}</button>
       </form>
+      {/* Small and apart on purpose: one tap ends the chat for good. */}
+      {chat.state !== 'opted_out' && <button className="link stop" onClick={() => submit('STOP')}>{words.stop} (STOP)</button>}
     </div>
   )
 }
@@ -104,7 +120,7 @@ type Stage = ['done' | 'problem' | 'next', string, ReactNode]
 export function Progress({ chat }: { chat: ChatData | null }) {
   const steps = chat?.steps ?? []
   const last = (kind: string, ok: (data: Step['data']) => boolean = () => true) => steps.findLast(s => s.kind === kind && ok(s.data))
-  const failed = last('delivery_failed'), meant = last('understood', d => d.intent || d.day || d.slot || d.gave?.length), yes = last('understood', d => d.yes)
+  const failed = last('delivery_failed'), meant = last('understood', d => d.intent) ?? last('understood', d => d.day || d.slot || d.gave?.length), yes = last('understood', d => d.yes)
   const saved = last('tms_write', d => d.status === 'confirmed' && d.action !== 'opt-out')
   const stopped = chat?.state === 'opted_out', person = chat?.state === 'handed_off' || chat?.with_person
   const booked = chat?.outcome === 'reattempt' && chat.day
@@ -127,7 +143,14 @@ export function Progress({ chat }: { chat: ChatData | null }) {
 /** The customer's own page. The right side shows judges and the desk what the agent did. */
 export function Chat({ id }: { id: string }) {
   const live = useChat(id), { chat, error } = live
-  if (!chat) return <><Scene /><p className="empty">{error || 'Opening your chat…'}</p></>
+  if (!chat && error) return (
+    <><Scene /><main><section className="box signin">
+      <h1>We could not open this chat</h1>
+      <p>{error === 'No such chat' ? 'The link may be cut off or too old. Please open it again from your message.' : error}</p>
+      <a className="button main" href="/">Go to the start page</a>
+    </section></main></>
+  )
+  if (!chat) return <><Scene /><p className="empty">Opening your chat…</p></>
   return (
     <>
       <Scene />
@@ -139,10 +162,12 @@ export function Chat({ id }: { id: string }) {
         <section className="box" aria-label="Your order">
           <h2>Your order</h2>
           <Progress chat={chat} />
-          <h3>Every decision we made</h3>
-          <p className="small">Shown for the demo. A real customer does not see this.</p>
-          <ol className="steps" tabIndex={0} aria-label="Steps">{chat.steps.map((s, i) => <StepLine key={i} step={s} />)}</ol>
-          <a href={`/console/${id}`}>Open this order as the team</a>
+          <details open={location.hash === '#decisions'}>
+            <summary>For the demo: see every decision</summary>
+            <p className="small">A real customer does not see this part.</p>
+            <ol className="steps" tabIndex={0} aria-label="Steps">{chat.steps.map((s, i) => <StepLine key={i} step={s} />)}</ol>
+            <a href={`/console/${id}`}>Open this order as the team</a>
+          </details>
         </section>
       </main>
     </>

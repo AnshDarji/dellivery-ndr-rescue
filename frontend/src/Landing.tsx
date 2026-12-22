@@ -23,19 +23,23 @@ export function Landing() {
       <Header />
       <Road />
       <main>
-        <section className="hero">
-          <h1>Failed delivery? <em>Fixed in one chat.</em></h1>
-          <p>We message the customer, ask for a new day, and book it when they say yes.</p>
-          <div className="actions"><a className="button main" href="#try">Try the chat</a><a className="plain" href="#how">See how it works →</a></div>
-        </section>
-        <Globe booked={nextDelivery()} />
-        <Preview />
+        <div className="drive">
+          <div className="opening">
+            <section className="hero">
+              <h1>Failed delivery? <em>Fixed in one chat.</em></h1>
+              <p>We message the customer, ask for a new day, and book it when they say yes.</p>
+              <div className="actions"><a className="button main" href="#try">Try the chat</a><a className="plain" href="#how">See how it works →</a></div>
+            </section>
+            <Globe booked={nextDelivery()} />
+            <Preview />
+          </div>
+        </div>
         <ul className="facts wrap">{FACTS.map(([icon, title, detail]) => <li key={title}><Icon name={icon} /><div><b>{title}</b><span>{detail}</span></div></li>)}</ul>
         <How />
         <Try />
         <section className="box wide" id="test">
           <h2>One order, one delivery</h2>
-          <p className="lead">Courier systems sometimes fail in the middle of a booking. Simple software tries again and sends a second van. In our tests, we never did.</p>
+          <p className="lead">When the courier system fails in the middle of a booking, simple software tries again and sends a second van. In our tests, we never did.</p>
           <Lab />
         </section>
         <section className="box wide end" id="end">
@@ -82,6 +86,7 @@ function How() {
   return (
     <section className="box wide" id="how">
       <h2>How it works</h2>
+      <p className="lead">A failed delivery is called an NDR, a “non-delivery report”. If nobody acts, the parcel goes back to the shop.</p>
       <ol className="how">
         {step('fail', 'Delivery fails', 'The courier could not hand over the parcel.')}
         {step('ask', 'We ask the customer', 'In English, Hindi, Hinglish or Tamil.')}
@@ -114,13 +119,13 @@ function Try() {
   return (
     <section className="box wide" id="try">
       <h2>Try it as a customer</h2>
-      <p className="lead">This is the real agent. Reply any way you like, and see what happens to the order.</p>
+      <p className="lead">This is the real agent. Pick a language, start, and reply any way you like.</p>
       <div className="try">
         <div className="inner">
           {id && live.chat ? <ChatBox live={live} chat={live.chat} /> : (
             <div className="start">
               <fieldset><legend>Your language</legend>{choices(LANGUAGES, language, setLanguage)}</fieldset>
-              <fieldset><legend>What went wrong?</legend>{choices(REASONS, reason, setReason)}</fieldset>
+              <details><summary>The delivery failed because: <b>{REASONS[reason].toLowerCase()}</b></summary><fieldset aria-label="What went wrong">{choices(REASONS, reason, setReason)}</fieldset></details>
               <button className="main" onClick={start} disabled={busy || id !== null}>{busy || (id && !live.error) ? 'Creating a test order…' : 'Start the chat'}</button>
               {(error || live.error) && <p className="error" role="alert">{error || live.error}</p>}
               <p className="small">This makes a test order. Please do not type real personal details.</p>
@@ -128,7 +133,7 @@ function Try() {
         </div>
         <div>
           <Progress chat={live.chat} />
-          {id && <p className="after"><button onClick={() => setId(null)}>Start again</button><a href={`/chat/${id}`}>See every decision</a></p>}
+          {id && <p className="after"><button onClick={() => setId(null)}>Start again</button><a href={`/chat/${id}#decisions`}>See every decision</a></p>}
         </div>
       </div>
     </section>

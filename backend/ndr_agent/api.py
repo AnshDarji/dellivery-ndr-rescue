@@ -15,7 +15,7 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from . import db, lab, metrics
 from .config import ROOT, Settings
@@ -26,6 +26,11 @@ from .worker import Worker
 
 REASONS = ["CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "FUTURE_DELIVERY_REQUESTED", "CUSTOMER_REFUSED", "COD_NOT_READY"]
 SESSION_HOURS = 12
+
+
+# Handed over by the agent, taken over by a person, or saved with a delivery still to be booked.
+NEEDS_TEAM = or_(db.ConversationRow.state == "handed_off", db.ConversationRow.mode == "human",
+                 (db.ConversationRow.state == "done") & db.ConversationRow.desk_reason.is_not(None))
 
 
 class StartEval(BaseModel):
@@ -167,19 +172,24 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
                             secure=settings.public_url.startswith("https"), max_age=SESSION_HOURS * 3600)
         return {"ok": True}
 
+    @app.post("/api/logout")
+    def logout(response: Response):
+        response.delete_cookie("session")
+
     @app.get("/api/conversations", dependencies=[Depends(desk)])
     def conversations(state: str = "", reason: str = "", language: str = "", brand: str = "", search: str = ""):
         query = select(db.ConversationRow, db.NdrRow).join(
             db.NdrRow, (db.NdrRow.tenant_id == db.ConversationRow.tenant_id) & (db.NdrRow.ndr_id == db.ConversationRow.ndr_id))
         if state == "desk":
-            query = query.where((db.ConversationRow.state == "handed_off") | (db.ConversationRow.mode == "human"))
+            query = query.where(NEEDS_TEAM)
         elif state:
-            query = query.where(db.ConversationRow.state == state)
+            query = query.where(db.ConversationRow.state == state, ~NEEDS_TEAM)
         for column, value in ((db.NdrRow.reason_code, reason), (db.ConversationRow.language, language), (db.NdrRow.brand, brand)):
             if value:
                 query = query.where(column == value)
         if search:
-            query = query.where(db.NdrRow.awb.contains(search.strip().upper()))
+            words = search.strip()
+            query = query.where(or_(*(column.icontains(words, autoescape=True) for column in (db.NdrRow.awb, db.NdrRow.city, db.NdrRow.brand))))
         with service.session() as s:
             rows = s.execute(query.order_by(db.ConversationRow.updated_at.desc()).limit(300)).all()
         result = [_summary(c, n, service.now()) for c, n in rows]
@@ -189,11 +199,11 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
     def counts():
         """How many chats each console view holds, and the order value waiting for the desk."""
         with service.session() as s:
-            rows = s.execute(select(db.ConversationRow.state, db.ConversationRow.mode, db.NdrRow.cod_amount).join(
+            rows = s.execute(select(db.ConversationRow.state, NEEDS_TEAM, db.NdrRow.cod_amount).join(
                 db.NdrRow, (db.NdrRow.tenant_id == db.ConversationRow.tenant_id) & (db.NdrRow.ndr_id == db.ConversationRow.ndr_id))).all()
-        waiting = [amount for state, mode, amount in rows if state == "handed_off" or mode == "human"]
-        return {"": len(rows), "desk": len(waiting), "active": sum(state == "active" for state, _, _ in rows),
-                "done": sum(state == "done" for state, _, _ in rows), "rupees_waiting": sum(waiting)}
+        waiting = [amount for _, needs_team, amount in rows if needs_team]
+        others = [state for state, needs_team, _ in rows if not needs_team]
+        return {"": len(rows), "desk": len(waiting), "active": others.count("active"), "done": others.count("done"), "rupees_waiting": sum(waiting)}
 
     @app.get("/api/conversations/{conversation_id}", dependencies=[Depends(desk)])
     def conversation(conversation_id: str):
@@ -225,6 +235,10 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
     @app.post("/api/conversations/{conversation_id}/handback", dependencies=[Depends(desk)])
     def handback(conversation_id: str):
         service.set_mode(conversation_id, "agent")
+
+    @app.post("/api/conversations/{conversation_id}/finish", dependencies=[Depends(desk)])
+    def finish(conversation_id: str):
+        service.finish(conversation_id)
 
     @app.post("/api/conversations/{conversation_id}/reply", dependencies=[Depends(desk)])
     def reply(conversation_id: str, body: Text):
