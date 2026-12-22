@@ -17,6 +17,7 @@ export function Header({ over }: { over?: boolean }) {
 }
 
 export function Footer() {
+  if (location.pathname !== '/') return <footer><p>NDR Rescue, a pilot for Dellivery</p><p>Photograph: <a href="https://unsplash.com/photos/tsXADt9ldio">Sid Saxena, Unsplash</a></p></footer>
   return (
     <footer>
       <p>NDR Rescue, a pilot for Dellivery</p>

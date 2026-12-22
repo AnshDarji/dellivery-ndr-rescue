@@ -14,6 +14,8 @@ const [page, id] = location.pathname.split('/').filter(Boolean)
 
 document.title = { chat: 'Your delivery chat', console: 'Ops console', proof: 'Proof' }[page as string]?.concat(', NDR Rescue') ?? 'NDR Rescue: failed delivery, fixed in one chat'
 
+if (page) document.body.className = 'inside'  // working pages: bright glass over the photograph
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {page === 'chat' && id ? <Chat id={id} /> : page === 'console' ? <Console /> : page === 'proof' ? <Proof /> : <Landing />}

@@ -2,6 +2,9 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — Bright working pages over the Sea Link
+The dark console felt flat next to the landing page. The chat, console, numbers and proof pages now sit on bright frosted glass over the Bandra-Worli Sea Link at golden hour: an Indian road that joins two halves of a city. The glass is 80% opaque, so text stays readable over any part of the picture.
+
 ## 23 Dec — New look
 We compared looks on our own content and chose "Dusk": a real photograph, one glass panel, calm slate for the working screens. One animation tells the story: a waiting order settles when the customer's yes arrives. It plays once, can be replayed, and is still for people who ask for less motion.
 

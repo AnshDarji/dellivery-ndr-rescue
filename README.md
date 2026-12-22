@@ -71,3 +71,5 @@ curl -X POST $URL/api/eval/conversations/$ID/messages -H 'Content-Type: applicat
 More: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`docs/build-log.md`](docs/build-log.md) (what broke) · [`docs/tms-notes.md`](docs/tms-notes.md) (how the TMS really behaves)
 
 Landing page photograph: [Thomas Bresson](https://commons.wikimedia.org/wiki/File:Vallee-brouillard.jpg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), resized.
+
+Photograph behind the working pages: [Sid Saxena, Unsplash](https://unsplash.com/photos/tsXADt9ldio), [Unsplash License](https://unsplash.com/license), resized.

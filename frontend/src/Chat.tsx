@@ -19,7 +19,7 @@ export function Bubbles({ messages, mine, working }: { messages: Message[]; mine
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [messages.length, working])
   return (
-    <div className="bubbles" role="log" aria-live="polite">
+    <div className="bubbles" role="log" aria-live="polite" aria-label="Messages" tabIndex={0}>
       {messages.map(m => (
         <div key={m.id} className={`bubble ${(m.from === 'customer') === (mine === 'customer') ? 'mine' : 'theirs'}`}>
           {m.from === 'ops' && <span className="who">Dellivery team</span>}
@@ -79,7 +79,7 @@ export function Chat({ id }: { id: string }) {
         <header>
           <a href="/" aria-label="Back to start">‹</a>
           <span className="avatar" aria-hidden="true">{chat.brand[0]}</span>
-          <div><strong>{chat.brand} delivery</strong><span>{chat.with_person ? 'You are talking to our team' : 'by Dellivery'}</span></div>
+          <div><h1>{chat.brand} delivery</h1><span>{chat.with_person ? 'You are talking to our team' : 'by Dellivery'}</span></div>
           <button className="switch" onClick={() => setBehind(true)}>Behind the scenes</button>
         </header>
         <Bubbles messages={shown} mine="customer" working={waiting !== null} />
@@ -107,7 +107,7 @@ function Behind({ chat, id, close }: { chat: ChatData; id: string; close: () => 
   return (
     <aside className="scenes" aria-label="Behind the scenes">
       <header>
-        <div><h1>Behind the scenes</h1><p className="small">Every decision the agent makes, as it happens. The customer never sees this.</p></div>
+        <div><h2>Behind the scenes</h2><p className="small">Every decision the agent makes, as it happens. The customer never sees this.</p></div>
         <button className="close" onClick={close}>Back to chat</button>
       </header>
       <div className={`ticket ${saved.length ? 'saved' : ''}`}>
