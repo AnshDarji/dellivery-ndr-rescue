@@ -258,6 +258,12 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 26px; }
 .silence span { flex: 1 1 200px; }
 .silence b { display: block; }
 .silence button { background: #fff; box-shadow: inset 0 0 0 1px #0b1f4b2e; }
+.record { margin-top: 24px; padding: 16px 18px; border-radius: 16px; background: #f1f6ff; }
+.record h3 { font-size: 18px; margin-bottom: 8px; }
+.record li { display: grid; grid-template-columns: 78px 1fr; gap: 10px; padding: 4px 0; }
+.record time { color: var(--muted); }
+.record p { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.friday pre { max-width: 660px; margin-top: 12px; max-height: none; }
 .savings { justify-items: center; max-width: 560px; margin: 22px auto 10px; }
 .savings input { min-height: 44px; padding: 0; border: 0; background: none; accent-color: var(--blue); }
 

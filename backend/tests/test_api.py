@@ -216,3 +216,27 @@ def test_many_slow_courier_answers_do_not_stop_the_site(app, monkeypatch):
         go.set()
         [t.join() for t in waiting]
     assert ok
+
+
+def test_the_couriers_own_record_is_shown_for_demo_orders_only(desk, web):
+    chat = start_demo(desk, "ADDRESS_ISSUE", answers_get_lost=True)
+    for text in ("Flat 9, Lake View, near City Mall, 411004", "yes", "tomorrow morning", "yes"):
+        desk.post(f"/api/chat/{chat}", json={"text": text})
+    record = desk.get(f"/api/chat/{chat}/courier")
+    assert [e["event"] for e in record.json()["events"]] == ["DELIVERY_FAILED", "ADDRESS_UPDATED", "REATTEMPT_SCHEDULED"]
+    assert "Lake View" not in record.text and "411004" not in record.text
+    judge = web.post("/api/eval/conversations", json={"awb": "AWB9", "tms_api_key": "k"}).json()["conversation_id"]
+    assert web.get(f"/api/chat/{judge}/courier").status_code == 404
+
+
+def test_a_chat_link_stays_private(web):
+    chat = start_demo(web, "CUSTOMER_NOT_REACHABLE")
+    headers = web.get(f"/api/chat/{chat}").headers
+    assert headers["Referrer-Policy"] == "same-origin" and headers["Cache-Control"] == "no-store"
+    assert "frame-ancestors 'none'" in headers["Content-Security-Policy"]
+
+
+def test_a_zero_byte_never_reaches_the_database(web):
+    chat = start_demo(web, "CUSTOMER_NOT_REACHABLE")
+    web.post(f"/api/chat/{chat}", json={"text": "tomorrow\0 morning"})
+    assert web.get(f"/api/chat/{chat}").json()["messages"][1]["text"] == "tomorrow morning"

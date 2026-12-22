@@ -10,12 +10,13 @@ from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated
 
 from anyio import to_thread
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 from sqlalchemy import or_, select
 
 from . import db, lab, metrics
@@ -45,7 +46,7 @@ class StartEval(BaseModel):
 
 
 class Text(BaseModel):
-    text: str = Field(max_length=2000)
+    text: Annotated[str, AfterValidator(lambda text: text.replace("\0", ""))] = Field(max_length=2000)  # Postgres refuses a zero byte
     client_id: str | None = Field(None, max_length=64)
 
 
@@ -121,6 +122,17 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
 
     app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
 
+    @app.middleware("http")
+    async def careful(request: Request, call_next):
+        """A chat link is a key to that chat, so no other site may see it, show it in a frame or keep a copy."""
+        response = await call_next(request)
+        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     @app.exception_handler(NotFound)
     def not_found(request, e):
         return JSONResponse({"detail": str(e)}, 404)
@@ -187,6 +199,18 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
     @app.post("/api/chat/{conversation_id}/call", dependencies=[Depends(Limit(20, 300))])
     def answer_call(conversation_id: str, body: Answer):
         service.answer_call(conversation_id, body.answered)
+
+    @app.get("/api/chat/{conversation_id}/courier", dependencies=[Depends(Limit(20, 300))])
+    def courier_record(conversation_id: str):
+        """Demo orders only: what the courier system itself holds, read fresh. No address, no phone."""
+        with service.session() as s:
+            c = s.get(db.ConversationRow, conversation_id)
+            if not c or c.channel != "web":
+                raise NotFound("No such demo chat")
+            awb, tenant = c.data["ndr"]["awb"], c.tenant_id
+        shipment = service.tms(tenant).shipment(awb)
+        return {"awb": awb, "next_attempt": shipment["next_attempt"],
+                "events": [{"at": e["at"], "event": e["event"]} for e in shipment["timeline"]]}
 
     @app.post("/api/chat/{conversation_id}/skip-the-wait", dependencies=[Depends(Limit(20, 300))])
     def skip_the_wait(conversation_id: str):

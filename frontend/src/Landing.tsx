@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { LANGUAGES, REASONS, call, day, rupees, why } from './api'
+import { useEffect, useState } from 'react'
+import { LANGUAGES, REASONS, call, clock, day, rupees, why } from './api'
 import { ChatBox, type ChatData, Progress, useChat } from './Chat'
 import { Globe } from './Globe'
 import { Road } from './Road'
@@ -111,6 +111,23 @@ function How() {
   )
 }
 
+const EVENTS: Record<string, string> = { DELIVERY_FAILED: 'Delivery failed', REATTEMPT_SCHEDULED: 'New delivery booked', ADDRESS_UPDATED: 'Address updated', PAYMENT_LINK_SENT: 'Payment link sent', RTO_CONFIRMED: 'Return confirmed', CUSTOMER_OPTED_OUT: 'Customer said STOP' }
+
+/** Do not take our word for it: this is read from the courier system itself. */
+function CourierRecord({ id }: { id: string }) {
+  const [record, setRecord] = useState<{ awb: string; events: { at: string; event: string }[] } | null>(null)
+  useEffect(() => { call<typeof record>(`/chat/${id}/courier`).then(setRecord, () => {}) }, [id])
+  if (!record) return null
+  const booked = record.events.filter(e => e.event === 'REATTEMPT_SCHEDULED').length
+  return (
+    <div className="record">
+      <h3>The courier system’s own record</h3>
+      <ol>{record.events.map((e, i) => <li key={i}><time>{clock(e.at)}</time>{EVENTS[e.event] ?? e.event}</li>)}</ol>
+      <p><b>{booked === 1 ? '1 booking.' : booked === 0 ? 'No booking.' : `${booked} bookings.`}</b> Order {record.awb}, read just now.</p>
+    </div>
+  )
+}
+
 /** What happens when a customer never replies, without making anybody wait an hour and a half. */
 function Silence({ live, chat }: { live: ReturnType<typeof useChat>; chat: ChatData }) {
   if (chat.state !== 'active') return null
@@ -158,6 +175,7 @@ function Try() {
         </div>
         <div>
           <Progress chat={live.chat} />
+          {id && live.chat?.steps.some(s => s.kind === 'tms_write' && s.data.status === 'confirmed') && <CourierRecord key={live.chat.steps.length} id={id} />}
           {id && live.chat && <Silence live={live} chat={live.chat} />}
           {id && <p className="after"><button onClick={() => setId(null)}>Start again</button><a href={`/chat/${id}#decisions`}>See every decision</a></p>}
         </div>

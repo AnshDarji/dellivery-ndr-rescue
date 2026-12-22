@@ -44,6 +44,7 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell in the region of
 | G2 Settings per brand: tone, actions, languages, calls | Done | `brands.toml` |
 | Bonus: Hindi and Tamil script, pincode check | Done | |
 | Bonus: call to customers who do not reply | Done in the browser: it rings, speaks and takes key presses. Not connected to a phone company | `Phone.tsx`, "Skip the wait" in the live chat |
+| Extra: the Friday report Ritu asked for, ready to send | Done | `/results` |
 | Extra: exact place as a DIGIPIN | Done | `digipin.py` |
 | Extra: "nobody came" noted for the courier and counted | Done | `/results` |
 | AI step on Groq and Gemini | Built and tested with a stand-in; not yet run with real keys | `reader.py` |

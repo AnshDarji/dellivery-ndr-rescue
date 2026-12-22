@@ -47,6 +47,7 @@ export function Results() {
         </div>
         {n.nobody_came > 0 && <p className="flag"><Icon name="bell" /><span><b>{n.nobody_came} {n.nobody_came === 1 ? 'customer says' : 'customers say'} nobody came.</b> The courier marked these as failed attempts. Worth checking with the courier.</span></p>}
         <p className="small">The courier system does not tell us if the parcel then arrived, so the saved cost is the most it can be.</p>
+        <FridayReport n={n} />
         <details>
         <summary>See it by reason, city and language</summary>
         <div className="groups">
@@ -63,6 +64,32 @@ export function Results() {
         </details>
       </section>
     </main>
+  )
+}
+
+/** "What I want to see on Friday": the same numbers as a message Ritu can send on. */
+function FridayReport({ n }: { n: Numbers }) {
+  const [copied, setCopied] = useState(false)
+  const today = new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long' })
+  const best = n.by_reason.filter(g => g.chats >= 5).sort((a, b) => b.rescued / b.chats - a.rescued / a.chats)[0]
+  const text = [
+    `Failed deliveries, up to ${today}`, '',
+    `${n.rescued} of ${n.contacted} rescued (${Math.round(n.rescued_percent ?? 0)}%). Rescued means the customer agreed to a new delivery, a fixed address or online payment.`,
+    `${n.contacted_within_30_min} of ${n.contacted} customers messaged within 30 minutes.`,
+    n.minutes_to_resolve_median === null ? '' : `Usual time to fix an order: ${length(n.minutes_to_resolve_median)}. Goal: under 2 hours.`,
+    `Return cost saved, at most: ${rupees(n.return_cost_avoided_at_most)}.`,
+    n.rupees_per_rescue === null ? '' : `AI cost per rescued order: ${rupees(n.rupees_per_rescue)}. Limit: ₹10.`,
+    `Booked twice: ${n.double_bookings}.`,
+    n.nobody_came ? `${n.nobody_came} ${n.nobody_came === 1 ? 'customer says' : 'customers say'} nobody came. Please ask the courier.` : '',
+    n.where.desk ? `${n.where.desk} waiting for our team.` : 'Nobody is waiting for our team.',
+    best?.rescued ? `Works best for: ${REASONS[best.name]?.toLowerCase() ?? best.name} (${best.rescued} of ${best.chats}).` : '',
+  ].filter((line, i) => line || i === 1).join('\n')
+  return (
+    <details className="friday"><summary>The Friday report</summary>
+      <pre tabIndex={0}>{text}</pre>
+      <div className="actions"><button className="main" onClick={() => { void navigator.clipboard.writeText(text).then(() => setCopied(true)) }}>{copied ? 'Copied' : 'Copy the report'}</button>
+        <a className="button" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Send on WhatsApp</a></div>
+    </details>
   )
 }
 
