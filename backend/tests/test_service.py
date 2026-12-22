@@ -195,3 +195,23 @@ def test_personal_data_is_not_stored_in_the_clear(service):
         ndr, tenant = s.scalars(select(db.NdrRow)).one(), s.scalars(select(db.Tenant)).one()
     stored = " ".join(str(v) for v in {**vars(ndr), **vars(tenant)}.values())
     assert "9876543210" not in stored and "Test Customer" not in stored and tenant.key != "local"
+
+
+def test_one_broken_conversation_does_not_stop_the_others(service, clock, fake, monkeypatch):
+    fake.add_ndr("AWB8")
+    broken, fine = begin(service), begin(service, "AWB8")
+    work = service.work_on
+    monkeypatch.setattr(service, "work_on", lambda cid, wait=True: 1 / 0 if cid == broken else work(cid, wait))
+    clock.advance(31 * 60)
+    service.run_due()
+    assert row(service, fine).data["reminded"] and not row(service, broken).data["reminded"]
+    assert row(service, broken).next_check > clock.now()  # tried again later, not in a tight loop
+
+
+def test_polling_waits_for_a_busy_tms_instead_of_starting_over(service, clock, fake):
+    for i in range(130):
+        fake.add_ndr(f"N{i}")
+    fake.rate_limit = 1  # someone else is using almost the whole limit
+    service.poll()
+    with service.session() as s:
+        assert len(s.scalars(select(db.NdrRow)).all()) == 131

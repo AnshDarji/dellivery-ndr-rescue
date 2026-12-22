@@ -310,7 +310,14 @@ class Service:
             due |= set(s.scalars(select(db.MessageRow.conversation_id).where(
                 ~db.MessageRow.handled, db.MessageRow.at < now - dt.timedelta(minutes=1))))
         for conversation_id in due:
-            self.work_on(conversation_id, wait=False)
+            try:
+                self.work_on(conversation_id, wait=False)
+            except Exception as e:  # one broken conversation must not hold up the others
+                log.error("Conversation %s failed: %s", conversation_id[:8], type(e).__name__)
+                with self.session() as s:
+                    s.execute(update(db.ConversationRow).where(db.ConversationRow.id == conversation_id)
+                              .values(next_check=now + dt.timedelta(minutes=10)))
+                    s.commit()
         return len(due)
 
     def poll(self) -> int:
@@ -321,6 +328,7 @@ class Service:
         """
         client = self.tms(self.home_tenant).with_log(lambda **w: None)
         client.reserve = POLLING_RESERVE
+        client.max_wait, client.MAX_ATTEMPTS = 900, 20  # nobody is waiting; giving up would mean starting over
         return sum(self.intake(item) for item in client.list_ndrs())
 
     def intake(self, item: dict) -> bool:
