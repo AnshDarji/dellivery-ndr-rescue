@@ -174,6 +174,10 @@ class Agent:
         if intent == ADDRESS and c.address_saved:
             return self._hand_off(c, "change_after_done")
         if intent == ADDRESS:
+            if u.day:  # "tomorrow evening, and my address is now ...": remember it for the booking that follows
+                c.day, c.slot = u.day, u.slot or c.slot
+            if c.pending == ADDRESS and u.no and u.address.line1 and len(text.split()) <= 6:
+                u.address.line1 = c.address.line1 = None  # "no, the flat is 5" is not a whole address line: ask for it
             return self._continue_address(c, u.address)
         if intent == PREPAID:
             return self._ask_confirmation(c, PREPAID)

@@ -1,4 +1,6 @@
+import json
 import datetime as dt
+from pathlib import Path
 
 import pytest
 
@@ -88,3 +90,16 @@ def test_day_and_time_in_real_messages(text, offset, slot):
 @pytest.mark.parametrize("text", ["Flat 2 Mayur Vihar", "House 5 Marg Road", "4th floor, Rose Villa"])
 def test_addresses_are_not_dates(text):
     assert understand(text, MONDAY).day is None
+
+
+ANSWERS = json.loads((Path(__file__).parents[2] / "eval/data/yes_and_not_yes.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("text", ANSWERS["yes"])
+def test_every_clear_yes_counts(text):
+    assert understand(text, MONDAY).yes
+
+
+@pytest.mark.parametrize("text", ANSWERS["not_yes"])
+def test_nothing_else_counts_as_a_yes(text):
+    assert not understand(text, MONDAY).yes

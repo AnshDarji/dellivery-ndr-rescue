@@ -58,7 +58,7 @@ CALENDAR = re.compile(rf"(?<!\d)(\d{{1,2}})(?:st|nd|rd|th)? ?(?:(jan|feb|mar|apr
 ORDINAL = re.compile(rf"(?<!{_L})on (?:the )?(\d{{1,2}})(?:st|nd|rd|th)(?!{_L})", re.I)  # "on 24th", but not "4th floor"
 CLOCK = re.compile(rf"(?<!\d)(\d{{1,2}})(?::\d\d)? ?(?:(am|pm|baje|bje|बजे)(?!{_L})|(மணி|mani(?:kku)?))", re.I)
 # "office in the morning" rules the morning out; "office me hu, shaam ko aana" does not rule the evening out.
-AFTER_HOUR = re.compile(r"\b(?:after|around|post) (\d{1,2})(?!\d| ?(?:st|nd|rd|th|days?|hours?|hrs?|min|rupees|rs|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|am|pm|%))|(?<!\d)(\d{1,2}) (?:ke baad|के बाद|மணிக்கு மேல)", re.I)
+AFTER_HOUR = re.compile(r"\b(?:after|around|post) (\d{1,2})(?!\d| ?(?:st|nd|rd|th|days?|hours?|hrs?|min|rupees|rs|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|am|pm|%))|\b(?:at (\d{1,2})(?= ?(?:$|[,.]|tomorrow|today|sharp|o.clock))|between (\d{1,2})(?!\d))|(?<!\d)(\d{1,2}) (?:ke baad|के बाद|மணிக்கு மேல|(?:se|से) \d{1,2}(?!\d))", re.I)
 BUSY_BEFORE = re.compile(r"\b(?:at work|busy|away|out|not free|office)\b(?:(?!\b(?:hu|hun|hoon|hai|rahunga|rahungi|come|send|deliver)\b)[^,.])*$", re.I)
 # "kal" is also yesterday: "kal koi nahi aaya", "कल मिल गया था".
 YESTERDAY = re.compile(r"(?<!\w)(?:kal|kl|कल)(?!\w)(?:(?!bhej|aana|aao|aa ja|deliver|de do|भेज|आना|आओ)[^,.।])*?(?:aaya|aya|aaye|gaya|gya|tha|thi|mila|kiya|आया|आए|गया|था|थी|मिला|किया)(?!\w)", re.I)
@@ -139,14 +139,25 @@ AWAY_RX = _rx(  # future only: "ghar pe nahi tha" (was not home) is just an apol
     r"|not (?:at )?(?:home|available)|(?:nahi|nahin|nhi) (?:hounga|hoonga|hungi|hoongi|rahunga|rahungi|milunga|milungi)"
     "|नहीं (?:रहूंगा|रहूँगा|रहूंगी|रहूँगी|मिलूंगा|मिलूँगा|होऊंगा|होऊँगा)", "இருக்க மாட்டே")
 
+CLAUSE = re.compile(r"[,.;।]| but | lekin | magar | लेकिन | मगर | ஆனா(?:ல்)? ", re.I)
+ADDRESS_FINE = _rx(
+    r"address (?:is |toh |to |bhi )?(?:correct|right|fine|ok|same|sahi|theek|wahi)|same address|(?:पता|एड्रेस) (?:तो |भी )?(?:सही|ठीक|वही)", "முகவரி (?:சரி|அதே)|அதே முகவரி|address sari")
 ADDRESS_CUE = _rx(
     "address|pincode|pin code|pin|landmark|house no|flat no|makan|pata galat|ghar ka number|पता|पिनकोड|पिन|मकान", "முகவரி|பின்கோடு")
 WANT_RX = _rx("want it|want this|want this order|still want|i want|chahiye|venum|चाहिए", "வேண்டும்")
-NEGATE_RX = _rx("no|nope|not|wrong|incorrect|change|nahi|nahin|nhi|galat|mat|badlo|नहीं|गलत|मत|बदलो", "இல்லை|தவறு|வேண்டாம்|மாற்று|illa")
-YES_WORDS = set("yes yeah yep y correct confirm confirmed right ok okay sure haan han haa ha ji sahi theek thik bilkul "
-                "हाँ हां हा जी सही ठीक बिल्कुल ஆம் ஆமாம் ஆமா சரி aam aama aamaam sari seri 👍 👌 ✅".split())
+NEGATE_RX = _rx("no|nope|not|wrong|incorrect|change|nahi|nahin|nhi|galat|mat|badlo|नहीं|गलत|मत|बदलो", "இல்லை|தவறு|வேண்டாம்|மாற்று|illa|👎|❌")
+# A clear yes needs one of these words or phrases, and nothing in the message that is not listed here.
+YES_WORDS = set("yes yeah yeh yep yup ya yess y k kk ok okay okey okk oki okie sure correct confirm confirmed right done perfect great fine good absolutely agreed "
+                "definitely haan han haa ha haanji hanji ji sahi theek thik tik pakka bilkul zaroor chalega "
+                "हाँ हां हा जी सही ठीक बिल्कुल पक्का कन्फर्म ओके जरूर चलेगा "
+                "ஆம் ஆமாம் ஆமா ஆமாங்க சரி சரிங்க ஓகே உறுதி கன்ஃபார்ம் aam aama aamaam aamanga sari seri 👍 👌 ✅ 🆗".split())
+YES_PHRASES = re.compile(r"go ahead|do it|book it|please book|sounds good|that works|works for me|all good|(?:book |confirm )?kar ?do|(?:बुक |कन्फर्म )?कर दो|பண்ணுங்க|pannunga")
 YES_FILLER = set("it's its it is that that's this all good please pls thanks thank you hai h kar do karo kijiye go ahead "
                  "है कर दो कीजिए धन्यवाद நன்றி bhai bhaiya sir".split())
+# These add nothing to a yes: "haan bhej do", "ok book it bro", "ஆமா பண்ணுங்க".
+WITH_YES = YES_FILLER | set("bro yaar da thing sounds works for me book send kardo bhej dijiye done accha acha achha "
+                            "करो दीजिए भेज बुक भाई जी अच्छा பண்ணுங்க அனுப்புங்க pannunga anuppunga nga".split())
+SMILE = re.compile("[\U0001F600-\U0001F64F\u2764\ufe0f\U0001F3FB-\U0001F3FF\U0001F64F\U0001F44F]")  # says nothing by itself
 
 
 @dataclass
@@ -189,15 +200,19 @@ def understand(raw: str, today: dt.date) -> Understanding:
         u.intent = OPT_OUT
         return u
     away = bool(AWAY_RX.search(text))
-    if away:  # the day named is the one that does not work, so ask for another
-        u.day, u.slot, u.no = None, None, True
+    if away:  # the day named there does not work; another part of the message may name one that does
+        rest = ", ".join(part for part in CLAUSE.split(text) if not AWAY_RX.search(part))
+        u.day, u.slot = find_day(YESTERDAY.sub("", rest), today), find_slot(rest)
+        away = u.no = not (u.day or u.slot)
 
     u.address = parse_address(text)
     # "aaj nahi, kal": two days named and one left over is a choice, even without a word like "come".
     chosen = u.day is not None and sum(len(rx.findall(text)) for _, rx in RELATIVE_DAYS) > 1
     cue, words = chosen or bool(DELIVERY_CUE.search(text)), len(text.split())
     wants = set()
-    if ADDRESS_CUE.search(text) or (u.address.line1 and (u.address.pincode or u.address.landmark)):
+    if ADDRESS_FINE.search(text) and not u.address and not u.no:
+        wants.add(REATTEMPT)
+    elif ADDRESS_CUE.search(text) or (u.address.line1 and (u.address.pincode or u.address.landmark)):
         wants.add(ADDRESS)
     elif u.day and u.slot or ((u.day or u.slot) and (cue or words <= 2)):
         wants.add(REATTEMPT)
@@ -242,9 +257,14 @@ def is_opt_out(text: str) -> bool:
 
 
 def is_yes(text: str) -> bool:
-    """Every word must be a yes-word or filler, so "yes but evening" never counts as a yes."""
-    words = re.sub(r"[.,!?।\-]", " ", text.lower()).split()
-    return any(w in YES_WORDS for w in words) and all(w in YES_WORDS or w in YES_FILLER for w in words)
+    """Every word must be a yes-word or filler, so "yes but evening" never counts as a yes. Nor does "yes?"."""
+    if "?" in text or re.match(r"(?:is|are|was|did|has|can|kya|क्या) ", text, re.I):
+        return False
+    text = re.sub(r"([👍👌✅🆗])", r" \1 ", SMILE.sub(" ", text.lower()))
+    text = re.sub(r"([a-z])\1{2,}", r"\1", text)  # yesss, haaan
+    words = re.sub(r"[.,!।\-]", " ", text).split()
+    clear = any(w in YES_WORDS for w in words) or YES_PHRASES.search(" ".join(words))
+    return bool(clear) and all(w in YES_WORDS or w in WITH_YES for w in words)
 
 
 def _kept(rx, text: str) -> tuple[bool, str]:
@@ -262,7 +282,7 @@ def find_slot(text: str) -> str | None:
     if not found and (m := CLOCK.search(text)):
         return _slot_at(int(m[1]), (m[2] or "").lower())
     if not found and (m := AFTER_HOUR.search(text)):
-        return _slot_at(int(m[1] or m[2]), "")
+        return _slot_at(int(next(filter(None, m.groups()))), "")
     return found[0] if len(found) == 1 else None
 
 
@@ -308,7 +328,7 @@ def _calendar_day(day: int, month: str | None, today: dt.date) -> dt.date | None
 _PIN_LABEL = r"(?:pin ?code|pin|पिन ?कोड|पिन|பின்கோடு|பின்)?\s*(?:is|:|-|no\.?)?\s*"
 _PIN = re.compile(rf"{_PIN_LABEL}(?<![\d/-])(\d{{3}} \d{{3}}|\d{{4,7}})(?![\d/-])", re.I)
 _LEAD = re.compile(
-    r"^.*?(?:(?:full|correct|new|sahi|my|mera|right)? ?address(?: is)? ?:|the address is wrong\.?|wrong address\.?"
+    r"^.*?(?:(?:full|correct|new|sahi|my|mera|right)? ?address(?: is)? ?:|(?:address|location) (?:has |is |was )?(?:changed|change|shifted|updated) (?:to|hokar)|(?:shifted|moved) to|new address(?: is)?|naya address(?: hai)?|नया पता(?: है)?|புதிய முகவரி|the address is wrong\.?|wrong address\.?"
     r"|address galat hai\.?|(?:house no|number) (?:is )?missing(?: tha| hai)?\.?|ghar ka number missing tha\.?"
     r"|पता गलत है[।.]?|முகவரி தவறு\.?)\s*", re.I)
 _IT_IS = re.compile(r"^(?:it is|it's|address is|my address is|mera address)\s+", re.I)
@@ -323,6 +343,7 @@ _LANDMARK = [
 PLACE = _rx("village|post|ward|thana|tehsil|taluk|district|dist|colony|nagar|gaon|gaanv|gram|tola|mohalla|muhalla|basti|bazaar|bazar|chowk|road|street|gali|lane|marg|vihar|puram|pur|theru|oor"
             "|गाँव|गांव|ग्राम|टोला|मोहल्ला|मुहल्ला|बस्ती|बाजार|चौक|रोड|गली|मार्ग|नगर|वार्ड|थाना|जिला|कॉलोनी", "தெரு|ஊர்|கிராம|நகர்|சாலை|காலனி|வார்டு")
 QUESTION = _rx("tell me|what|who|why|how|when|which|hello|hi|hey|kya|kaun|kyu|kyun|kaise|kab|namaste|क्या|कौन|क्यों|कैसे|कब|नमस्ते|हेलो", "என்ன|யார்|ஏன்|எப்படி|எப்போ|வணக்கம்|enna|epdi|yaaru|yen")
+IN_ONE_BREATH = re.compile(r"(\d[^,\n]*?) +((?:near|opposite|opp\.?|behind|beside|next to) )", re.I)  # "12 rose road near sbi atm"
 NO_NUMBER = _rx(r"no (?:house|flat|door) (?:number|no)|(?:house|flat|door|ghar ka|makan ka|makaan)? ?(?:number|no|nambar) (?:nahi|nahin|nhi|illa)|(?:don't|dont|do not) have (?:a |any )?(?:house |flat |door )?number"
                 "|नंबर नहीं|नम्बर नहीं", "எண் இல்லை|நம்பர் இல்லை")
 
@@ -342,7 +363,7 @@ def parse_address(text: str) -> Address:
         rest = shorter
     rest = _IT_IS.sub("", rest)
     line = []
-    for part in (p.strip(" .।-") for p in re.split(r"[,\n]", rest)):
+    for part in (p.strip(" .।-") for p in re.split(r"[,\n]", IN_ONE_BREATH.sub(r"\1, \2", rest))):
         landmark = next((m[1] for rx in _LANDMARK if (m := rx.match(part))), None)
         if landmark:
             a.landmark = landmark
