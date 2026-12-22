@@ -83,7 +83,7 @@ export function Chat({ id }: { id: string }) {
           <button className="switch" onClick={() => setBehind(true)}>Behind the scenes</button>
         </header>
         <Bubbles messages={shown} mine="customer" working={waiting !== null} />
-        {chat.state === 'opted_out' && <p className="typing">You said STOP. We won't message you again.</p>}
+        {chat.state === 'opted_out' && <p className="typing">You said STOP. We will not message you again.</p>}
         {error && <p className="error" role="alert">{error}</p>}
         {options.length > 0 && !waiting && (
           <div className="quick">{options.map(o => <button key={o} onClick={() => send(o)}>{o}</button>)}</div>
@@ -112,7 +112,7 @@ function Behind({ chat, id, close }: { chat: ChatData; id: string; close: () => 
       </header>
       <div className={`ticket ${saved.length ? 'saved' : ''}`}>
         <span className="small">Saved in the courier system</span>
-        <strong>{!saved.length ? 'Nothing yet. We wait for a clear yes.' : booked ? `Delivery on ${day(chat.day!)}, ${chat.slot}` : OUTCOMES[chat.outcome ?? ''] ?? 'Saved'}</strong>
+        <strong>{!saved.length ? 'Nothing yet. Waiting for a clear yes.' : booked ? `Delivery on ${day(chat.day!)}, ${chat.slot}` : OUTCOMES[chat.outcome ?? ''] ?? 'Saved'}</strong>
       </div>
       <ol className="steps" ref={list}>{chat.steps.map((s, i) => <StepLine key={i} step={s} />)}</ol>
       <p className="small">The desk sees the same, and can take over. <a href={`/console/${id}`}>Open it in the ops console</a></p>

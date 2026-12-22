@@ -1,6 +1,7 @@
 import '@fontsource-variable/anek-devanagari'
-import '@fontsource-variable/anek-latin'
 import '@fontsource-variable/anek-tamil'
+import '@fontsource-variable/wix-madefor-display'
+import '@fontsource-variable/wix-madefor-text'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Chat } from './Chat'
@@ -10,6 +11,8 @@ import { Proof } from './Proof'
 import './style.css'
 
 const [page, id] = location.pathname.split('/').filter(Boolean)
+
+document.title = { chat: 'Your delivery chat', console: 'Ops console', proof: 'Proof' }[page as string]?.concat(', NDR Rescue') ?? 'NDR Rescue: failed delivery, fixed in one chat'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

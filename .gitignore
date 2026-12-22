@@ -37,3 +37,7 @@ Thumbs.db
 
 # Local database
 *.db
+
+# Local notes of the design tools
+.hallmark/
+.unslop-anything/

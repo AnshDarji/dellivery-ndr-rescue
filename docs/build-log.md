@@ -2,6 +2,11 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — New look
+We compared looks on our own content and chose "Dusk": a real photograph, one glass panel, calm slate for the working screens. One animation tells the story: a waiting order settles when the customer's yes arrives. It plays once, can be replayed, and is still for people who ask for less motion.
+
+Design guides used: Hallmark, genjutsu and unslop-anything. Hallmark's checker went from 24 failures to 2, both false alarms about fields that now come from one shared helper. An automatic accessibility check (axe) finds no issues on the six screens, and nothing spills over at 320 to 1920 pixels.
+
 ## 23 Dec — Backend, screens and the first run on the real TMS
 **Result:** 9 of 9 sample chats in three languages ended correctly on the real sandbox through the judges' hooks, with one write each.
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { LANGUAGES, OUTCOMES, call, why } from './api'
-import { Header } from './Landing'
+import { Footer, Header } from './Landing'
 
 interface Side { booked_once: number; booked_twice: number; not_booked: number; wrongly_confirmed: number; sent_to_desk: number }
 interface Lab { chats: number; failure_rate: number; ours: Side; simple: Side }
@@ -19,7 +19,7 @@ export function Proof() {
     <>
       <Header />
       <main className="proof">
-        <h1>Don't take our word for it</h1>
+        <h1>Test it yourself</h1>
         <Reliability />
         {error && <p className="error" role="alert">{error}</p>}
         {report?.checker && (
@@ -46,13 +46,14 @@ export function Proof() {
           <section>
             <h2>Realistic single messages</h2>
             <p>Typos, mixed languages and voice-note style. Read by {report.reader}.</p>
-            <table><thead><tr><th></th><th>Right</th><th>Asked again</th><th>Wrong</th></tr></thead>
+            <table><thead><tr><th>Language</th><th>Right</th><th>Asked again</th><th>Wrong</th></tr></thead>
               <tbody>{Object.entries(report.messages).map(([name, s]) => (
                 <tr key={name}><td>{name === 'all' ? 'All' : LANGUAGES[name] ?? 'Tamil in English letters'}</td><td>{s.right}</td><td>{s.missed}</td><td>{s.wrong}</td></tr>))}</tbody></table>
             <p className="note">“Asked again” is safe: the customer gets the question once more, then a person. Some rules were improved after we saw these messages.</p>
           </section>
         )}
       </main>
+      <Footer />
     </>
   )
 }

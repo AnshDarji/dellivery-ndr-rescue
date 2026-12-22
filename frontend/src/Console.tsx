@@ -86,6 +86,7 @@ function Desk() {
 
   return (
     <main className="desk">
+      <h1 className="unseen">Ops console</h1>
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'chats'} onClick={() => setTab('chats')}>Chats</button>
         <button role="tab" aria-selected={tab === 'numbers'} onClick={() => setTab('numbers')}>Numbers</button>
@@ -111,7 +112,7 @@ function Desk() {
                       {(r.state === 'active' || r.state === 'handed_off') && <span className="money" title="Order value plus return freight, 1.5 times on a second failed attempt">{rupees(r.at_risk)} at risk</span>}</span>
                     <span className="line">{r.desk_reason ? <span className="need">{deskReason(r.desk_reason)}</span> : <Status row={r} />}
                       <span className="small">{ago(r.updated_at)}</span></span>
-                    <span className="small">{r.awb} · {REASONS[r.reason]} · {LANGUAGES[r.language]}</span>
+                    <span className="meta small"><span>{r.awb}</span><span>{REASONS[r.reason]}</span><span>{LANGUAGES[r.language]}</span></span>
                   </button>
                 </li>))}</ul>}
           </section>
@@ -160,7 +161,7 @@ function Conversation({ id, close, changed }: { id: string; close: () => void; c
         <button className="back" onClick={close}>‹ All chats</button>
         <div>
           <h2>{data.brand}, {data.city} <Status row={data} /></h2>
-          <p className="small">{data.awb} · {rupees(data.cod_amount)} cash on delivery · phone {data.phone} · {REASONS[data.reason].toLowerCase()}, {time(data.failed_at)}</p>
+          <p className="meta small"><span>{data.awb}</span><span>{rupees(data.cod_amount)} cash on delivery</span><span>Phone {data.phone}</span><span>{REASONS[data.reason]}, {time(data.failed_at)}</span></p>
         </div>
         {!stopped && <button className={human ? '' : 'primary'} onClick={() => act(human ? 'handback' : 'takeover')}>{human ? 'Hand back to agent' : 'Take over'}</button>}
       </header>
@@ -254,7 +255,7 @@ function Numbers() {
   if (!n) return <p className="empty">{error || 'Counting…'}</p>
   const minutes = (m: number | null) => m === null ? 'none yet' : m < 90 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`
   const table = (title: string, groups: Group[], names: Record<string, string>) => (
-    <section><h3>{title}</h3><table><thead><tr><th></th><th>Chats</th><th>Rescued</th></tr></thead>
+    <section><h2>{title}</h2><table><thead><tr><th>{title.replace('By r', 'R').replace('By l', 'L')}</th><th>Chats</th><th>Rescued</th></tr></thead>
       <tbody>{groups.map(g => <tr key={g.name}><td>{names[g.name] ?? g.name}</td><td>{g.chats}</td><td>{g.rescued} ({Math.round(100 * g.rescued / g.chats)}%)</td></tr>)}</tbody></table></section>
   )
   return (

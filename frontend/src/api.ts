@@ -13,13 +13,13 @@ export async function call<T>(path: string, body?: unknown): Promise<T> {
   }
   const data = await response.json().catch(() => null)
   if (!response.ok) {
-    const detail = typeof data?.detail === 'string' ? data.detail : 'Something went wrong. Please try again.'
+    const detail = typeof data?.detail === 'string' ? data.detail : 'The server did not answer properly. Please send it again.'
     throw new ApiError(response.status, detail)
   }
   return data as T
 }
 
-export const why = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.')
+export const why = (e: unknown) => (e instanceof Error ? e.message : 'The page could not finish that. Please reload it.')
 
 export const LANGUAGES: Record<string, string> = { en: 'English', hinglish: 'Hinglish', hi: 'हिन्दी', ta: 'தமிழ்' }
 export const REASONS: Record<string, string> = {

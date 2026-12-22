@@ -69,3 +69,5 @@ curl -X POST $URL/api/eval/conversations/$ID/messages -H 'Content-Type: applicat
 | Not used on purpose | Writing to customers, working out dates, deciding on a TMS write | These must be right every time, so plain code does them |
 
 More: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`docs/build-log.md`](docs/build-log.md) (what broke) · [`docs/tms-notes.md`](docs/tms-notes.md) (how the TMS really behaves)
+
+Landing page photograph: [Thomas Bresson](https://commons.wikimedia.org/wiki/File:Vallee-brouillard.jpg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), resized.
