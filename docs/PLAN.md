@@ -39,7 +39,7 @@ Not started: LLM step, backend, database, customer chat, ops console, deployment
 | 9 | A second chat about the same shipment reuses the key, so the TMS replays the first booking. We would confirm the new date while the old one stands. | Compare the reply with what we asked for; if they differ, tell the desk |
 | 10 | We refuse "this evening" from 15:00, but the brief allows today. A test chat could fail on this. | Refuse only slots that are over: morning from 12:00, afternoon from 17:00, evening from 21:00 |
 | 8 | Tests missed 20 of the bugs planted in review | Mostly closed on 22 December (`tests/test_promises.py`). Left: address in HTTP logs, a rule that catches promises made without the listed words |
-| 11 | Only 38 of 60 new realistic messages are understood correctly (`eval/run_messages.py`). Weakest: Tamil in English letters | The LLM step, scored on new messages it was not tuned on. Fix the wrong dates in the rules |
+| 11 | Only 40 of 60 new realistic messages are understood correctly (`eval/run_messages.py`). Weakest: Tamil in English letters | The LLM step, scored on new messages it was not tuned on. Fix the wrong dates in the rules |
 
 ## What makes it stand out
 One line: *the LLM understands, code decides, templates speak, and every decision can be explained.*

@@ -7,7 +7,7 @@ What broke or surprised us, why, and what we changed. Newest first.
 
 **The serious part:** six ways of saying STOP were missed, such as "leave me alone" and "remove my number". "Return my money" was read as a request to return the order.
 
-**What we changed:** fixed those, which gives 38 of 60. Those fixes were made after seeing the messages, so only the first score is a fair one. The rest is left for the LLM step. We also planted bugs in a copy of the agent: the sample chats missed many of them, so we added tests for what a customer is promised.
+**What we changed:** fixed those, which gives 40 of 60. Those fixes were made after seeing the messages, so only the first score is a fair one. The rest is left for the LLM step. We also planted bugs in a copy of the agent: the sample chats missed many of them, so we added tests for what a customer is promised.
 
 Run `.venv/bin/python eval/run_messages.py` for the current score.
 
