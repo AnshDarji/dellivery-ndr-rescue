@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -198,3 +200,19 @@ def test_ready_replies_are_in_the_customers_language(desk):
     chat = start_demo(desk, "CUSTOMER_NOT_REACHABLE", "ta")
     replies = desk.get(f"/api/conversations/{chat}").json()["replies"]
     assert "Which day" in replies[1]["means"] and "எந்த நாள்" in replies[1]["text"]
+
+
+def test_many_slow_courier_answers_do_not_stop_the_site(app, monkeypatch):
+    """60 chats wait for the courier system at once; everyone else must still be served."""
+    go = threading.Event()
+    monkeypatch.setattr(app.state.service, "start_by_awb", lambda *a: (go.wait(20), ("id", []))[1])
+    with TestClient(app) as web:
+        waiting = [threading.Thread(target=web.post, args=("/api/eval/conversations",), kwargs={"json": {"awb": "A", "tms_api_key": "k"}})
+                   for _ in range(60)]
+        [t.start() for t in waiting]
+        answered = threading.Event()
+        threading.Thread(target=lambda: (web.get("/health"), answered.set()), daemon=True).start()
+        ok = answered.wait(5)
+        go.set()
+        [t.join() for t in waiting]
+    assert ok

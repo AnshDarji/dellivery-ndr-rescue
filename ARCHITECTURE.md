@@ -82,6 +82,7 @@ One reminder after 30 minutes. An hour later the team gets the order, and the ag
 | Fixed reply templates | AI-written replies | A promise of money is impossible, not just unlikely. Replies sound less personal |
 | State as JSON in one row | A column per field | The engine stays plain Python that tests can run without a database. Harder to query, so key fields are copied |
 | Lease in the database | A queue | One system less. Handles thousands of chats, not millions |
+| Requests that wait in threads (up to 400) | Async code everywhere | Plain code that is easy to read and test. A waiting thread costs almost nothing at this size |
 | One process | Several | Customers and polling share one rate limit. More processes would need that limit in the database |
 | Polling every 5 minutes, webhook as a hint | Trusting the webhook | The TMS team says it drops events. Costs about 40 calls per sweep; 10 of 28 calls a minute stay free for customers |
 | Pages refresh every 4 seconds | Websockets | Much simpler; slightly slower |

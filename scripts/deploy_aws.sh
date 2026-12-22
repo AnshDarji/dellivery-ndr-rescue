@@ -10,8 +10,11 @@
 #   bash deploy_aws.sh logs        last lines of the server log
 #   bash deploy_aws.sh delete      remove everything
 #
-# Keys are stored encrypted in AWS Parameter Store. The server has no open SSH port and accepts
-# web traffic only from CloudFront. Running it twice is safe: it reuses what already exists.
+# New AWS accounts sometimes may not use CloudFront until AWS has checked them. Then the script goes on
+# without it: the server gets its own certificate for a free name (sslip.io) and faces the internet itself.
+#
+# Keys are stored encrypted in AWS Parameter Store. The server has no open SSH port and, with
+# CloudFront, accepts web traffic only from there. Running it twice is safe: it reuses what already exists.
 set -euo pipefail
 
 NAME=ndr-rescue
@@ -30,6 +33,16 @@ server_id() {
 }
 site() { aws cloudfront list-distributions --query "DistributionList.Items[?Comment=='$NAME'].[Id,DomainName] | [0]"; }
 
+address() {  # the public name: CloudFront if there is one, else our own
+  local name ip
+  read -r _ name <<<"$(site)"
+  if none "$name"; then
+    ip=$(aws ec2 describe-addresses --filters "Name=tag:Name,Values=$NAME" --query 'Addresses[0].PublicIp')
+    name="${ip//./-}.sslip.io"
+  fi
+  echo "$name"
+}
+
 on_server() {
   local id command status
   id=$(server_id)
@@ -46,7 +59,7 @@ on_server() {
 
 load_and_start="cd /opt/app && git pull -q --ff-only \
 && aws ssm get-parameter --region $REGION --name $PARAM --with-decryption --query Parameter.Value --output text > .env && chmod 600 .env \
-&& PORT=80 docker compose up -d --build 2>&1 | tail -n 5 && docker image prune -f >/dev/null && curl -fsS --retry 30 --retry-delay 3 --retry-all-errors localhost/health"
+&& docker compose up -d --build 2>&1 | tail -n 5 && docker image prune -f >/dev/null && curl -fsS --retry 30 --retry-delay 3 --retry-all-errors localhost:\$(grep ^PORT= .env | cut -d= -f2)/health"
 
 case ${1:-create} in
   update) say "Loading the newest code"; on_server "$load_and_start"; exit ;;
@@ -54,7 +67,7 @@ case ${1:-create} in
     aws ssm get-parameter --name "$PARAM" --with-decryption --query Parameter.Value | grep '^CONSOLE_' ; exit ;;
   logs) on_server "tail -n 15 /var/log/cloud-init-output.log; cd /opt/app && docker compose logs --tail 25 app"; exit ;;
   status)
-    read -r _ domain <<<"$(site)"
+    domain=$(address)
     echo "Link: https://$domain"
     curl -fsS -m 20 "https://$domain/health" && echo; exit ;;
   delete)
@@ -65,7 +78,7 @@ case ${1:-create} in
     for ip in $(aws ec2 describe-addresses --filters "Name=tag:Name,Values=$NAME" --query 'Addresses[].AllocationId'); do aws ec2 release-address --allocation-id "$ip"; done
     aws ssm delete-parameter --name "$PARAM" || true
     read -r dist _ <<<"$(site)"
-    say "Server and keys are gone. Last step by hand: disable and delete CloudFront distribution $dist in the AWS console."
+    if none "$dist"; then say "Everything is gone."; else say "Server and keys are gone. Last step by hand: disable and delete CloudFront distribution $dist in the AWS console."; fi
     exit ;;
   create) ;;
   *) echo "Use: create, update, status, login, logs or delete"; exit 1 ;;
@@ -89,7 +102,7 @@ if none "$domain"; then
   no_cache=4135ea2d-6df8-44a3-9df3-4b5a84be39ad   # AWS managed policy: CachingDisabled
   cache=658327ea-f89d-4fab-a63d-7e88639e58f6      # AWS managed policy: CachingOptimized
   forward=216adef6-5c7f-47e4-b989-5492eafa07d3    # AWS managed policy: AllViewer
-  domain=$(aws cloudfront create-distribution --query Distribution.DomainName --distribution-config "$(jq -n \
+  if ! domain=$(aws cloudfront create-distribution --query Distribution.DomainName --distribution-config "$(jq -n \
     --arg name "$NAME" --arg origin "$origin" --arg no "$no_cache" --arg yes "$cache" --arg fwd "$forward" '
     def rule($policy; $methods): {TargetOriginId: "server", ViewerProtocolPolicy: "redirect-to-https", Compress: true, CachePolicyId: $policy,
       AllowedMethods: {Quantity: ($methods|length), Items: $methods, CachedMethods: {Quantity: 2, Items: ["GET","HEAD"]}}};
@@ -97,8 +110,12 @@ if none "$domain"; then
      Origins: {Quantity: 1, Items: [{Id: "server", DomainName: $origin, CustomOriginConfig:
        {HTTPPort: 80, HTTPSPort: 443, OriginProtocolPolicy: "http-only", OriginReadTimeout: 60, OriginKeepaliveTimeout: 60}}]},
      DefaultCacheBehavior: (rule($no; ["GET","HEAD","OPTIONS","PUT","PATCH","POST","DELETE"]) + {OriginRequestPolicyId: $fwd}),
-     CacheBehaviors: {Quantity: 1, Items: [rule($yes; ["GET","HEAD"]) + {PathPattern: "/assets/*"}]}}')")
+     CacheBehaviors: {Quantity: 1, Items: [rule($yes; ["GET","HEAD"]) + {PathPattern: "/assets/*"}]}}')"); then
+    say "CloudFront is not available on this account (see the message above). Going on without it."
+    domain=$(address)
+  fi
 fi
+direct=$([[ $domain == *.sslip.io ]] && echo yes || true)
 echo "https://$domain"
 
 # 3. Settings and keys
@@ -123,7 +140,8 @@ CONSOLE_PASSWORD=$password
 SECRET_KEY=$(openssl rand -hex 32)
 OPTOUT_SCOPE=shipment
 AUTO_CONTACT_HOURS=2
-PUBLIC_URL=https://$domain" >/dev/null
+PUBLIC_URL=https://$domain
+$([[ $direct ]] && printf 'PORT=8080\nCOMPOSE_PROFILES=https\nHTTPS_NAME=%s' "$domain" || echo PORT=80)" >/dev/null
   say "Console login: ops / $password   (write this down for the README)"
 fi
 
@@ -143,14 +161,18 @@ if ! aws iam get-instance-profile --instance-profile-name "$NAME" >/dev/null 2>&
   sleep 12  # IAM needs a moment before EC2 can see it
 fi
 
-# 5. Firewall: port 80, from CloudFront only
+# 5. Firewall: port 80 from CloudFront only, or 80 and 443 from everywhere when there is no CloudFront
 vpc=$(aws ec2 describe-vpcs --filters Name=is-default,Values=true --query 'Vpcs[0].VpcId')
 none "$vpc" && vpc=$(aws ec2 create-default-vpc --query Vpc.VpcId)
 group=$(aws ec2 describe-security-groups --filters "Name=group-name,Values=$NAME" "Name=vpc-id,Values=$vpc" --query 'SecurityGroups[0].GroupId')
 if none "$group"; then
-  group=$(aws ec2 create-security-group --group-name "$NAME" --description "Web traffic from CloudFront only" --vpc-id "$vpc" --query GroupId)
-  list=$(aws ec2 describe-managed-prefix-lists --filters Name=prefix-list-name,Values=com.amazonaws.global.cloudfront.origin-facing --query 'PrefixLists[0].PrefixListId')
-  aws ec2 authorize-security-group-ingress --group-id "$group" --ip-permissions "IpProtocol=tcp,FromPort=80,ToPort=80,PrefixListIds=[{PrefixListId=$list}]" >/dev/null
+  group=$(aws ec2 create-security-group --group-name "$NAME" --description "Web traffic for NDR Rescue" --vpc-id "$vpc" --query GroupId)
+  if [[ $direct ]]; then
+    for port in 80 443; do aws ec2 authorize-security-group-ingress --group-id "$group" --protocol tcp --port "$port" --cidr 0.0.0.0/0 >/dev/null; done
+  else
+    list=$(aws ec2 describe-managed-prefix-lists --filters Name=prefix-list-name,Values=com.amazonaws.global.cloudfront.origin-facing --query 'PrefixLists[0].PrefixListId')
+    aws ec2 authorize-security-group-ingress --group-id "$group" --ip-permissions "IpProtocol=tcp,FromPort=80,ToPort=80,PrefixListIds=[{PrefixListId=$list}]" >/dev/null
+  fi
 fi
 
 # 6. The server

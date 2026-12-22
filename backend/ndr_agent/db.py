@@ -127,7 +127,7 @@ class LlmCallRow(Base):
 
 
 def connect(url: str):
-    options = {"connect_args": {"timeout": 30}} if url.startswith("sqlite") else {"pool_pre_ping": True, "pool_size": 20}
+    options = {"connect_args": {"timeout": 30}} if url.startswith("sqlite") else {"pool_pre_ping": True, "pool_size": 20, "max_overflow": 40}
     engine = create_engine(url, **options)
     Base.metadata.create_all(engine)
     return sessionmaker(engine, expire_on_commit=False)

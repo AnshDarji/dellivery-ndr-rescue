@@ -2,6 +2,11 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec, night — One slow courier system could stop the whole site
+100 judge chats at once, all waiting for a courier system that says "try again in a minute": our site stopped answering everybody, even its own health check. The web framework lets only 40 requests wait at the same time. Now 400 may wait, and the health check answers in 0.01 seconds during the same test. A test keeps it that way.
+
+**Plan B for the live link.** New AWS accounts are sometimes not allowed to use CloudFront until AWS has checked them. The launch script now notices this and goes on without it: the server gets its own certificate through Caddy. Rehearsed against a pretend AWS, and the Caddy part run for real in Docker.
+
 ## 23 Dec, night — Half of all yeses were not heard
 We tested 138 ways to say yes. The agent missed 68: "done", "perfect", "👍👍", "pakka", "ஓகே", "कर दो". Each of those customers would have agreed and got no booking. Then we wrote chats the way a polite person writes, and 18 of 35 failed. The main reason: people agree by repeating the question. "Yes, please send it back." "Haan, link bhej dijiye."
 

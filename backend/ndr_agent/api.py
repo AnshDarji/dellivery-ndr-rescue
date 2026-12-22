@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
 
+from anyio import to_thread
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -28,6 +29,9 @@ from .worker import Worker
 
 REASONS = ["CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "FUTURE_DELIVERY_REQUESTED", "CUSTOMER_REFUSED", "COD_NOT_READY"]
 SESSION_HOURS = 12
+# A request may have to wait a minute for the courier system. With the usual 40, that many waiting requests
+# would stop the whole site; a waiting thread costs almost nothing.
+WAITING_ROOM = 400
 
 
 # Handed over by the agent, taken over by a person, or saved with a delivery still to be booked.
@@ -108,6 +112,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        to_thread.current_default_thread_limiter().total_tokens = WAITING_ROOM
         if background:
             service.after_restart()
             worker.start()
