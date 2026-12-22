@@ -9,7 +9,7 @@ import httpx
 import pytest
 from sqlalchemy import select, text
 
-from ndr_agent import db
+from ndr_agent import db, metrics
 from ndr_agent.config import Settings
 from ndr_agent.reader import Reader
 from ndr_agent.service import NotAllowed, Service
@@ -263,3 +263,30 @@ def test_finishing_keeps_stop_and_never_hides_an_unknown_booking(service, fake):
         row = s.get(db.ConversationRow, cid)
         assert (row.state, row.mode, row.outcome) == ("opted_out", "agent", "opt_out")
     assert service.receive(cid, "hello") == []
+
+
+def test_anything_like_an_address_never_goes_to_an_ai_company(service, monkeypatch):
+    seen = []
+    monkeypatch.setattr(type(service.reader), "ready", property(lambda self: True))
+    monkeypatch.setattr(service.reader, "read", lambda text, today, private=(): (seen.append(text), (None, None))[1])
+    cid = begin(service)
+    for words in ("reduce 50 rs", "12 Rose Street something", "blah blah"):
+        service.receive(cid, words)
+    assert seen == ["blah blah"]
+
+
+def test_without_an_ai_the_agent_still_reads_a_message_the_rules_miss(service, fake):
+    cid = begin(service)
+    replies = service.receive(cid, "no idea who orderd this")
+    assert "send this order back" in replies[-1] and fake.events("AWB9") == []
+    with service.session() as s:
+        kinds = [e.kind for e in s.scalars(select(db.EventRow).where(db.EventRow.conversation_id == cid))]
+    assert "looks_like" in kinds and "asked_ai" not in kinds
+
+
+def test_the_team_sees_that_nobody_came(service):
+    cid = begin(service)
+    service.receive(cid, "nobody came, I was home")
+    with service.session() as s:
+        assert s.get(db.ConversationRow, cid).data["nobody_came"] is True
+    assert metrics.compute(service.session, service.now())["nobody_came"] == 1

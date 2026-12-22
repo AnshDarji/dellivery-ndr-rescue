@@ -72,6 +72,7 @@ def compute(session, now: dt.datetime) -> dict:
         "minutes_to_resolve_p90": round(minutes[int(0.9 * (len(minutes) - 1))], 1) if minutes else None,
         "opted_out": sum(c.state == "opted_out" for c in chats),
         "with_desk": sum(c.state == "handed_off" or c.mode == "human" for c in chats),
+        "nobody_came": sum(bool(c.data.get("nobody_came")) for c in chats),
         "double_bookings": sum(n > 1 for n in bookings.values()),
         "llm_calls": llm_calls, "llm_rupees": round(spent, 3),
         "rupees_per_rescue": round(spent / len(rescued), 3) if rescued else None,

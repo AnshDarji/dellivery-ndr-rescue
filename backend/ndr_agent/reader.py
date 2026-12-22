@@ -15,23 +15,23 @@ import httpx
 from .config import Settings
 from .privacy import mask
 from .understand import (
-    _TANGLISH, ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, Understanding, detect_language)
+    _TANGLISH, ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, WHO, Understanding, detect_language)
 
 log = logging.getLogger("ndr_agent.reader")
 
 MEANINGS = {
     "wants_delivery": REATTEMPT, "address_is_wrong": ADDRESS, "wants_to_pay_online": PREPAID,
     "never_ordered_it": RTO, "does_not_want_it": RTO, "asks_for_discount_or_money_back": PRICE,
-    "stop_messaging_me": OPT_OUT, "abusive": ABUSE, "needs_a_person": HUMAN, "something_else": None,
+    "stop_messaging_me": OPT_OUT, "abusive": ABUSE, "needs_a_person": HUMAN, "asks_who_we_are": WHO, "something_else": None,
 }
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 DAYS = ["not_said", "today", "tomorrow", "day_after_tomorrow", *WEEKDAYS]
 SLOTS = ["not_said", "morning", "afternoon", "evening"]
 SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["meaning", "day", "time", "sure"],
+    "type": "object", "additionalProperties": False, "required": ["meaning", "day", "time", "says_nobody_came", "sure"],
     "properties": {
         "meaning": {"type": "string", "enum": list(MEANINGS)}, "day": {"type": "string", "enum": DAYS},
-        "time": {"type": "string", "enum": SLOTS}, "sure": {"type": "boolean"}},
+        "time": {"type": "string", "enum": SLOTS}, "says_nobody_came": {"type": "boolean"}, "sure": {"type": "boolean"}},
 }
 PROMPT = """You label one chat message from a customer in India whose parcel delivery failed.
 Messages may be in English, Hindi, Tamil, or Hindi or Tamil typed in English letters. Private details are replaced by labels like [NUM].
@@ -39,6 +39,9 @@ Give the meaning, and the delivery day and time of day the customer asks for.
 - kal, naalai = tomorrow. parso, naalai marunaal = day_after_tomorrow. If "kal" is about the past, day is not_said.
 - A day or time the customer rules out is not_said.
 - "I will pay cash tomorrow" is wants_delivery, tomorrow.
+- "When will it come?" and "nobody came" are wants_delivery.
+- says_nobody_came is true only if they say the courier never came, called or rang.
+- asks_who_we_are: they ask who is writing, or if this is a scam.
 - "My brother ordered it" alone does not mean never_ordered_it.
 - stop_messaging_me only if they ask us to stop writing to them, not when they are only angry.
 - needs_a_person: they already got the parcel or paid, or have a complaint only a person can settle.
@@ -122,7 +125,7 @@ def to_understanding(answer: dict, today: dt.date) -> Understanding | None:
         raise ValueError("answer outside the list")
     if answer["sure"] is not True or MEANINGS[meaning] is None:
         return None
-    u = Understanding(intent=MEANINGS[meaning])
+    u = Understanding(intent=MEANINGS[meaning], by="llm", nobody_came=answer.get("says_nobody_came") is True)
     if u.intent == RTO:
         u.rto_reason = "customer says not ordered" if meaning == "never_ordered_it" else "customer does not want it"
     if u.intent == REATTEMPT:

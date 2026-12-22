@@ -14,6 +14,7 @@ const SAID: Record<string, string> = {
   done_reattempt: 'Confirmed the booking', done_address_update: 'Confirmed the new address', done_prepaid: 'Sent the payment link', done_rto: 'Confirmed the return',
   ask_line1: 'Asked for house number and street', ask_landmark: 'Asked for a landmark', ask_pincode: 'Asked for the pincode',
   bad_pincode: 'Asked to check the pincode', not_serviceable: 'Said we do not deliver to that pincode', ask_change: 'Asked what to change',
+  nobody_came: 'Said sorry, and noted that nobody came', who_we_are: 'Said who we are and that we never ask for an OTP',
   redirect: 'Steered back to the delivery', no_promise: 'Said the price cannot change', close_politely: 'Closed politely', opt_out: 'Confirmed STOP, once',
   reminder: 'Sent one reminder', handoff: 'Said our team will get in touch', outcome_unclear: 'Said it is not confirmed yet',
 }
@@ -21,7 +22,7 @@ const PARTS: Record<string, string> = { line1: 'house and street', landmark: 'la
 
 const MEANING: Record<string, string> = {
   reattempt: 'wants a delivery', address_update: 'address details', prepaid: 'wants to pay online', rto: 'wants to return it',
-  opt_out: 'STOP', abuse: 'angry', price: 'asks for money off', human: 'wants a person',
+  opt_out: 'STOP', abuse: 'angry', price: 'asks for money off', human: 'wants a person', who: 'asks who we are',
 }
 
 export function describe({ kind, data }: Step): [string, string?] | null {
@@ -29,9 +30,10 @@ export function describe({ kind, data }: Step): [string, string?] | null {
     case 'delivery_failed': return ['Delivery failed', `${REASONS[data.reason]}, attempt ${data.attempt}`]
     case 'understood': {
       const gave = (data.gave ?? []).map((part: string) => PARTS[part])
-      const parts = data.intent === 'address_update' || (!data.intent && gave.length) ? gave.length ? gave : ['the address is wrong'] : [data.yes ? 'a clear yes' : data.no && !data.intent ? 'a no' : data.intent ? MEANING[data.intent] : !data.day && !data.slot && 'not clear, so we ask again', data.day && day(data.day), data.slot]
+      const parts = data.intent === 'address_update' || (!data.intent && gave.length) ? gave.length ? gave : ['the address is wrong'] : [data.yes ? 'a clear yes' : data.no && !data.intent ? 'a no' : data.intent ? MEANING[data.intent] : !data.day && !data.slot && 'not clear, so we ask again', data.day && day(data.day), data.slot, data.nobody_came && 'says nobody came']
       return [data.by === 'llm' ? 'The AI understood' : 'We understood', parts.filter(Boolean).join(', ')]
     }
+    case 'looks_like': return ['It looked like an example we know', `“${data.example}”`]
     case 'asked_ai': return ['The AI saw only this', `“${data.saw}”`]
     case 'said': return [SAID[data.template] ?? 'Sent the first message']
     case 'tms_write': return data.status === 'sending' ? null

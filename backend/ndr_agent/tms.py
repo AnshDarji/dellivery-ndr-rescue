@@ -121,13 +121,13 @@ class TmsClient:
         return bool(body.get("valid") and body.get("serviceable"))
 
     # --- writes ---
-    def reattempt(self, ndr_id: str, awb: str, date: str, slot: str, correction: int = 0) -> dict:
+    def reattempt(self, ndr_id: str, awb: str, date: str, slot: str, correction: int = 0, note: str = "customer chat") -> dict:
         """`correction` is only for a desk agent deliberately replacing a wrong booking: it gets its own key."""
         def applied(s):
             # Match date and slot too: someone else's booking must not be reported as ours.
             booked = str(s.get("next_attempt"))
             return s.get("status") == "REATTEMPT_SCHEDULED" and date in booked and slot in booked
-        return self._write(ndr_id, awb, "reattempt", {"date": date, "slot": slot, "note": "customer chat"}, applied,
+        return self._write(ndr_id, awb, "reattempt", {"date": date, "slot": slot, "note": note}, applied,
                            lambda s: _other_booking(s, date, slot), f"#ops-{correction}" if correction else "")
 
     def update_address(self, ndr_id: str, awb: str, address: dict) -> dict:

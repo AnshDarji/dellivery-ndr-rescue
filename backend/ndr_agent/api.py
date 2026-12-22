@@ -307,7 +307,8 @@ def _summary(c: db.ConversationRow, n: db.NdrRow, now: dt.datetime) -> dict:
     return {"id": c.id, "awb": n.awb, "brand": n.brand, "reason": n.reason_code, "city": n.city, "language": c.language,
             "attempt": n.attempt_no, "cod_amount": n.cod_amount, "phone": f"••••••••{n.phone_end}", "channel": c.channel,
             "state": c.state, "mode": c.mode, "outcome": c.outcome, "desk_reason": c.desk_reason,
-            "failed_at": n.attempted_at, "updated_at": c.updated_at, "at_risk": _at_risk(n)}
+            "failed_at": n.attempted_at, "updated_at": c.updated_at, "at_risk": _at_risk(n),
+            "nobody_came": bool(c.data.get("nobody_came"))}
 
 
 def _at_risk(n: db.NdrRow) -> int:

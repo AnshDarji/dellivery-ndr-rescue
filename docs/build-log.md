@@ -2,6 +2,23 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec, night — The agent understood 37 of 105 new messages. Now it understands 77
+All 300 sample chats passed, which felt safe. Then we wrote messages the way people really type them, and the agent understood barely a third: "delivery wala aaya hi nahi", "is this a scam", "kis company se ho", "cash khatam ho gaya".
+
+**What we did, in order**
+1. Wrote 133 new messages and scored them before changing a rule: 53 right. Improved the rules until they passed.
+2. Wrote 98 more to see if that was real: only 64 right. Rules alone had hit a ceiling: we were learning sentences, not meanings.
+3. Built `similar.py`: when the rules are lost, it looks for the most alike example among about 500, by small pieces of letters. It runs on our own server, needs no key and shows nothing to an AI company. The AI still comes first when there is one; this is the net under it.
+4. Wrote 105 blind messages and ran them once: old agent 37, new agent 66. After fixing a few day names and tuning the matcher on its own examples only: 77, with 24 asked again and 4 read wrongly. Nothing wrong is ever saved, because every write needs a yes.
+
+**New things the agent can do**
+- "Nobody came." Couriers sometimes mark a failed attempt without going. The agent says sorry, books again, leaves a note for the courier, and the team sees who said it and how often.
+- "Is this a scam?" It says who it is and that it never asks for an OTP, PIN or card number. Then it repeats its question.
+- A village without house numbers can now get its parcel. Before, the agent asked for a number three times and gave up.
+- "Kal koi nahi aaya": "kal" is also yesterday.
+
+**Bugs found on the way:** "reduce 50 rs" looked like a house number, so nobody asked what it meant. The brand setting `tone` was in our settings file and did nothing; formal brands now greet formally. "Tell me a joke" could be taken for a landmark.
+
 ## 23 Dec — Rehearsing the launch before the launch
 We read the AWS script line by line and ran it against a pretend AWS, because it had never been run. **What we found:** the server got its fixed address while it was still downloading software, and that switch can cut a download off and leave the server half installed. It now waits for the fixed address first. An update also gave the app only five seconds to start; it now waits until the app answers. We added `login` (shows the console login again), and the log now includes the installation. Still true: a rehearsal is not the real AWS.
 

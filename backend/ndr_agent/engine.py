@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from .messages import LANGUAGES, render
 from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
-from .understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, YES_FILLER,
+from .understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, WHO, YES_FILLER, NO_NUMBER, PLACE, QUESTION,
                          Address, Understanding, clean, detect_language, understand)
 
 ACTIVE, DONE, HANDED_OFF, CLOSED, OPTED_OUT = "active", "done", "handed_off", "closed", "opted_out"
@@ -55,6 +55,7 @@ class Conversation:
     outcome: str | None = None
     desk_reason: str | None = None  # why a person has to look at this
     reminded: bool = False
+    nobody_came: bool = False  # the customer says there was no delivery attempt
     last_sent_at: dt.datetime | None = None
     messages: list[tuple[str, str]] = field(default_factory=list)  # ("agent" | "customer", text)
 
@@ -62,13 +63,14 @@ class Conversation:
 class Agent:
     def __init__(self, tms: TmsClient, clock, *, remind_after_minutes: int = 30, handoff_after_minutes: int = 60,
                  opted_out: set | None = None,
-                 reader=None, trace=None, allowed_actions=None, languages=None):
+                 reader=None, trace=None, allowed_actions=None, languages=None, tone: str = "warm"):
         self.tms, self.clock = tms, clock
         self.opted_out = set() if opted_out is None else opted_out  # ours, so it holds when the TMS is down
-        self.reader = reader  # optional LLM: reader(text, today) -> Understanding, or None if it cannot tell
+        self.reader = reader  # for what the rules miss: reader(text, today) -> Understanding, or None if it cannot tell
         self.trace = trace or (lambda kind, **data: None)
         self.allowed_actions = allowed_actions or (REATTEMPT, ADDRESS, PREPAID, RTO)
         self.languages = languages or LANGUAGES
+        self.tone = tone  # of the first message: "warm" or "formal"
         self.remind_after = dt.timedelta(minutes=remind_after_minutes)
         self.handoff_after = dt.timedelta(minutes=handoff_after_minutes)
 
@@ -91,14 +93,14 @@ class Agent:
             c.language = detect_language(text, c.language)
             if c.language not in self.languages:
                 c.language = self.languages[0]
-            u, by = understand(text, self._today()), "rules"
+            u = understand(text, self._today())
             if self.reader and self._is_unclear(c, text, u):
                 read = self.reader(text, self._today())
                 if read:
-                    read.yes, u, by = False, read, "llm"  # only the customer's own words can be a yes
-            self.trace("understood", by=by, intent=u.intent, day=u.day, slot=u.slot, yes=u.yes, no=u.no,
+                    read.yes, u = False, read  # only the customer's own words can be a yes
+            self.trace("understood", by=u.by, intent=u.intent, day=u.day, slot=u.slot, yes=u.yes, no=u.no,
                        gave=[part for part, value in vars(u.address).items() if value],  # which parts, never the text
-                       language=c.language)
+                       nobody_came=u.nobody_came or None, language=c.language)
             self._handle(c, text, u)
         return [text for _, text in c.messages[sent_before:]]
 
@@ -147,8 +149,11 @@ class Agent:
         if intent is None and u.no and c.expecting == "want" and len(text.split()) <= 3:
             intent, u.rto_reason = RTO, "customer does not want it"
 
+        if u.nobody_came and not c.nobody_came:
+            c.nobody_came = True
+            self._say(c, "nobody_came")
         if intent == REATTEMPT:
-            if u.no and not (u.day or u.slot):  # "I won't be home then" rules out what was proposed
+            if u.no and not (u.day or u.slot or u.nobody_came):  # "I won't be home then" rules out what was proposed
                 c.day = c.slot = None
             c.day, c.slot = u.day or c.day, u.slot or c.slot
             return self._continue_reattempt(c)
@@ -163,6 +168,8 @@ class Agent:
             return self._ask_confirmation(c, RTO)
         if intent == HUMAN:
             return self._hand_off(c, "customer_asked")
+        if intent == WHO:
+            return self._miss(c, "who_we_are", repeat_question=True)
         if intent == ABUSE:
             c.state, c.pending = CLOSED, None
             self._set_outcome(c, "close_politely")
@@ -185,7 +192,9 @@ class Agent:
         in_address = c.expecting in ("line1", "landmark", "pincode") or c.pending == ADDRESS
         if in_address and u.intent in (None, ADDRESS, REATTEMPT) and u.address:
             return ADDRESS
-        if c.expecting == "landmark" and u.intent is None and not (u.yes or u.no) and len(text.split()) <= 8:
+        if c.expecting == "line1" and (NO_NUMBER.search(clean(text)) or _is_village(text, u)):
+            return ADDRESS
+        if c.expecting == "landmark" and u.intent is None and not (u.yes or u.no or QUESTION.search(clean(text))) and len(text.split()) <= 8:
             u.address.landmark = clean(text).strip(" .।")
             return ADDRESS
         if c.address_saved and u.intent == ADDRESS and not u.address:  # "same address, tomorrow morning"
@@ -195,10 +204,10 @@ class Agent:
         return u.intent
 
     def _is_unclear(self, c: Conversation, text: str, u: Understanding) -> bool:
-        """Worth asking the LLM? Never while an address is being given: addresses stay with us."""
+        """Worth a second look? Never while an address is being given."""
         if c.state not in (ACTIVE, HANDED_OFF) or c.expecting in ("line1", "landmark", "pincode"):
             return False
-        if u.address.line1 or u.address.landmark or u.address.pincode:
+        if u.address.landmark or u.address.pincode:
             return False
         if u.yes or _is_thanks(text, u) or (u.no and (c.pending or c.expecting == "want") and len(text.split()) <= 3):
             return False
@@ -234,6 +243,9 @@ class Agent:
     def _continue_address(self, c: Conversation, new: Address) -> None:
         c.pending = None
         c.address.line1 = new.line1 or c.address.line1
+        c.address.area = new.area or c.address.area
+        if not c.address.line1 and c.misses and c.expecting == "line1":
+            c.address.line1 = c.address.area  # no house number even when asked for it
         c.address.landmark = new.landmark or c.address.landmark
         if new.bad_pincode:
             return self._pincode_failed(c, "bad_pincode", new.bad_pincode)
@@ -281,7 +293,8 @@ class Agent:
         c.pending, c.written = None, action
         try:
             if action == REATTEMPT:
-                result = self.tms.reattempt(ndr.ndr_id, ndr.awb, c.day.isoformat(), c.slot)
+                note = "customer says nobody came last time" if c.nobody_came else "customer chat"
+                result = self.tms.reattempt(ndr.ndr_id, ndr.awb, c.day.isoformat(), c.slot, note=note)
             elif action == ADDRESS:
                 a = c.address
                 result = self.tms.update_address(ndr.ndr_id, ndr.awb, {
@@ -379,8 +392,13 @@ class Agent:
 
     def _say(self, c: Conversation, name: str, **values) -> None:
         self.trace("said", template=name)
-        c.messages.append(("agent", render(name, c.language, brand=c.ndr.brand, **values)))
+        c.messages.append(("agent", render(name, c.language, self.tone, brand=c.ndr.brand, **values)))
         c.last_sent_at = self.clock.now()
+
+
+def _is_village(text: str, u: Understanding) -> bool:
+    """A place without a house number, such as "Ram Nagar gaon, Sasaram"."""
+    return bool(u.address.area and u.intent is None and PLACE.search(clean(text)) and not QUESTION.search(clean(text)))
 
 
 def _is_thanks(text: str, u: Understanding) -> bool:

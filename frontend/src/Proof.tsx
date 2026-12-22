@@ -31,7 +31,7 @@ export function Proof() {
           <ul className="tests">
             {chats && <li><strong>{chats.all.right} of {chats.all.total}</strong><span>sample chats ended with the right booking. We knew these chats while building, so they do not show how well we understand new people.</span></li>}
             {checker && <li><strong>{checker.states.toLocaleString('en-IN')}</strong><span>situations tried by a program, up to {checker.depth} steps long. {checker.violations === 0 ? 'It never broke a safety rule.' : `${checker.violations} safety rules were broken.`}</span></li>}
-            {messages && <li><strong>{messages.all.right} of {messages.all.right + messages.all.missed + messages.all.wrong}</strong><span>messy new messages understood the first time. For the other {messages.all.missed} we asked again. We got {messages.all.wrong || 'none'} wrong.</span></li>}
+            {messages && <li><strong>{messages.all.right} of {messages.all.right + messages.all.missed + messages.all.wrong}</strong><span>messy new messages understood the first time. For the other {messages.all.missed} we asked again. We read {messages.all.wrong || 'none'} wrongly, and nothing is saved without a yes.</span></li>}
           </ul>
           {messages && <details>
             <summary>See the new messages by language</summary>

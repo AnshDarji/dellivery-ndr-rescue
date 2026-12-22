@@ -1,4 +1,4 @@
-"""Score how well single realistic messages are understood, by language.
+"""Score how well our rules alone understand single realistic messages, by language.
 
 This is a measurement, not a pass mark: a wrong action is far worse than a miss, so they are counted apart.
 """
@@ -17,7 +17,8 @@ from ndr_agent.understand import understand  # noqa: E402
 TODAY = dt.date(2026, 12, 21)
 
 scores = defaultdict(Counter)
-for line in (ROOT / "eval/data/messages.jsonl").open(encoding="utf-8"):
+name = next((a for a in sys.argv[1:] if not a.startswith("-")), "messages_blind")
+for line in (ROOT / f"eval/data/{name}.jsonl").open(encoding="utf-8"):
     row = json.loads(line)
     got = understand(row["text"], TODAY)
     offset = (got.day - TODAY).days if got.day else None

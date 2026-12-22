@@ -1,0 +1,105 @@
+{"language": "en", "text": "hey can the guy swing by tomorrow around 7pm", "intent": "reattempt", "day_offset": 1, "slot": "evening"}
+{"language": "en", "text": "Wed is better for me, first half", "intent": "reattempt", "day_offset": 2, "slot": null}
+{"language": "en", "text": "I'm free on the 24th after 4", "intent": "reattempt", "day_offset": 3, "slot": "evening"}
+{"language": "en", "text": "pls arrange delivery at the earliest", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "en", "text": "lol nobody even knocked on my door", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "en", "text": "Your delivery partner is making false claims, I was waiting", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "en", "text": "I had gone to the market, sorry. tomorrow morning is fine", "intent": "reattempt", "day_offset": 1, "slot": "morning"}
+{"language": "en", "text": "got married friday so not friday, thursday noon", "intent": "reattempt", "day_offset": 3, "slot": "afternoon"}
+{"language": "en", "text": "I refused because the box was torn", "intent": "human"}
+{"language": "en", "text": "Please don't deliver, I'm shifting to another city", "intent": "rto"}
+{"language": "en", "text": "My husband bought the same thing already so not required", "intent": "rto"}
+{"language": "en", "text": "do not deliver", "intent": "rto"}
+{"language": "en", "text": "No idea what this order is", "intent": "rto"}
+{"language": "en", "text": "shall I transfer the amount online?", "intent": "prepaid"}
+{"language": "en", "text": "Netbanking works?", "intent": "prepaid"}
+{"language": "en", "text": "I only have 500 in cash", "intent": "prepaid"}
+{"language": "en", "text": "reduce 50 rs", "intent": "price"}
+{"language": "en", "text": "any chance of a lower price?", "intent": "price"}
+{"language": "en", "text": "Enough with the messages!!", "intent": "opt_out"}
+{"language": "en", "text": "pls dont msg", "intent": "opt_out"}
+{"language": "en", "text": "are you guys for real", "intent": "who"}
+{"language": "en", "text": "whos this", "intent": "who"}
+{"language": "en", "text": "which order are you talking about", "intent": "who"}
+{"language": "en", "text": "I need to raise a complaint", "intent": "human"}
+{"language": "en", "text": "delivery boy was rude to me", "intent": "human"}
+{"language": "en", "text": "this company is a joke", "intent": "abuse"}
+{"language": "en", "text": "what are your office hours", "intent": null}
+{"language": "en", "text": "merry christmas", "intent": null}
+{"language": "en", "text": "ok", "intent": null}
+{"language": "en", "text": "not sure yet, will tell you later", "intent": null}
+{"language": "hinglish", "text": "sir ji parso subah bhijwa dena", "intent": "reattempt", "day_offset": 2, "slot": "morning"}
+{"language": "hinglish", "text": "kal office se 7 baje aaunga uske baad bhejo", "intent": "reattempt", "day_offset": 1, "slot": "evening"}
+{"language": "hinglish", "text": "budh ko chalega", "intent": "reattempt", "day_offset": 2, "slot": null}
+{"language": "hinglish", "text": "bhai jaldi se bhijwa do yaar", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hinglish", "text": "ghar pe hi the hum, kisi ne ghanti nahi bajayi", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hinglish", "text": "tumhara banda jhuthi report daal raha hai", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hinglish", "text": "mai gaon gaya tha, ab aa gaya hu kal bhej do", "intent": "reattempt", "day_offset": 1, "slot": null}
+{"language": "hinglish", "text": "dopahar me sota hu, shaam ko bhejna aaj", "intent": "reattempt", "day_offset": 0, "slot": "evening"}
+{"language": "hinglish", "text": "rehne do ab, nahi chahiye", "intent": "rto"}
+{"language": "hinglish", "text": "pasand nahi aaya, wapas kar do", "intent": "rto"}
+{"language": "hinglish", "text": "maine toh mangaya hi nahi kuch", "intent": "rto"}
+{"language": "hinglish", "text": "dost ne mazak me order kiya tha", "intent": "rto"}
+{"language": "hinglish", "text": "paise online bhej du kya", "intent": "prepaid"}
+{"language": "hinglish", "text": "cash khatam ho gaya, koi aur tarika?", "intent": "prepaid"}
+{"language": "hinglish", "text": "phonepe number do", "intent": "prepaid"}
+{"language": "hinglish", "text": "50 rupay kam kar do", "intent": "price"}
+{"language": "hinglish", "text": "itna mehnga kyu hai", "intent": "price"}
+{"language": "hinglish", "text": "mat bhejo message yaar", "intent": "opt_out"}
+{"language": "hinglish", "text": "ye sms band karwao", "intent": "opt_out"}
+{"language": "hinglish", "text": "aap log kaunsi company se ho", "intent": "who"}
+{"language": "hinglish", "text": "ye link safe hai kya", "intent": "who"}
+{"language": "hinglish", "text": "supervisor ka number do", "intent": "human"}
+{"language": "hinglish", "text": "parcel toh mere bhai ne le liya tha", "intent": "human"}
+{"language": "hinglish", "text": "bahut ghatiya log ho", "intent": "abuse"}
+{"language": "hinglish", "text": "bijli kab aayegi", "intent": null}
+{"language": "hinglish", "text": "haanji", "intent": null}
+{"language": "hinglish", "text": "soch ke batata hu", "intent": null}
+{"language": "hinglish", "text": "shaniwar dopahar tak bhej dena", "intent": "reattempt", "day_offset": 5, "slot": "afternoon"}
+{"language": "hinglish", "text": "jab bhi aao call karke aana", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hinglish", "text": "aaj nahi kal", "intent": "reattempt", "day_offset": 1, "slot": null}
+{"language": "hi", "text": "परसों सुबह भिजवा देना", "intent": "reattempt", "day_offset": 2, "slot": "morning"}
+{"language": "hi", "text": "कल शाम 7 बजे के बाद आइए", "intent": "reattempt", "day_offset": 1, "slot": "evening"}
+{"language": "hi", "text": "जल्दी से भिजवा दीजिए", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hi", "text": "हम घर पर ही थे, किसी ने घंटी नहीं बजाई", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hi", "text": "आपका लड़का झूठी रिपोर्ट डाल रहा है", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hi", "text": "मैं गाँव गया था, कल भेज दो", "intent": "reattempt", "day_offset": 1, "slot": null}
+{"language": "hi", "text": "रहने दो, अब नहीं चाहिए", "intent": "rto"}
+{"language": "hi", "text": "पसंद नहीं आया, वापस कर दो", "intent": "rto"}
+{"language": "hi", "text": "मैंने तो मंगाया ही नहीं", "intent": "rto"}
+{"language": "hi", "text": "पैसे ऑनलाइन भेज दूँ क्या", "intent": "prepaid"}
+{"language": "hi", "text": "50 रुपये कम कर दो", "intent": "price"}
+{"language": "hi", "text": "इतना महंगा क्यों है", "intent": "price"}
+{"language": "hi", "text": "मैसेज मत भेजा करो", "intent": "opt_out"}
+{"language": "hi", "text": "आप लोग किस कंपनी से हो", "intent": "who"}
+{"language": "hi", "text": "पार्सल मेरे भाई ने ले लिया था", "intent": "human"}
+{"language": "hi", "text": "बहुत घटिया लोग हो", "intent": "abuse"}
+{"language": "hi", "text": "सोच कर बताता हूँ", "intent": null}
+{"language": "hi", "text": "आज नहीं कल", "intent": "reattempt", "day_offset": 1, "slot": null}
+{"language": "hi", "text": "शनिवार सुबह ठीक रहेगा", "intent": "reattempt", "day_offset": 5, "slot": "morning"}
+{"language": "hi", "text": "कल दो बजे", "intent": "reattempt", "day_offset": 1, "slot": "afternoon"}
+{"language": "ta", "text": "நாளை மறுநாள் காலை அனுப்புங்க", "intent": "reattempt", "day_offset": 2, "slot": "morning"}
+{"language": "ta", "text": "சீக்கிரமா கொண்டு வாங்க", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "ta", "text": "நாங்க வீட்லதான் இருந்தோம், யாரும் பெல் அடிக்கல", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "ta", "text": "ஊருக்கு போயிருந்தேன், நாளைக்கு அனுப்புங்க", "intent": "reattempt", "day_offset": 1, "slot": null}
+{"language": "ta", "text": "பிடிக்கல, திருப்பி அனுப்புங்க", "intent": "rto"}
+{"language": "ta", "text": "நான் ஆர்டரே பண்ணலையே", "intent": "rto"}
+{"language": "ta", "text": "ஆன்லைன்ல அனுப்பட்டுமா பணத்தை", "intent": "prepaid"}
+{"language": "ta", "text": "50 ரூபாய் குறைங்க", "intent": "price"}
+{"language": "ta", "text": "ஏன் இவ்வளவு விலை", "intent": "price"}
+{"language": "ta", "text": "மெசேஜ் அனுப்புறத நிறுத்துங்க", "intent": "opt_out"}
+{"language": "ta", "text": "நீங்க எந்த கம்பெனில இருந்து", "intent": "who"}
+{"language": "ta", "text": "பார்சல் என் தம்பி வாங்கிட்டான்", "intent": "human"}
+{"language": "ta", "text": "யோசிச்சு சொல்றேன்", "intent": null}
+{"language": "ta", "text": "இன்னைக்கு வேண்டாம், நாளைக்கு", "intent": "reattempt", "day_offset": 1, "slot": null}
+{"language": "ta", "text": "சனிக்கிழமை காலை ஓகே", "intent": "reattempt", "day_offset": 5, "slot": "morning"}
+{"language": "tanglish", "text": "naalaikku saayangalam 6 manikku vaanga", "intent": "reattempt", "day_offset": 1, "slot": "evening"}
+{"language": "tanglish", "text": "naanga veetla dhaan irundhom yaarum varala", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "tanglish", "text": "pidikala return pannidunga", "intent": "rto"}
+{"language": "tanglish", "text": "naan order ae pannala", "intent": "rto"}
+{"language": "tanglish", "text": "online la amount anupatuma", "intent": "prepaid"}
+{"language": "tanglish", "text": "50 rupees kammi pannunga", "intent": "price"}
+{"language": "tanglish", "text": "ennaku message panna venam", "intent": "opt_out"}
+{"language": "tanglish", "text": "neenga yaar pesuradhu", "intent": "who"}
+{"language": "tanglish", "text": "yosichu solren", "intent": null}
+{"language": "tanglish", "text": "seekrama anuppi vidunga", "intent": "reattempt", "day_offset": null, "slot": null}

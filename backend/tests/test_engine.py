@@ -168,3 +168,40 @@ def test_heavy_tms_failures_never_double_book(chat, fake):
         chat.agent.on_message(c, "yes")
         assert len(fake.events(awb)) <= 1
         assert c.state != DONE or fake.events(awb) == ["REATTEMPT_SCHEDULED"]
+
+
+def test_nobody_came_is_noted_once_and_told_to_the_courier(chat, fake):
+    c = chat("koi aaya hi nahi, main ghar pe tha", "kal shaam ko bhejo", "maine bola na koi nahi aaya, kal shaam", "haan")
+    said = [text for who, text in c.messages if who == "agent"]
+    assert c.nobody_came and sum("note kar liya" in text for text in said) == 1
+    assert fake.events("AWB1") == ["REATTEMPT_SCHEDULED"]
+    assert fake.last_note == "customer says nobody came last time"
+
+
+def test_yesterday_is_not_tomorrow(chat, fake):
+    c = chat("kal koi nahi aaya, aaj shaam ko bhej do")
+    assert (c.day, c.slot) == (dt.date(2026, 12, 21), "evening")
+
+
+def test_who_are_you_gets_a_straight_answer_and_the_question_again(chat, fake):
+    c = chat("tomorrow morning", "is this a scam?")
+    assert "never ask for an OTP" in c.messages[-2][1] and "Reply YES" in c.messages[-1][1]
+    chat.agent.on_message(c, "yes")
+    assert fake.events("AWB1") == ["REATTEMPT_SCHEDULED"]
+
+
+@pytest.mark.parametrize("answers", [("number nahi hai",), ("Ram Nagar gaon, Sasaram",)])
+def test_a_village_without_house_numbers_can_get_its_parcel(chat, fake, answers):
+    c = chat("Ram Nagar gaon, Shiv Mandir ke paas, 821115", *answers, reason="ADDRESS_ISSUE")
+    assert c.pending == "address_update" and "Ram Nagar gaon" in c.messages[-1][1] and fake.events("AWB1") == []
+
+
+def test_small_talk_never_becomes_an_address(chat, fake):
+    c = chat("what is the weather", "tell me a joke", reason="ADDRESS_ISSUE")
+    assert c.address.line1 is None and c.address.landmark is None and c.expecting == "line1"
+
+
+def test_a_formal_brand_greets_formally(tms, clock):
+    ndr = Ndr("N1", "AWB1", "CUSTOMER_NOT_REACHABLE", "Bombay Shaving Co", "Pune", "en")
+    assert Agent(tms, clock, tone="formal").start(ndr).messages[0][1].startswith("Dear customer, we tried")
+    assert Agent(tms, clock).start(ndr).messages[0][1].startswith("Hi, we tried")

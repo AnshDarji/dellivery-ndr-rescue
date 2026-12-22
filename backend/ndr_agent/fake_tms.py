@@ -111,6 +111,7 @@ class FakeTms:
 
     def write(self, s: dict, action: str, body: dict) -> str | None:
         if action == "reattempt":
+            self.last_note = body.get("note")  # tests look at what the courier would read
             today, date = self.clock.now().date(), dt.date.fromisoformat(body["date"])
             # Sunday rejection comes from the TMS docs; not yet seen in the sandbox.
             if not today <= date <= today + dt.timedelta(days=3) or date.weekday() == 6:

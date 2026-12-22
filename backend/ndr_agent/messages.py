@@ -35,6 +35,16 @@ _T = {
         "Hi, cash ready nahi tha isliye aapka {brand} order deliver nahi hua. Online pay karenge, ya hum kisi aur din aayein? Message band karne ke liye STOP likhein.",
         "नमस्ते, नकद तैयार न होने से आपका {brand} ऑर्डर डिलीवर नहीं हुआ। ऑनलाइन भुगतान करेंगे, या हम किसी और दिन आएँ? मैसेज बंद करने के लिए STOP लिखें।",
         "வணக்கம், பணம் தயாராக இல்லாததால் உங்கள் {brand} ஆர்டரை டெலிவரி செய்ய முடியவில்லை. ஆன்லைனில் செலுத்துகிறீர்களா, அல்லது வேறொரு நாள் வரட்டுமா? செய்திகளை நிறுத்த STOP என அனுப்புங்கள்."),
+    "nobody_came": (
+        "Sorry about that. I have noted that nobody came.",
+        "Iske liye maaf kijiye. Maine note kar liya hai ki koi nahi aaya tha.",
+        "इसके लिए माफ़ कीजिए। मैंने दर्ज कर लिया है कि कोई नहीं आया था।",
+        "அதற்கு மன்னிக்கவும். யாரும் வரவில்லை என்று குறித்துக்கொண்டேன்."),
+    "who_we_are": (
+        "This is Dellivery, the courier for your {brand} order. We never ask for an OTP, PIN or card number in this chat.",
+        "Hum Dellivery hain, aapke {brand} order ke courier. Hum is chat mein kabhi OTP, PIN ya card number nahi maangte.",
+        "हम Dellivery हैं, आपके {brand} ऑर्डर के कूरियर। हम इस चैट में कभी OTP, PIN या कार्ड नंबर नहीं माँगते।",
+        "நாங்கள் Dellivery, உங்கள் {brand} ஆர்டரின் கூரியர். இந்த சாட்டில் OTP, PIN அல்லது கார்டு எண்ணை ஒருபோதும் கேட்க மாட்டோம்."),
     "ask_day": (
         "Which day should we come? We can deliver up to {last}.",
         "Kis din aayein? Hum {last} tak deliver kar sakte hain.",
@@ -188,13 +198,20 @@ def format_day(day: dt.date, language: str) -> str:
     return f"{weekdays[day.weekday()]}, {day.day} {months[day.month - 1]}"
 
 
-def render(name: str, language: str, **values) -> str:
+# A brand can ask for a formal first message. Hindi and Tamil openings are already formal.
+FORMAL_GREETING = {"en": "Dear customer, ", "hinglish": "Namaste, "}
+
+
+def render(name: str, language: str, tone: str = "warm", **values) -> str:
     for key, value in values.items():
         if isinstance(value, dt.date):
             values[key] = format_day(value, language)
     if values.get("slot"):
         values["slot"] = SLOT_NAMES[language][values["slot"]]
-    return _T[name][LANGUAGES.index(language)].format(**values)
+    text = _T[name][LANGUAGES.index(language)]
+    if tone == "formal" and name.startswith("open_") and language in FORMAL_GREETING:
+        text = FORMAL_GREETING[language] + text.removeprefix("Hi, ")
+    return text.format(**values)
 
 
 def all_templates():

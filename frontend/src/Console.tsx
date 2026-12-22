@@ -6,7 +6,7 @@ import { type Step, StepLine, actionName, describe } from './Steps'
 
 interface Row {
   id: string; awb: string; brand: string; reason: string; city: string; language: string; attempt: number; cod_amount: number
-  phone: string; state: string; mode: string; outcome: string | null; desk_reason: string | null; failed_at: string; updated_at: string; at_risk: number
+  phone: string; state: string; mode: string; outcome: string | null; desk_reason: string | null; failed_at: string; updated_at: string; at_risk: number; nobody_came: boolean
 }
 interface Booking { date: string; slot: string }
 interface Detail extends Row { messages: Message[]; steps: Step[]; booked: Booking | null; writes: { key: string; action: string; status: string; tries: number }[] }
@@ -104,7 +104,7 @@ export function Desk() {
             : <ul>{rows.map(r => (
               <li key={r.id}><button aria-pressed={r.id === selected} onClick={() => open(r.id)}>
                 <City name={r.city} waiting={needsYou(r)} /><b>{cityName(r.city)}</b><b className="amount" title="Cash on delivery">{rupees(r.cod_amount)}</b>
-                <span>{status(r)}</span><small>{r.brand}</small><small className="ago"><Icon name="clock" />{ago(r.updated_at)}</small>
+                <span>{status(r)}</span><small>{r.nobody_came ? 'Says nobody came' : r.brand}</small><small className="ago"><Icon name="clock" />{ago(r.updated_at)}</small>
               </button></li>))}</ul>}
         </section>
         {selected && <Case key={selected} id={selected} close={() => open(null)} changed={load} />}
@@ -173,6 +173,7 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
           <Path data={data} />
           <h2>{title}</h2>
           <p className="lead">{detail}</p>
+          {data.nobody_came && <p className="flag"><Icon name="bell" /><span><b>The customer says nobody came.</b> The courier wrote “{REASONS[data.reason].toLowerCase()}”.{data.booked && ' The courier system has a note about it.'}</span></p>}
           <div className="actions">
             {canChange && <button className={needsYou(data) ? 'main' : ''} onClick={() => setChanging(true)}><Icon name="edit" />Change the delivery time</button>}
             {!stopped && !human && <button className={needsYou(data) && !canChange ? 'main' : ''} onClick={() => act('takeover')}><Icon name="send" />Reply to the customer</button>}

@@ -30,8 +30,9 @@ from .fake_tms import FakeTms
 from .messages import render
 from .privacy import fingerprint
 from .reader import Reader
+from .similar import Similar
 from .tms import RateLimiter, TmsClient, TmsError
-from .understand import REATTEMPT, clean, is_opt_out
+from .understand import REATTEMPT, clean, is_opt_out, parse_address
 
 log = logging.getLogger("ndr_agent.service")
 
@@ -71,6 +72,7 @@ class Service:
             transport = self.fake.transport
         self._transport = transport
         self.reader = reader or Reader(settings)
+        self.similar = Similar()
         self._vault = Fernet(base64.urlsafe_b64encode(hashlib.sha256(settings.secret_key.encode()).digest()))
         self._clients: dict[str, TmsClient] = {}
         self._clients_lock = threading.Lock()
@@ -247,22 +249,30 @@ class Service:
         private = json.loads(self._vault.decrypt(row.private.encode()))
 
         def read(text: str, today: dt.date):
-            if self._llm_calls_today() >= self.settings.llm_daily_limit:
-                return None
-            meaning, call = self.reader.read(text, today, private)
+            """For what the rules miss: ask the AI. Without one, or when it fails, look for a similar example."""
+            meaning, call = None, None
+            a = parse_address(text)
+            looks_private = a.line1 or a.landmark or a.pincode  # addresses stay with us; other numbers get masked
+            if self.reader.ready and not looks_private and self._llm_calls_today() < self.settings.llm_daily_limit:
+                meaning, call = self.reader.read(text, today, private)
             if call:
                 trace.append(("asked_ai", {"model": call.model, "saw": call.masked, "answer": call.answer, "ms": call.ms}))
                 with self.session() as own:
                     own.add(db.LlmCallRow(conversation_id=conversation_id, model=call.model, tokens_in=call.tokens_in,
                                           tokens_out=call.tokens_out, rupees=call.rupees, ms=call.ms, at=self.now()))
                     own.commit()
+            if call and call.answer:  # it answered, even if only "not sure"
+                return meaning
+            meaning, example = self.similar.read(text, today)
+            if example:
+                trace.append(("looks_like", {"example": example}))
             return meaning
 
         return Agent(self.tms(row.tenant_id).with_log(lambda **w: self._log_write(conversation_id, trace, **w)), self.clock,
                      remind_after_minutes=self.settings.remind_after, handoff_after_minutes=self.settings.handoff_after,
-                     opted_out=opted_out, reader=read if self.reader.ready else None,
+                     opted_out=opted_out, reader=read,
                      trace=lambda kind, **data: trace.append((kind, data)),
-                     allowed_actions=rules["actions"], languages=rules["languages"])
+                     allowed_actions=rules["actions"], languages=rules["languages"], tone=rules["tone"])
 
     def _llm_calls_today(self) -> int:
         with self.session() as s:

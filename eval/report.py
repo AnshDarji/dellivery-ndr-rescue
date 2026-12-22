@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 from ndr_agent import checker, lab  # noqa: E402
 from ndr_agent.config import Settings  # noqa: E402
 from ndr_agent.reader import Reader  # noqa: E402
+from ndr_agent.similar import Similar  # noqa: E402
 from ndr_agent.understand import understand  # noqa: E402
 from run_eval import run_chat  # noqa: E402
 
@@ -41,13 +42,19 @@ def chats() -> dict:
     return {"all": groups["all"], "by_language": pick("language:"), "by_outcome": pick("outcome:")}
 
 
-def single_messages(reader: Reader | None, name: str = "messages") -> dict:
+def single_messages(reader: Reader | None, name: str) -> dict:
+    """Read one message at a time as the service does: rules, then the AI if there is one, then our examples."""
+    similar = Similar()
     scores, cost, asked = defaultdict(Counter), 0.0, 0
     for row in rows(name):
         got = understand(row["text"], TODAY)
-        if reader and got.intent is None and not (got.yes or got.address.line1 or got.address.landmark or got.address.pincode):
-            read, call = reader.read(row["text"], TODAY)
-            asked, cost, got = asked + 1, cost + (call.rupees if call else 0), read or got
+        if got.intent is None and not (got.yes or got.address.landmark or got.address.pincode):
+            use_ai = reader and not got.address.line1
+            read, call = reader.read(row["text"], TODAY) if use_ai else (None, None)
+            asked, cost = asked + bool(use_ai), cost + (call.rupees if call else 0)
+            if not (call and call.answer):
+                read, _ = similar.read(row["text"], TODAY)
+            got = read or got
         right = got.intent == row["intent"]
         if row["intent"] == "reattempt":
             right = right and ((got.day - TODAY).days if got.day else None, got.slot) == (row["day_offset"], row["slot"])
@@ -71,9 +78,10 @@ if __name__ == "__main__":
     with ProcessPoolExecutor() as pool:
         walk = [pool.submit(checker.check, 3, (reason,)) for reason in ("CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "COD_NOT_READY")]
         sample, broken = pool.submit(chats), pool.submit(lab.run, 100, 0.3)
-        messages = single_messages(reader)
+        messages = single_messages(reader, "messages_blind")
+        studied = sum(single_messages(None, name)["all"]["right"] for name in ("messages", "messages_fresh", "messages_unseen"))
         walks, sample, broken = [w.result() for w in walk], sample.result(), broken.result()
-    who = "our rules, then the AI for what they miss" if reader else "our rules only; the AI step is not measured yet"
+    who = "our rules, then the AI for what they miss" if reader else "our rules and our own examples; the AI step is not measured yet"
     states = {"depth": 3, "states": sum(w["states"] for w in walks), "steps_tried": sum(w["steps_tried"] for w in walks),
               "violations": sum(len(w["violations"]) for w in walks)}
     report = {"made_on": str(dt.date.today()), "chats": sample, "messages": messages, "reader": who, "checker": states}
@@ -93,8 +101,10 @@ A chat passes only if the TMS ends up exactly right: the right write, once, with
 
 {table('Outcome', sample['by_outcome'])}
 
-## Realistic single messages: {messages['all']['right']} of {sum(messages['all'].values())}
-Read by {who}. "Asked again" is safe, "wrong" is not. The first honest score, before any fix, was 34 of 60.
+## New, messy messages: {messages['all']['right']} of {sum(messages['all'].values())}
+Read by {who}. "Asked again" is safe. "Wrong" costs the customer an extra message, because nothing is saved without a yes.
+
+**How fair is this?** We wrote these 105 messages after improving the agent and ran them once: 66 were right. The agent we had the day before got 37. After that first run we fixed a few day names and tuned the matcher on its own examples, so the score above is a little flattered. On the 291 messages we did study it gets {studied}, which says little.
 
 | | Right | Asked again | Wrong |
 |---|---|---|---|

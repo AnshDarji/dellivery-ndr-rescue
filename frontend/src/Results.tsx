@@ -7,7 +7,7 @@ type Place = 'rescued' | 'returned' | 'waiting' | 'stopped' | 'desk' | 'other'
 interface Numbers {
   contacted: number; contacted_within_30_min: number; rescued: number; rescued_percent: number | null
   minutes_to_resolve_median: number | null; minutes_to_resolve_p90: number | null; double_bookings: number
-  rupees_per_rescue: number | null; return_cost_avoided_at_most: number; groups: Record<string, number>
+  rupees_per_rescue: number | null; nobody_came: number; return_cost_avoided_at_most: number; groups: Record<string, number>
   by_reason: Group[]; by_language: Group[]; by_city: Group[]; where: Record<Place, number>
   days: { date: string; contacted: number; fast: number; rescued: number; minutes: number | null }[]
 }
@@ -45,6 +45,7 @@ export function Results() {
           {card('money', rupees(n.return_cost_avoided_at_most), 'return cost saved, at most', n.days.map(d => d.rescued * perReturn))}
           {card('send', String(n.contacted_within_30_min), 'customers messaged within 30 min', n.days.map(d => d.fast))}
         </div>
+        {n.nobody_came > 0 && <p className="flag"><Icon name="bell" /><span><b>{n.nobody_came} {n.nobody_came === 1 ? 'customer says' : 'customers say'} nobody came.</b> The courier marked these as failed attempts. Worth checking with the courier.</span></p>}
         <p className="small">The courier system does not tell us if the parcel then arrived, so the saved cost is the most it can be.</p>
         <details>
         <summary>See it by reason, city and language</summary>

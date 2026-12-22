@@ -1,0 +1,555 @@
+# What customers write, by meaning. Read by similar.py. One meaning per block, one example per line.
+# Written by us in the style of Indian chat; no real customer data.
+
+[reattempt]
+send it again
+please deliver again
+yes please send it
+need it urgently
+i need it soon as possible
+please bring it fast
+i still want my order
+i am waiting for my parcel
+come again please
+try once more
+i was not at home that time
+i was out of station
+my phone was off
+my phone was on silent
+i was sleeping
+i was in a meeting
+i didn't see the call
+the rider didn't come at all
+the delivery man said he came but he did not
+the driver never reached my place
+nobody turned up
+there was no delivery attempt
+your boy is lying i was at home
+where has my order reached
+how many days will it take
+what is the delivery date
+any update on my delivery
+when can i get it
+i am back on saturday
+i will be home on friday
+only weekends i am free
+dobara bhej do
+phir se try karo
+order chahiye hi chahiye
+jaldi bhejo yaar
+mujhe order chahiye
+haan chahiye bhej do
+le lunga bhej dijiye
+main bahar gaya tha
+phone switch off tha mera
+phone silent pe tha
+main so raha tha
+delivery wala aaya hi nahi
+delivery boy ghar tak nahi aaya
+koi delivery karne nahi aaya
+kisi ne call nahi kiya mujhe
+galat likha hai main ghar pe hi tha
+order kab tak aayega
+mera saman kahan pahuncha
+kitne din lagenge
+delivery kab hogi
+ghar pe rahunga aa jana
+जल्दी भेज दीजिए
+मुझे सामान चाहिए
+हाँ भेज दो
+दोबारा कोशिश कीजिए
+मैं बाहर गया था
+मेरा फोन बंद था
+मैं घर पर नहीं था
+डिलीवरी वाला आया ही नहीं
+डिलीवरी बॉय घर तक नहीं आया
+किसी ने फोन नहीं किया
+मेरा सामान कहाँ पहुँचा
+डिलीवरी कब होगी
+कितने दिन लगेंगे
+எனக்கு பார்சல் வேணும்
+எனக்கு ஆர்டர் வேணும்
+சீக்கிரம் அனுப்புங்க
+மறுபடியும் கொண்டு வாங்க
+நான் வெளியே போயிருந்தேன்
+என் போன் ஆஃப்ல இருந்தது
+நான் வீட்டில் இல்லை
+டெலிவரி ஆள் வரவே இல்லை
+யாரும் வந்து பெல் அடிக்கல
+டெலிவரி எப்போ
+எத்தனை நாள் ஆகும்
+order venum anuppunga
+seekiram anuppunga
+marupadiyum try pannunga
+delivery aal varave illa
+veetla yaarum illa appo
+phone off la irundhuchu
+eppo delivery aagum
+I didn't get any call! your delivery guy is lying
+kal phone kiya tha koi aaya nahi
+आपका आदमी आया ही नहीं
+when will it come?
+Where is my parcel, please send it fast
+nobody came to my house, I was home all day
+Delivery boy never called me. Please try again tomorrow evening
+This is a lie, no one rang the bell
+your guy marked it failed without coming. come tuesday morning
+kab aayega mera order
+order kaha hai bhai
+koi aaya hi nahi tha, main ghar pe tha
+jhooth hai, delivery boy ne call bhi nahi kiya
+kal koi nahi aaya, aaj shaam ko bhej do
+bell bhi nahi bajayi usne, kal dopahar me bhejo
+bina aaye hi cancel kar diya, budhwar ko bhejo
+phir se bhejo please
+मेरा ऑर्डर कब आएगा
+फिर से भेजिए
+कोई आया ही नहीं, मैं घर पर ही था
+डिलीवरी वाले ने फोन भी नहीं किया, कल शाम भेजो
+झूठ बोल रहे हैं, कोई नहीं आया था
+என் ஆர்டர் எப்போ வரும்?
+மறுபடியும் அனுப்புங்க
+யாரும் வரவே இல்லை, நான் வீட்டில்தான் இருந்தேன்
+டெலிவரி பையன் போன் பண்ணவே இல்லை, நாளை மாலை வாங்க
+yaarum varala, naan veetla than irundhen
+en order eppo varum
+need it asap
+My phone was switched off, send it again
+The rider said he came but he didn't
+yes send it
+order chahiye mujhe, jaldi bhejo
+delivery wala aaya hi nahi ghar pe
+usne jhuth bola ki main ghar pe nahi tha
+मुझे ऑर्डर चाहिए, जल्दी भेजो
+
+[rto]
+i don't want this order
+i don't want it now
+cancel my order
+please cancel it
+return it to the seller
+send it back
+not interested any more
+i bought it from a shop
+i got it from another site
+i changed my mind
+it is too late now, i don't need it
+i never asked for this
+i did not order anything
+this is not mine
+i don't know who ordered this
+my kid ordered it by mistake
+somebody else used my name
+i have no idea about this order
+nahi chahiye
+mujhe nahi chahiye ye order
+order cancel kar dijiye
+wapas bhej do
+wapas le jao
+rakhna nahi hai
+kahin aur se le liya
+dukaan se kharid liya
+ab kaam ka nahi hai
+maine order nahi kiya
+kisne order kiya pata nahi
+mujhe nahi pata ye kiska order hai
+ye mera order nahi hai
+bacche ne order kar diya
+mann nahi hai ab
+मुझे ये ऑर्डर नहीं चाहिए
+ऑर्डर रद्द कर दीजिए
+वापस भेज दो
+दुकान से ले लिया
+कहीं और से खरीद लिया
+मैंने ऑर्डर नहीं किया
+पता नहीं किसने ऑर्डर किया
+यह मेरा ऑर्डर नहीं है
+बच्चे ने गलती से मंगा लिया
+எனக்கு இந்த ஆர்டர் வேண்டாம்
+ஆர்டரை கேன்சல் பண்ணுங்க
+திருப்பி அனுப்பிடுங்க
+கடையில வாங்கிட்டேன்
+நான் ஆர்டர் பண்ணவே இல்லை
+யார் ஆர்டர் பண்ணாங்கன்னு தெரியாது
+இது என்னுடையது இல்லை
+enaku vendam
+order cancel pannidunga
+thiruppi anuppidunga
+naan order pannave illa
+kadaila vaangitten
+dont want it anymore sorry
+maine nahi mangaya ye
+rakh lo apne paas, nahi chahiye
+हमने कोई ऑर्डर नहीं दिया
+सामान नहीं चाहिए
+நான் ஆர்டர் போடவே இல்லை
+ஆர்டர் வேண்டாம்
+enakku venam
+naan order pannala
+I ordered the wrong size, please cancel
+found it cheaper elsewhere, don't need it now
+please take it back
+not needed anymore
+ab zarurat nahi hai
+cancel kar do yaar
+mat bhejo, nahi lena
+bacche ne galti se order kar diya tha, wapas le lo
+अब जरूरत नहीं है
+मुझे नहीं चाहिए, ले जाओ
+गलती से ऑर्डर हो गया था, कैंसिल करो
+இப்போ தேவையில்லை
+எனக்கு வேண்டாம், எடுத்துட்டு போங்க
+venam, cancel pannunga
+nope, don't want it now
+Order was placed by my kid, please cancel
+Why should I pay, I never asked for this
+nahi chahiye ab, return kar do
+ye order kisne kiya mujhe nahi pata
+maine toh kuch order nahi kiya
+मैंने कुछ ऑर्डर नहीं किया
+वापस ले जाइए, नहीं चाहिए
+நான் எதுவும் ஆர்டர் பண்ணல
+திருப்பி எடுத்துக்கோங்க
+naan edhuvum order pannala
+
+[prepaid]
+i want to pay online
+can i pay online instead
+how to pay online
+i will pay by card
+can i pay with upi
+do you accept google pay
+send payment link please
+share the link for payment
+i have no cash
+no cash at home, any other way
+online payment karna hai
+online de sakta hu kya
+cash nahi hai mere paas
+upi se de du
+phonepe karu kya
+payment link bhej do
+qr code bhejo
+card se payment ho jayega
+मुझे ऑनलाइन पेमेंट करना है
+पेमेंट का लिंक भेजिए
+नकद नहीं है मेरे पास
+यूपीआई से दे दूँ
+कार्ड से भुगतान हो जाएगा
+ஆன்லைன்ல பணம் கட்டலாமா
+பேமெண்ட் லிங்க் அனுப்புங்க
+கையில பணம் இல்லை
+கார்டு மூலம் கட்டலாமா
+online la pay pannalama
+payment link anuppunga
+kaiyila cash illa
+paytm chalega?
+ऑनलाइन पेमेंट कर देंगे
+ஜிபே பண்ணலாமா?
+gpay panren
+I don't have cash right now, can I pay by UPI
+send me the link I'll pay
+card payment possible?
+cash nahi hai abhi, online kar du?
+gpay chalega kya
+link do payment karta hu
+अभी कैश नहीं है, ऑनलाइन दे सकता हूँ
+फोन पे से पैसे दे दूँ?
+பணம் இல்லை, ஆன்லைன்ல கட்டலாமா
+ஜிபே பண்ணலாமா
+cash illa, gpay pannalama
+I want to pay through google pay
+how do I pay online?
+paytm se de sakta hu kya
+online payment ka link bhejo
+पेमेंट लिंक भेजिए
+
+[price]
+give me a discount
+any discount available
+can you reduce the price
+it is too costly
+make it cheaper
+i will take it if you give some off
+i won't pay the full amount
+is there any offer
+refund my money
+i want my money back
+give me free delivery
+do you give cashback
+kuch discount do
+rate kam karo
+bahut mehnga hai
+sasta karo toh lunga
+pura paisa nahi dunga
+mera paisa wapas do
+koi offer hai kya
+डिस्काउंट दो
+बहुत महंगा है
+सस्ता करो तो लूंगा
+मेरा पैसा वापस दो
+कोई ऑफर है क्या
+தள்ளுபடி கிடைக்குமா
+ரொம்ப விலை அதிகம்
+விலையை குறைங்க
+என் பணத்தை திருப்பி கொடுங்க
+discount kudunga
+romba costly
+rate kammi pannunga
+return my money
+kuch kam ho sakta hai kya
+कुछ कम कीजिए दाम
+விலை கொஞ்சம் குறைங்க
+give me 100 rupees off and I'll take it
+will I get my money back
+thoda kam karo toh le lunga
+paise wapas milenge kya
+दाम कम करो
+मेरे पैसे वापस करो
+விலை குறைங்க
+any offer if I prepay?
+I'm not paying full price
+discount milega?
+100 rupay kam karo
+कुछ छूट मिलेगी?
+டிஸ்கவுண்ட் கிடைக்குமா
+discount kidaikuma
+
+[opt_out]
+stop texting me
+do not text me again
+no more messages please
+i don't want your messages
+quit sending me messages
+take my number off your list
+remove me from this list
+block me from your messages
+don't contact me ever again
+stop these whatsapp messages
+message band karo
+mujhe message mat bheja karo
+aage se message mat karna
+dobara message mat bhejna
+number hata do list se
+ye message aana band karo
+मुझे मैसेज मत किया करो
+आगे से मैसेज मत भेजना
+मैसेज आना बंद करो
+मेरा नंबर हटा दो
+எனக்கு மெசேஜ் அனுப்ப வேண்டாம்
+இனி மெசேஜ் பண்ணாதீங்க
+மெசேஜ் வர்றதை நிறுத்துங்க
+என் நம்பரை நீக்குங்க
+enaku message panna vendam
+ini message anuppadheenga
+message stop pannunga
+never message me again
+remove my number
+Leave me alone
+msg mat bhejo yaar
+dobara message mat karna
+मुझे बार बार मैसेज मत भेजिए
+मैसेज बंद कीजिए
+இனி மெசேஜ் அனுப்ப வேண்டாம்
+எனக்கு மெசேஜ் பண்ணாதீங்க
+message anuppadheenga
+don't send me these messages
+STOP sending
+message mat bhejo
+baar baar message mat karo
+band karo ye sab messages
+मैसेज मत भेजो
+मुझे मैसेज करना बंद करो
+மெசேஜ் அனுப்பாதீங்க
+message anuppatheenga
+Quit texting me
+Take me off this list
+stop karo ye message
+मुझे परेशान मत करो, मैसेज बंद करो
+மெசேஜ் பண்ணாதீங்க
+
+[human]
+i want to talk to a person
+connect me to customer support
+give me your customer care number
+can i speak with someone
+is there a real person here
+let me talk to your team
+please call me back
+my parcel is already delivered
+i have received my order
+the parcel reached me
+you have the wrong person
+the product is damaged
+box was open when it came
+i already paid for this
+customer care ka number do
+kisi aadmi se baat karni hai
+mujhe phone karo
+apne senior se baat karao
+parcel mil chuka hai
+order aa gaya hai mere paas
+ye mera number nahi hai uska
+samaan toota hua hai
+किसी इंसान से बात कराओ
+कस्टमर केयर का नंबर दो
+मुझे कॉल कीजिए
+पार्सल मिल चुका है
+सामान टूटा हुआ है
+யாராவது ஒருவரிடம் பேச வேண்டும்
+கஸ்டமர் கேர் நம்பர் கொடுங்க
+எனக்கு போன் பண்ணுங்க
+பார்சல் வந்து சேர்ந்துவிட்டது
+manager kitta pesanum
+customer care number kudunga
+parcel vandhuduchu
+I got the order already
+wrong number
+I already received the parcel
+got it yesterday, thanks
+Can someone call me
+I want to speak to your manager
+galat number hai
+order mil gaya mujhe
+mujhe call karo
+kisi senior se baat karwao
+parcel toh kal hi mil gaya tha
+गलत नंबर है
+सामान मिल गया है
+मुझे फोन करो
+मैनेजर से बात करनी है
+தவறான எண்
+பார்சல் கிடைத்துவிட்டது
+எனக்கு கால் பண்ணுங்க
+enaku call pannunga
+parcel kedachiduchu
+I've paid already on the app
+kisi insaan se baat karao
+
+[who]
+who are you
+what company is this
+which company are you from
+is this message genuine
+is this for real
+can i trust this message
+i think this is a scam
+are you a fraud
+who gave you my number
+how do you know me
+why are you messaging me
+kaun ho aap
+kis company se ho
+ye message asli hai kya
+fake toh nahi hai ye
+bharosa kaise karu
+mera number kisne diya
+aap mujhe kaise jaante ho
+आप किस कंपनी से हैं
+यह मैसेज असली है क्या
+भरोसा कैसे करूँ
+मेरा नंबर किसने दिया
+நீங்கள் எந்த கம்பெனி
+இது உண்மையான மெசேஜா
+என் நம்பர் யார் கொடுத்தது
+இதை நம்பலாமா
+neenga endha company
+idhu unmaiyana message ah
+en number yaar kuduthathu
+who are you? is this a scam
+who is this?
+is this a scam
+How did you get my number
+Is this message really from boAt?
+aap kaun?
+kaun bol raha hai
+yeh fraud toh nahi hai na
+mera number kahan se mila
+आप कौन हैं?
+ये कोई धोखा तो नहीं
+मेरा नंबर कहाँ से मिला
+நீங்க யாரு?
+இது மோசடியா?
+neenga yaaru
+Is this legit?
+which company is this
+tum log kaun ho
+ye asli message hai kya
+यह असली है क्या
+idhu unmaiya
+
+[abuse]
+your service is pathetic
+terrible service
+you people are cheats
+worst company ever
+you are all thieves
+what a rubbish company
+ghatiya service hai
+faltu company hai
+chor ho tum log
+bakwas band karo
+dimag kharab kar diya
+बकवास सर्विस है
+घटिया कंपनी
+चोर हो तुम लोग
+दिमाग खराब कर दिया
+மோசமான சர்வீஸ்
+நீங்க எல்லாம் திருடங்க
+கேவலமான கம்பெனி
+mosamana service
+romba kevalam
+faltu service hai tumhari
+घटिया सर्विस है
+
+[other]
+what is the weather today
+tell me a joke
+who won the match
+happy diwali
+good morning
+hello
+hi
+how are you
+what is in the parcel
+how much do i have to pay
+how much is the amount
+kitne paise dene hain
+maybe my mother ordered it, i will ask her
+puch ke batata hu
+कितने पैसे देने हैं
+पूछ कर बताता हूँ
+எவ்வளவு பணம் கட்டணும்
+what colour is it
+can my neighbour take it
+leave it with the guard
+give it to my wife
+kya haal hai
+aaj mausam kaisa hai
+match kaun jeeta
+isme kya hai
+padosi ko de do
+guard ko de dena
+namaste
+आज मौसम कैसा है
+इसमें क्या है
+पड़ोसी को दे देना
+गार्ड को दे देना
+नमस्ते
+இன்னைக்கு வானிலை எப்படி
+இதுல என்ன இருக்கு
+பக்கத்து வீட்ல கொடுங்க
+வணக்கம்
+epdi irukeenga
+idhula enna irukku
+pakkathu veetla kudunga
+how much do I have to pay?
+mummy ne order kiya hoga, puch ke batata hu
+bhai kitne paise dene hai
+எவ்வளவு பணம் கொடுக்கணும்?
+happy new year
+what's in the parcel?
+Can my neighbour take it?
+aaj cricket match hai kya
+padosi ko de dena
+क्रिकेट का स्कोर क्या है

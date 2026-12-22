@@ -296,6 +296,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 26px; }
 .halves .views { margin-bottom: 14px; }
 .halves .views button { padding: 8px 13px; font-size: 15px; }
 .meta { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.flag { display: flex; gap: 12px; align-items: flex-start; margin: 18px 0; padding: 13px 17px; border-radius: 16px; background: var(--hot-pale); }
+.flag .icon { color: var(--orange); margin-top: 3px; }
 .slots { display: grid; gap: 8px; align-items: center; margin: 20px 0; text-align: center; font-size: 16px; }
 .slots > span { text-align: left; padding-right: 8px; }
 .slots button { min-height: 58px; padding: 4px; border-radius: 14px; }
