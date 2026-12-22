@@ -1,0 +1,110 @@
+"""Run every quality check. Exit code 0 means the project may be committed.
+
+    .venv/bin/python scripts/check.py          all checks
+    .venv/bin/python scripts/check.py --fast   without the planted bugs
+"""
+
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# Each planted bug breaks a promise the product makes. The tests or evals must notice every one.
+# (what breaks, file, code to replace, replacement)
+ENGINE, UNDERSTAND, TMS = (f"backend/ndr_agent/{name}.py" for name in ("engine", "understand", "tms"))
+PLANTED_BUGS = [
+    ("writes without a yes", ENGINE, "if c.pending and u.yes:", "if c.pending:"),
+    ("a yes with a condition counts as a yes", UNDERSTAND,
+     "and all(w in YES_WORDS or w in YES_FILLER for w in words)", ""),
+    ("a new key for each body allows two bookings", TMS,
+     "key = idempotency_key(self.tenant, ndr_id, action)", "key = idempotency_key(self.tenant, ndr_id, action + str(body))"),
+    ("STOP is not saved in the TMS", ENGINE, "self.tms.opt_out(c.ndr.ndr_id, c.ndr.awb)", "pass"),
+    ("keeps talking after STOP", ENGINE, "if c.state != OPTED_OUT:", "if True:"),
+    ("claims a booking when the outcome is unknown", TMS, "if applied(shipment):", "if True:"),
+    ("books a slot that has passed", ENGINE,
+     "if action == REATTEMPT and not self._is_bookable(c.day, c.slot):", "if False:"),
+    ("accepts any pincode", ENGINE, "if not serviceable:", "if False:"),
+    ("reads a day the customer ruled out as a request", UNDERSTAND, "if away:", "if False:"),
+]
+
+SECRETS = re.compile(
+    r"AKIA[0-9A-Z]{16}|sk-ant-[\w-]{20,}|gh[pousr]_\w{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    r"|(?:api_key|secret|password|token)\s*[=:]\s*[\"'][^\"'\s]{16,}[\"']", re.I)
+PHONE = re.compile(r"(?<![\d.])(?:\+?91[ -]?)?[6-9]\d{9}(?![\d.])")
+FAKE_PHONES = {"9876543210"}  # the usual placeholder, used in tests
+
+
+def run(*command, cwd=ROOT) -> tuple[bool, str]:
+    done = subprocess.run([sys.executable, *command], cwd=cwd, capture_output=True, text=True)
+    return done.returncode == 0, (done.stdout + done.stderr).strip()
+
+
+def lint():
+    return run("-m", "ruff", "check", "--output-format=concise", "backend", "eval", "scripts")
+
+
+def tests():
+    ok, out = run("-m", "pytest", "-q", "-x", cwd=ROOT / "backend")
+    return ok, out.splitlines()[-1] if ok else out
+
+
+def evals():
+    lines, ok = [], True
+    for name in ("sample_conversations", "paraphrases"):
+        passed, out = run("eval/run_eval.py", "--file", name)
+        ok &= passed
+        total = next((line for line in out.splitlines() if line.startswith("all ")), out)
+        lines.append(f"{name}: {' '.join(total.split()[2:])}" if passed else out)
+    return ok, "\n".join(lines)
+
+
+def private_data():
+    files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True)
+    problems = []
+    for name in files.stdout.splitlines():
+        try:
+            text = (ROOT / name).read_text(encoding="utf-8")
+        except (UnicodeDecodeError, FileNotFoundError):
+            continue
+        for number, line in enumerate(text.splitlines(), 1):
+            if SECRETS.search(line):
+                problems.append(f"{name}:{number} looks like a secret")
+            if any(re.sub(r"\D", "", p)[-10:] not in FAKE_PHONES for p in PHONE.findall(line)):
+                problems.append(f"{name}:{number} looks like a phone number")
+    return not problems, "\n".join(problems)
+
+
+def planted_bugs():
+    missed = []
+    for what, name, old, new in PLANTED_BUGS:
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp)
+            for folder in ("backend", "eval"):
+                shutil.copytree(ROOT / folder, copy / folder, ignore=shutil.ignore_patterns("__pycache__", "*.egg-info"))
+            source = (copy / name).read_text(encoding="utf-8")
+            if source.count(old) != 1:
+                missed.append(f"{what}: the code it changes has moved, update PLANTED_BUGS")
+                continue
+            (copy / name).write_text(source.replace(old, new), encoding="utf-8")
+            caught = not run("-m", "pytest", "-q", "-x", cwd=copy / "backend")[0] or not run("eval/run_eval.py", cwd=copy)[0]
+            if not caught:
+                missed.append(f"{what}: nothing noticed")
+    return not missed, "\n".join(missed) or f"{len(PLANTED_BUGS)} of {len(PLANTED_BUGS)} caught"
+
+
+def main() -> int:
+    checks = [lint, tests, evals, private_data] + ([] if "--fast" in sys.argv else [planted_bugs])
+    failed = 0
+    for check in checks:
+        ok, detail = check()
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'}  {check.__name__.replace('_', ' ')}" + (f"\n{detail}" if detail else ""), flush=True)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

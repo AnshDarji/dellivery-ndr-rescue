@@ -1,0 +1,39 @@
+# Dellivery NDR Rescue
+
+An agent that chats with customers whose cash-on-delivery delivery failed (an "NDR") and fixes the delivery in the logistics company's system (the "TMS"). Hackathon entry, due 26 December 2026.
+
+`docs/discovery.md` summarises the client brief. The original brief and the judging criteria are not in this repo. Never invent what they say; ask.
+
+## Never break these
+1. No TMS write without a clear yes to a message that stated exactly what will be written.
+2. One booking per NDR, ever. The idempotency key is `(tenant, ndr_id, action)` and never includes the body.
+3. After STOP: one confirmation, then silence. This holds even when the TMS is down.
+4. Customers only receive templates from `messages.py`. A model may work out what a customer meant; it never writes to them.
+5. No raw phone number, name or address in model prompts, logs, error messages or git.
+6. Never mention refunds, discounts or free delivery.
+7. If the outcome of a write is unknown, say it is not confirmed and flag the desk. Never guess "booked".
+8. On the live sandbox, write only to NDRs we created ourselves.
+
+## Commands
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e 'backend[dev]'   # set up
+.venv/bin/python scripts/check.py                                   # every check; must pass before a commit
+.venv/bin/python scripts/check.py --fast                            # skips the slower mutation check
+.venv/bin/python eval/run_eval.py --show                            # score the sample chats and print failures
+```
+
+## Where things are
+- `backend/ndr_agent/tms.py`: TMS client. `fake_tms.py`: in-memory TMS used by tests and evals.
+- `backend/ndr_agent/understand.py`: message to meaning. `engine.py`: what to do. `messages.py`: what to say.
+- `docs/PLAN.md`: phases, acceptance checks and cut order. `docs/build-log.md`: what broke and what we changed, newest first.
+
+## How we work
+- Build features with the `build-slice` skill. Close each phase with the `phase-gate` skill.
+- Fix a bug by first writing the test that shows it.
+- Every number in a document comes from a command in this repo, with its limits stated next to it.
+- Work alone, one step at a time. Do not start subagents or workflows unless the user asks: their token limit is tight. Keep command output short and do not re-read files.
+- Work from `docs/PLAN.md`. When time is short, follow its cut order instead of lowering quality.
+- Commit small and push after each finished piece: the cloud machine is temporary.
+
+## Talking to the user
+Short and simple. They are often on a phone and are not reading code. Explain with an example, not a term. Say plainly what does not work.
