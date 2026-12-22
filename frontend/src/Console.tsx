@@ -1,7 +1,7 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
 import { ApiError, LANGUAGES, OUTCOMES, REASONS, ago, call, day, deskReason, rupees, time, why } from './api'
 import { Bubbles, type Message } from './Chat'
-import { City, Header, Icon, type IconName, Logo, Scene, Tick } from './parts'
+import { City, Header, Icon, type IconName, Scene, Tick } from './parts'
 import { type Step, StepLine, actionName, describe } from './Steps'
 
 interface Row {
@@ -30,7 +30,7 @@ function SignIn({ done }: { done: () => void }) {
   return (
     <main>
       <form className="box signin" onSubmit={submit}>
-        <Logo /><h1>Team sign in</h1>
+        <h1>Team sign in</h1>
         <label>Name<input name="username" autoComplete="username" required autoFocus /></label>
         <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
         <button className="main">Sign in</button>

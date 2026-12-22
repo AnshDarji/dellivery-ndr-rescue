@@ -37,9 +37,10 @@ fieldset { border: 0; padding: 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .icon { width: 21px; height: 21px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .tick { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.logo { width: 36px; height: 36px; flex: none; }
-.logo rect { fill: var(--blue); }
-.logo path { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+/* The u is a U-turn: a parcel on its way back turns round. */
+.logo { display: block; width: auto; height: 27px; flex: none; fill: var(--ink); overflow: visible; }
+.logo .turn { fill: none; stroke: var(--ink); stroke-width: 10.8; }
+.logo .arrow { fill: #ffb81c; stroke: #ffb81c; stroke-width: 2.2; stroke-linejoin: round; }
 
 button, .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 46px; padding: 10px 21px; border: 0; border-radius: 99px;
@@ -61,7 +62,7 @@ label { display: grid; gap: 6px; font-weight: 600; font-size: 16px; }
 
 /* --- top of the page --- */
 .nav { display: flex; align-items: center; gap: 22px; min-height: 76px; }
-.nav .brand { display: flex; align-items: center; gap: 11px; margin-right: auto; color: var(--ink); font-size: 20px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.nav .brand { display: flex; align-items: center; min-height: 44px; margin-right: auto; }
 .nav nav { display: flex; gap: 22px; }
 .nav nav a { color: var(--ink); text-decoration: none; font-weight: 500; font-size: 16px; padding: 11px 4px; border-bottom: 2px solid transparent; }
 .nav nav a[aria-current] { border-color: var(--gold); border-width: 3px; }
@@ -84,7 +85,7 @@ label { display: grid; gap: 6px; font-weight: 600; font-size: 16px; }
 .landing { background: linear-gradient(#fff, #f7faff 160px, #e2edff 380px, #c3daff 560px, var(--night) calc(350px + 50vw)); }
 .hero { text-align: center; padding: clamp(18px, 2.4vw, 34px) 18px 0; }
 .hero h1 { font-size: clamp(44px, 6.7vw, 98px); letter-spacing: -.035em; line-height: .98; }
-.hero h1 em { display: block; width: fit-content; margin-inline: auto; background: linear-gradient(#ffd257, #ffd257) 0 calc(100% - .12em) / 100% .2em no-repeat; }
+.hero h1 em { display: block; text-decoration: underline #ffd257 .19em; text-underline-offset: -.01em; text-decoration-skip-ink: none; }
 .hero p { max-width: 24em; text-wrap: balance; margin: 20px auto 0; font-size: clamp(17px, 1.4vw, 20px); color: var(--muted); }
 .hero .actions { justify-content: center; gap: 12px 26px; margin-top: 26px; position: relative; z-index: 2; }
 .hero .button { padding: 15px 30px; font-size: 18px; }
@@ -345,8 +346,7 @@ th { border: 0; font-size: 15px; font-weight: 600; }
   .nav { gap: 14px; min-height: 68px; }
   .nav nav { gap: 13px; }
   .nav .button { display: none; }
-  .nav .brand { font-size: 17px; gap: 8px; }
-  .logo { width: 32px; height: 32px; }
+  .logo { height: clamp(15px, 5.1vw, 22px); }
   .passing { top: calc(39.5% + 74px); }
   .preview { margin-top: -150px; }
   .preview .halves, .try, .facts, .chatpage, .desk.two, .desk .halves, .groups, .more { grid-template-columns: minmax(0, 1fr); }

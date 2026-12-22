@@ -1,3 +1,4 @@
+import { LETTERS } from './logo'
 import { useEffect, useRef, useState } from 'react'
 import { STOPS, SLOT, cityPicture, floor, ground, rim, standing } from './art'
 import { call, why } from './api'
@@ -12,7 +13,11 @@ export type IconName = keyof typeof LINES
 export const Icon = ({ name }: { name: IconName }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={LINES[name]} /></svg>
 
 export const Logo = () => (
-  <svg className="logo" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" /><path d="M9 15.5 20 10l11 5.5v11L20 32 9 26.5zm5.5 5 4 4 7.5-8" /></svg>
+  <svg className="logo" viewBox="4 -74 505 76" role="img" aria-label="NDR Rescue">
+    <path d={LETTERS} />
+    <path className="turn" d="M399-50.1v27.7a18.65 18.65 0 0 0 37.3 0V-47" />
+    <path className="arrow" d="M425.1-47h22.4L436.3-65z" />
+  </svg>
 )
 
 /** One of our own drawings from art.ts. The text comes from our code, never from a visitor. */
@@ -24,7 +29,7 @@ export function Header() {
   const link = (to: string, label: string) => <a href={to} aria-current={here.startsWith(to) ? 'page' : undefined}>{label}</a>
   return (
     <header className="nav wrap">
-      <a className="brand" href="/"><Logo />NDR Rescue</a>
+      <a className="brand" href="/"><Logo /></a>
       <nav>{link('/console', 'Orders')}{link('/results', 'Results')}{link('/proof', 'Tests')}</nav>
       {here === '/' && <a className="button main" href="#try">Try the chat</a>}
     </header>

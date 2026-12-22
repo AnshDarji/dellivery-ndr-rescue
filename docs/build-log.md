@@ -2,6 +2,9 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — A logo with an idea in it
+The icon in a blue square looked like every template, so it is gone. The name is now the logo, and its "u" is a U-turn: a parcel on its way back turns round. The browser tab shows only that "u", dark on light tabs and white on dark ones.
+
 ## 23 Dec — Gold, and a truck that drives as you scroll
 Buttons, ticks and highlights are gold now; orange still means a problem and nothing else. Scrolling down drives the truck forward over the globe, scrolling up reverses it. When the globe is out of view the truck continues on a small road at the top, where each part of the page is a parcel that turns from orange to gold.
 
