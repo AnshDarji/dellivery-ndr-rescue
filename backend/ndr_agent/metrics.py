@@ -1,17 +1,49 @@
 """Numbers for the console. Test chats from the judges' hooks are left out."""
 
+import datetime as dt
 from collections import Counter
 from statistics import median
 
 from sqlalchemy import func, select
 
 from . import db
+from .clock import IST
 
 RESCUED = ("reattempt", "address_update", "prepaid")
 RUPEES_PER_RETURN = 175  # the brief says a return costs 150 to 200
 
 
-def compute(session) -> dict:
+def place(c: db.ConversationRow) -> str:
+    """Where one failed delivery is now. Each chat is in exactly one place, so the parts add up."""
+    if c.outcome in RESCUED:  # first, so this part always equals the "rescued" count
+        return "rescued"
+    if c.state == "opted_out":
+        return "stopped"
+    if c.state == "handed_off" or c.mode == "human":
+        return "desk"
+    if c.outcome == "rto":
+        return "returned"
+    return "waiting" if c.state == "active" else "other"
+
+
+def last_days(pairs, today: dt.date, count: int = 7) -> list[dict]:
+    """One line per day in India, oldest first."""
+    result = []
+    for ago in range(count - 1, -1, -1):
+        date = today - dt.timedelta(days=ago)
+        new = [(c, n) for c, n in pairs if c.created_at.astimezone(IST).date() == date]
+        solved = [(c, n) for c, n in pairs if c.resolved_at and c.resolved_at.astimezone(IST).date() == date]
+        minutes = [(c.resolved_at - n.attempted_at).total_seconds() / 60 for c, n in solved]
+        result.append({"date": date.isoformat(), "contacted": len(new), "fast": sum(within_30_min(c, n) for c, n in new),
+                       "rescued": sum(c.outcome in RESCUED for c, _ in solved), "minutes": round(median(minutes), 1) if minutes else None})
+    return result
+
+
+def within_30_min(c: db.ConversationRow, n: db.NdrRow) -> bool:
+    return (c.created_at - n.attempted_at).total_seconds() <= 1800
+
+
+def compute(session, now: dt.datetime) -> dict:
     with session() as s:
         pairs = s.execute(select(db.ConversationRow, db.NdrRow).join(
             db.NdrRow, (db.NdrRow.tenant_id == db.ConversationRow.tenant_id) & (db.NdrRow.ndr_id == db.ConversationRow.ndr_id))
@@ -25,7 +57,8 @@ def compute(session) -> dict:
     chats = [c for c, _ in pairs]
     rescued = [c for c in chats if c.outcome in RESCUED]
     minutes = sorted((c.resolved_at - n.attempted_at).total_seconds() / 60 for c, n in pairs if c.resolved_at)
-    fast = sum((c.created_at - n.attempted_at).total_seconds() <= 1800 for c, n in pairs)
+    fast = sum(within_30_min(c, n) for c, n in pairs)
+    where = Counter(map(place, chats))
 
     def by(key):
         total, saved = Counter(map(key, pairs)), Counter(key(p) for p in pairs if p[0].outcome in RESCUED)
@@ -44,6 +77,8 @@ def compute(session) -> dict:
         "rupees_per_rescue": round(spent / len(rescued), 3) if rescued else None,
         "return_cost_avoided_at_most": len(rescued) * RUPEES_PER_RETURN,
         "writes": writes, "groups": groups,
-        "by_reason": by(lambda p: p[1].reason_code), "by_language": by(lambda p: p[0].language),
+        "by_reason": by(lambda p: p[1].reason_code), "by_language": by(lambda p: p[0].language), "by_city": by(lambda p: p[1].city),
+        "where": {name: where[name] for name in ("rescued", "returned", "waiting", "stopped", "desk", "other")},
+        "days": last_days(pairs, now.astimezone(IST).date()),
         "outcomes": dict(Counter(c.outcome or "open" for c in chats)),
     }

@@ -147,6 +147,22 @@ def test_hand_back_lets_the_agent_continue(service, fake):
     assert fake.events("AWB9") == ["REATTEMPT_SCHEDULED"]
 
 
+def test_desk_changes_a_booking_when_the_customer_asks_after_it_was_saved(service, fake):
+    cid = begin(service)
+    for message in ("tomorrow morning", "yes", "actually evening please"):
+        service.receive(cid, message)
+    with service.session() as s:
+        assert s.get(db.ConversationRow, cid).desk_reason == "change_after_done"
+    service.correct_booking(cid, dt.date(2026, 12, 22), "evening", "customer asked for the evening")
+    with service.session() as s:
+        row = s.get(db.ConversationRow, cid)
+        assert (row.state, row.desk_reason, row.data["slot"]) == ("done", None, "evening")
+    assert fake.events("AWB9").count("REATTEMPT_SCHEDULED") == 2  # the agent's one, and the desk's replacement on purpose
+    service.receive(cid, "STOP")
+    with pytest.raises(NotAllowed):
+        service.correct_booking(cid, dt.date(2026, 12, 23), "evening", "after STOP nobody writes")
+
+
 def test_desk_corrects_a_wrong_booking_once_and_on_record(service, fake):
     cid = begin(service)
     with pytest.raises(NotAllowed):

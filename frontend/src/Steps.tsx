@@ -5,7 +5,7 @@ export interface Step { at: string; kind: string; data: Record<string, any> }
 const ACTIONS: Record<string, string> = {
   reattempt: 'Book delivery', address: 'Save address', 'payment-mode': 'Switch to online payment', rto: 'Return order', 'opt-out': 'Save STOP',
 }
-export const actionName = (a: string) => ACTIONS[a.split('#')[0]] + (a.includes('#') ? ' (desk correction)' : '')
+export const actionName = (a: string) => ACTIONS[a.split('#')[0]] + (a.includes('#') ? ' (team change)' : '')
 // What each fixed template in messages.py is for.
 const SAID: Record<string, string> = {
   ask_day: 'Asked which day', ask_slot: 'Asked what time of day', day_unavailable: 'Said that time is not possible', sunday: 'Said there is no Sunday delivery',
@@ -33,14 +33,14 @@ export function describe({ kind, data }: Step): [string, string?] | null {
       return [`Understood by ${data.by === 'llm' ? 'the AI' : 'our rules'}`, parts.filter(Boolean).join(', ')]
     }
     case 'asked_ai': return ['The AI saw only this', `“${data.saw}”`]
-    case 'said': return [SAID[data.template] ?? 'First message', 'fixed template']
+    case 'said': return [SAID[data.template] ?? 'First message', 'one of our fixed messages']
     case 'tms_write': return data.status === 'sending' ? null
-      : [`${actionName(data.action)}: ${data.status}`, data.code ?? (data.status === 'confirmed' ? `key ${data.key}…, so repeating it cannot do it twice` : `key ${data.key}…`)]
-    case 'handed_to_desk': return ['Passed to the desk', deskReason(data.reason)]
+      : [`${actionName(data.action)}: ${data.status}`, data.code ?? (data.status === 'confirmed' ? `key ${data.key}…, so it cannot be done twice` : `key ${data.key}…`)]
+    case 'handed_to_desk': return ['Passed to the team', deskReason(data.reason)]
     case 'taken_over': return ['A person took over']
     case 'handed_back': return ['Handed back to the agent']
-    case 'desk_replied': return ['The desk wrote to the customer']
-    case 'booking_corrected': return ['The desk corrected the booking', `${day(data.old_day)} ${data.old_slot} → ${day(data.day)} ${data.slot}. ${data.why ?? ''}`]
+    case 'desk_replied': return ['The team wrote to the customer']
+    case 'booking_corrected': return ['The team changed the booking', `${day(data.old_day)} ${data.old_slot} → ${day(data.day)} ${data.slot}. ${data.why ?? ''}`]
     default: return [kind]
   }
 }

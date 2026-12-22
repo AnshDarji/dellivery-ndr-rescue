@@ -30,7 +30,7 @@ class FakeTms:
         self.shipments[awb] = {
             "awb": awb, "brand": brand, "status": "NDR", "payment_mode": "COD", "cod_amount": 999,
             "address": {"line1": "Old address", "landmark": "", "city": city, "pincode": "411001"},
-            "next_attempt": None, "opted_out": False, "timeline": [{"event": "DELIVERY_FAILED"}],
+            "next_attempt": None, "opted_out": False, "timeline": [{"at": self.clock.now().isoformat(), "event": "DELIVERY_FAILED"}],
         }
         return self.shipments[awb]
 

@@ -21,7 +21,7 @@ python3 -m venv .venv && .venv/bin/pip install -e 'backend[dev]'   # set up
 .venv/bin/python scripts/check.py --fast                            # skips the slower mutation check
 .venv/bin/python eval/run_eval.py --show                            # score the sample chats and print failures
 .venv/bin/python eval/run_messages.py                               # score single realistic messages per language
-.venv/bin/python eval/report.py                                     # refresh the Proof page and docs/eval-report.md
+.venv/bin/python eval/report.py                                     # refresh the Tests page and docs/eval-report.md
 .venv/bin/python eval/run_live.py --chats 9                         # real TMS, needs a running server and .env
 (cd frontend && npm ci && npm run build)                            # web pages, served by the backend
 ```
@@ -31,7 +31,8 @@ python3 -m venv .venv && .venv/bin/pip install -e 'backend[dev]'   # set up
 - `backend/ndr_agent/understand.py`: message to meaning. `engine.py`: what to do. `messages.py`: what to say.
 - `service.py`: saves, leases and retries. `api.py`: web API and the judges' hooks. `worker.py`: polling and reminders.
 - `reader.py`: the LLM step. `privacy.py`: masking. `brands.toml`: rules per brand. `checker.py`: safety checker. `lab.py`: reliability lab.
-- `frontend/src`: landing page, chat, console, proof page.
+- `frontend/src`: `Landing.tsx` with `Globe.tsx`, `Chat.tsx`, `Console.tsx` (orders), `Results.tsx`, `Proof.tsx` (tests), `parts.tsx` (shared), `art.ts` (every drawing), `style.css`.
+- The design is approved and final (23 December): white sky to navy, white boxes, the turning globe, serif headlines. Blue everywhere; orange only for "failed" or "needs a person". Plain words, no slogans.
 - `docs/PLAN.md`: phases, acceptance checks and cut order. `docs/build-log.md`: what broke and what we changed, newest first.
 
 ## How we work

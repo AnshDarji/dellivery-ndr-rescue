@@ -80,6 +80,25 @@ def test_conversation_view_explains_each_step_without_personal_data(desk):
     assert [e["event"] for e in desk.get(f"/api/conversations/{chat}/tms").json()["timeline"]] == ["DELIVERY_FAILED", "REATTEMPT_SCHEDULED"]
     public = desk.get(f"/api/chat/{chat}").json()
     assert (public["outcome"], public["slot"]) == ("reattempt", "morning") and len(public["steps"]) == len(kinds)
-    assert desk.get("/api/counts").json() == {"": 1, "desk": 0, "active": 0, "done": 1}
+    assert desk.get("/api/counts").json() == {"": 1, "desk": 0, "active": 0, "done": 1, "rupees_waiting": 0}
     numbers = desk.get("/api/metrics").json()
     assert (numbers["contacted"], numbers["rescued"], numbers["double_bookings"]) == (1, 1, 0)
+    assert numbers["where"] == {"rescued": 1, "returned": 0, "waiting": 0, "stopped": 0, "desk": 0, "other": 0}
+    assert sum(c["chats"] for c in numbers["by_city"]) == 1 and len(numbers["days"]) == 7
+    assert (numbers["days"][-1]["contacted"], numbers["days"][-1]["rescued"]) == (1, 1)
+
+
+def test_every_chat_is_counted_in_exactly_one_place(desk):
+    for texts in (["HELP"], ["STOP"], ["I don't want it, take it back", "yes"], [], ["tomorrow morning", "yes"], ["tomorrow morning", "yes", "actually evening please"]):
+        chat = desk.post("/api/demo/start", json={"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en"}).json()["chat"]
+        for text in texts:
+            desk.post(f"/api/chat/{chat}", json={"text": text})
+    numbers = desk.get("/api/metrics").json()
+    assert numbers["where"] == {"rescued": 2, "returned": 1, "waiting": 1, "stopped": 1, "desk": 1, "other": 0}
+    assert sum(numbers["where"].values()) == numbers["contacted"]
+
+
+def test_the_failure_test_gives_the_same_answer_every_time(web):
+    first = web.post("/api/lab", json={"failure_rate": 0.3}).json()
+    assert first == web.post("/api/lab", json={"failure_rate": 0.3}).json()
+    assert (first["simple"]["booked_twice"], first["ours"]["booked_twice"]) == (17, 0)

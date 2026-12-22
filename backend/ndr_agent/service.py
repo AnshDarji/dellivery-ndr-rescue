@@ -368,7 +368,8 @@ class Service:
     def correct_booking(self, conversation_id: str, date: dt.date, slot: str, reason: str) -> None:
         """Replace a wrong booking on purpose. The only second booking that can ever happen."""
         def step(row, c, s):
-            if c.outcome != REATTEMPT or c.state != DONE:
+            # Finished, or handed over because the customer wants to change this very booking.
+            if c.outcome != REATTEMPT or not (c.state == DONE or c.state == HANDED_OFF and c.desk_reason == "change_after_done"):
                 raise NotAllowed("There is no booking to correct.")
             n = s.scalar(select(func.count()).select_from(db.EventRow).where(
                 db.EventRow.conversation_id == row.id, db.EventRow.kind == "booking_corrected")) + 1
@@ -379,7 +380,7 @@ class Service:
                 client.reattempt(c.ndr.ndr_id, c.ndr.awb, date.isoformat(), slot, correction=n)
             except TmsError as e:
                 raise NotAllowed(f"The TMS did not confirm this ({e.code}). The old booking may still stand.") from e
-            c.day, c.slot = date, slot
+            c.day, c.slot, c.state, c.desk_reason = date, slot, DONE, None
             s.add(db.MessageRow(conversation_id=row.id, sender="agent", at=self.now(),
                                 text=render("done_reattempt", c.language, day=date, slot=slot)))
             return "booking_corrected", {**old, "day": date.isoformat(), "slot": slot, "why": reason[:200]}

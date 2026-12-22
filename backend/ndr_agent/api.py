@@ -8,6 +8,7 @@ import logging
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
@@ -186,11 +187,13 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
 
     @app.get("/api/counts", dependencies=[Depends(desk)])
     def counts():
-        """How many chats each console view holds."""
+        """How many chats each console view holds, and the order value waiting for the desk."""
         with service.session() as s:
-            rows = s.execute(select(db.ConversationRow.state, db.ConversationRow.mode)).all()
-        return {"": len(rows), "desk": sum(state == "handed_off" or mode == "human" for state, mode in rows),
-                "active": sum(state == "active" for state, _ in rows), "done": sum(state == "done" for state, _ in rows)}
+            rows = s.execute(select(db.ConversationRow.state, db.ConversationRow.mode, db.NdrRow.cod_amount).join(
+                db.NdrRow, (db.NdrRow.tenant_id == db.ConversationRow.tenant_id) & (db.NdrRow.ndr_id == db.ConversationRow.ndr_id))).all()
+        waiting = [amount for state, mode, amount in rows if state == "handed_off" or mode == "human"]
+        return {"": len(rows), "desk": len(waiting), "active": sum(state == "active" for state, _, _ in rows),
+                "done": sum(state == "done" for state, _, _ in rows), "rupees_waiting": sum(waiting)}
 
     @app.get("/api/conversations/{conversation_id}", dependencies=[Depends(desk)])
     def conversation(conversation_id: str):
@@ -233,7 +236,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
 
     @app.get("/api/metrics", dependencies=[Depends(desk)])
     def numbers():
-        return metrics.compute(service.session)
+        return metrics.compute(service.session, service.now())
 
     # --- proof, public on purpose ---
     @app.get("/api/quality")
@@ -241,9 +244,13 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         path = Path(__file__).parent / "report.json"
         return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
-    @app.post("/api/lab", dependencies=[Depends(Limit(10, 300))])
+    @lru_cache  # the same seeds give the same answer, so each setting runs once
+    def lab_result(failure_rate: float) -> dict:
+        return lab.run(100, failure_rate)
+
+    @app.post("/api/lab", dependencies=[Depends(Limit(40, 300))])
     def lab_run(body: LabRun):
-        return lab.run(100, body.failure_rate)
+        return lab_result(round(body.failure_rate, 1))
 
     # --- other ---
     @app.post("/api/webhooks/tms", dependencies=[Depends(Limit(120, 60))])

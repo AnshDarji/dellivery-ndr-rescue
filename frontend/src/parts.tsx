@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState } from 'react'
+import { STOPS, SLOT, cityPicture, floor, ground, rim, standing } from './art'
+import { call, why } from './api'
+
+const LINES = {
+  language: 'M4 5h16v11H11l-5 4v-4H4zM8.5 9h7M8.5 12.5h4', once: 'M4 8l8-4 8 4v8l-8 4-8-4zM9 12l2.2 2.2L15.5 10',
+  stop: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM8.5 12h7', person: 'M12 4.8a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4zM5 20c.6-4.3 3.5-6 7-6s6.4 1.7 7 6',
+  clock: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5V12l3 2', money: 'M7 5h10M7 9h10M7 5c8 0 8 8 0 8l7 6', send: 'M4 12 20 5l-5 15-3.5-6z',
+  edit: 'M5 6h14v13H5zM5 10h14M9 4v4M15 4v4', bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4', running: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4',
+}
+export type IconName = keyof typeof LINES
+export const Icon = ({ name }: { name: IconName }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={LINES[name]} /></svg>
+
+export const Logo = () => (
+  <svg className="logo" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" /><path d="M9 15.5 20 10l11 5.5v11L20 32 9 26.5zm5.5 5 4 4 7.5-8" /></svg>
+)
+
+/** One of our own drawings from art.ts. The text comes from our code, never from a visitor. */
+export const City = ({ name, waiting }: { name: string; waiting?: boolean }) =>
+  <i className={`city ${waiting ? 'waiting' : ''}`} dangerouslySetInnerHTML={{ __html: cityPicture(name) }} />
+
+export function Header() {
+  const here = location.pathname
+  const link = (to: string, label: string) => <a href={to} aria-current={here.startsWith(to) ? 'page' : undefined}>{label}</a>
+  return (
+    <header className="nav wrap">
+      <a className="brand" href="/"><Logo />NDR Rescue</a>
+      <nav>{link('/console', 'Orders')}{link('/results', 'Results')}{link('/proof', 'Tests')}</nav>
+      {here === '/' && <a className="button main" href="#try">Try the chat</a>}
+    </header>
+  )
+}
+
+// The working pages rest on a still picture of the same globe.
+const STILL = ground('still') + [4, 5, 6, 0, 1, 2, 3].map((n, place) => standing(STOPS[n], (place - 3) * SLOT)).join('') + rim
+export const Scene = () => <div className="scene" aria-hidden="true"><svg viewBox="0 -300 1440 560" dangerouslySetInnerHTML={{ __html: STILL }} /></div>
+
+export const Tick = () => <svg className="tick" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10.5 3.5 3.5L15 6.5" /></svg>
+
+interface Side { booked_once: number; booked_twice: number; not_booked: number }
+interface LabResult { ours: Side; simple: Side }
+
+/** The reliability test: 100 customers, a courier system that fails, a simple program and ours. Runs on the server. */
+export function Lab() {
+  const [rate, setRate] = useState(30)
+  const [result, setResult] = useState<LabResult | null>(null)
+  const [error, setError] = useState('')
+  const known = useRef<Record<number, LabResult>>({})
+  useEffect(() => {
+    if (known.current[rate]) return setResult(known.current[rate])
+    let current = true
+    const wait = setTimeout(() => {
+      call<LabResult>('/lab', { failure_rate: rate / 100 }).then(r => {
+        known.current[rate] = r
+        if (current) { setResult(r); setError('') }
+      }, e => current && setError(why(e)))
+    }, 120)
+    return () => { current = false; clearTimeout(wait) }
+  }, [rate])
+  const side = (name: string, s?: Side) => (
+    <figure>
+      <svg viewBox="-158 -96 316 192" role="img" aria-label={s ? `${s.booked_twice} of 100 sent twice, ${s.not_booked} not booked` : 'Running the test'}
+        dangerouslySetInnerHTML={{ __html: floor(s?.booked_twice ?? 0, s?.not_booked ?? 0) }} />
+      <figcaption><strong>{s ? `${s.booked_twice} sent twice` : '…'}</strong>{name}</figcaption>
+    </figure>
+  )
+  return (
+    <div className="lab">
+      <label>If the courier system fails {rate}% of the time
+        <input type="range" min={0} max={60} step={10} value={rate} onChange={e => setRate(Number(e.target.value))} /></label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="sides">{side('Simple software', result?.simple)}{side('NDR Rescue', result?.ours)}</div>
+      <p className="small">A real test, run on the server with 100 customers on our copy of the courier system. Each blue box is a customer. An orange box on top is a second van sent by mistake.</p>
+    </div>
+  )
+}

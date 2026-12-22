@@ -33,14 +33,14 @@ export const OUTCOMES: Record<string, string> = {
 }
 const DESK: Record<string, string> = {
   no_reply: 'No reply after one reminder', customer_asked: 'Asked for a person', not_understood: 'We could not understand them',
-  pincode: 'The pincode did not work twice', change_after_done: 'Wants to change something already saved',
-  book_delivery: 'A delivery still has to be booked', write_outcome_unknown: 'TMS did not confirm. We keep checking',
-  already_done_differently: 'TMS already holds a different booking', opt_out_not_saved: 'STOP not saved in the TMS yet',
-  no_payment_link: 'TMS gave no payment link',
+  pincode: 'Pincode did not work twice', change_after_done: 'Wants a change',
+  book_delivery: 'A delivery still has to be booked', write_outcome_unknown: 'Courier did not confirm. We keep checking',
+  already_done_differently: 'Courier has a different booking', opt_out_not_saved: 'STOP not saved with the courier yet',
+  no_payment_link: 'No payment link from the courier',
 }
 export const deskReason = (code: string) =>
   DESK[code] ?? (code.startsWith('brand_does_not_allow') ? 'This brand wants a person to decide'
-    : code.startsWith('tms_rejected') ? `TMS refused it (${code.split(':')[1]})` : code)
+    : code.startsWith('tms_rejected') ? `Courier refused it (${code.split(':')[1]})` : code)
 
 export const time = (at: string) =>
   new Date(at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })

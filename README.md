@@ -8,7 +8,7 @@ When a cash-on-delivery order fails, this agent messages the customer in English
 |---|---|
 | Live link | *not deployed yet* |
 | Console login | *added when the link is live* |
-| Try it | Open the link, choose a problem and a language, and chat. "Behind the scenes" shows every decision live, next to the chat. |
+| Try it | Open the link, press "Try the chat" and reply any way you like. It is the live agent on a new test order. "See every decision" shows what it did and why. |
 
 ## Run it in one command
 ```bash
@@ -40,7 +40,7 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell.
 | M5 Console: filters, chat, takeover, metrics | Done | `/console` |
 | M6 Safety: masking, no promises, STOP | Done | `privacy.py`, `checker.py` |
 | G1 Eval on the 300 chats | Done | `docs/eval-report.md` |
-| G1 Cost per rescue | Built; no real AI cost measured yet | Console, "Numbers" |
+| G1 Cost per rescue | Built; no real AI cost measured yet | `/results` |
 | G2 Settings per brand | Done | `brands.toml` |
 | Bonus: Hindi and Tamil script, pincode check | Done | |
 | Bonus: voice call | Not built | |
@@ -48,7 +48,7 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell.
 
 ## What we measured
 Numbers and their limits are in [`docs/eval-report.md`](docs/eval-report.md), made by `eval/report.py`.
-- **With 30% of TMS calls failing, a simple agent sent the courier twice for 17 of 100 customers. Ours: 0.** Try it on the Proof page.
+- **With 30% of TMS calls failing, a simple agent sent the courier twice for 17 of 100 customers. Ours: 0.** Try it on the Tests page (`/proof`).
 - 300 of 300 sample chats end correctly. They reuse a few sentences and we built our rules from them, so this proves the flow, not our understanding of real people.
 - On 60 realistic messages the rules alone first understood 34. Now 46 are right, 14 are asked again and none are wrong.
 - A checker visits 6,670 conversation states and finds no broken safety rule.
@@ -70,6 +70,4 @@ curl -X POST $URL/api/eval/conversations/$ID/messages -H 'Content-Type: applicat
 
 More: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`docs/build-log.md`](docs/build-log.md) (what broke) · [`docs/tms-notes.md`](docs/tms-notes.md) (how the TMS really behaves)
 
-Landing page photograph: [Thomas Bresson](https://commons.wikimedia.org/wiki/File:Vallee-brouillard.jpg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), resized.
-
-Photograph behind the working pages: [Sid Saxena, Unsplash](https://unsplash.com/photos/tsXADt9ldio), [Unsplash License](https://unsplash.com/license), resized.
+All drawings on the site are our own, made in `frontend/src/art.ts`. Fonts: Newsreader, Wix Madefor and Anek, under the SIL Open Font License.

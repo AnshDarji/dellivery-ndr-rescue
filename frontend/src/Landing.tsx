@@ -1,180 +1,133 @@
-import { useEffect, useState } from 'react'
-import photo from './assets/dusk.webp'
-import photoSmall from './assets/dusk-small.webp'
+import { useState } from 'react'
 import { LANGUAGES, REASONS, call, day, why } from './api'
-
-export function Header({ over }: { over?: boolean }) {
-  const here = location.pathname
-  return (
-    <header className={`top ${over ? 'over' : ''}`}>
-      <a className="brand" href="/">NDR Rescue</a>
-      <nav>
-        <a href="/console" aria-current={here.startsWith('/console') ? 'page' : undefined}>Ops console</a>
-        <a href="/proof" aria-current={here.startsWith('/proof') ? 'page' : undefined}>Proof</a>
-      </nav>
-    </header>
-  )
-}
-
-export function Footer() {
-  if (location.pathname !== '/') return <footer><p>NDR Rescue, a pilot for Dellivery</p><p>Photograph: <a href="https://unsplash.com/photos/tsXADt9ldio">Sid Saxena, Unsplash</a></p></footer>
-  return (
-    <footer>
-      <p>NDR Rescue, a pilot for Dellivery</p>
-      <p>Photograph: <a href="https://commons.wikimedia.org/wiki/File:Vallee-brouillard.jpg">Thomas Bresson</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, resized</p>
-    </footer>
-  )
-}
-
-export function Landing() {
-  return (
-    <>
-      <main>
-        <div className="hero">
-          <img src={photo} srcSet={`${photoSmall} 900w, ${photo} 1920w`} sizes="100vw" alt="" width={1920} height={1254} />
-          <Header over />
-          <div className="opening">
-            <div>
-              <h1>Failed delivery, fixed in one chat.</h1>
-              <p>It asks in their language and books once, after a clear yes.</p>
-              <div className="actions">
-                <a className="button primary" href="#try">Try it as a customer</a>
-                <a className="button quiet" href="/proof">See the proof</a>
-              </div>
-            </div>
-            <Rescue />
-          </div>
-        </div>
-        <Languages />
-        <Try />
-      </main>
-      <Footer />
-    </>
-  )
-}
-
-function Tick() {
-  return <svg className="tick" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.7 3.7 7.3-8" pathLength={1} /></svg>
-}
+import { ChatBox, Progress, useChat } from './Chat'
+import { Globe } from './Globe'
+import { City, Header, Icon, type IconName, Lab, Tick } from './parts'
 
 /** Tomorrow, or Monday when tomorrow is a Sunday: the same rule the agent follows. */
 function nextDelivery(): string {
-  const inIndia = (ahead: number) =>
-    new Date(Date.now() + ahead * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  const inIndia = (ahead: number) => new Date(Date.now() + ahead * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
   const tomorrow = inIndia(1)
   return day(new Date(tomorrow).getUTCDay() === 0 ? inIndia(2) : tomorrow)
 }
 
-const OTHERS = [['Pune', 'Nobody answered', ''], ['Chennai', 'No cash ready', 'Paying online'], ['Mumbai', 'Wrong pincode', 'Address fixed']] as const
+const FACTS: [IconName, string, string][] = [
+  ['language', '4 languages', 'English, Hindi, Hinglish, Tamil'], ['once', '0 booked twice', 'in our test of 100 customers'],
+  ['stop', 'Stops when asked', 'one reply, then no more messages'], ['person', 'Your team in control', 'people take the hard cases'],
+]
 
-/** One rescue, played once: the waiting order settles when the customer's yes arrives. */
-function Rescue() {
-  const [step, setStep] = useState(0)
-  const [run, setRun] = useState(0)
-  const booked = nextDelivery()
-  useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return setStep(4)
-    setStep(0)
-    const timers = [900, 2300, 3900, 4600].map((ms, i) => setTimeout(() => setStep(i + 1), ms))
-    return () => timers.forEach(clearTimeout)
-  }, [run])
-  const settled = step >= 4
-  const row = (city: string, problem: string, result: string) => (
-    <li key={city}><span className="initial" aria-hidden="true">{city[0]}</span><div>{city}<small>{problem}</small></div><span className="result"><Tick />{result}</span></li>
-  )
+export function Landing() {
   return (
-    <section className="glass rescue" aria-label="An example rescue">
-      <header><h2>Failed deliveries</h2><span>Example orders</span></header>
-      <ul>
-        <li className={settled ? 'open settled' : 'open'}>
-          <span className="initial" aria-hidden="true">L</span><div>Lucknow<small>Nobody answered</small></div>
-          <span className="result">{settled ? <><Tick />{booked}, morning</> : 'Waiting for a yes'}</span>
-        </li>
-        {OTHERS.map(([city, problem, result]) => row(city, problem, result || `${booked}, evening`))}
-      </ul>
-      <div className="exchange" lang="hi-Latn">
-        {step >= 1 && <div className="bubble mine">Kal subah bhej do</div>}
-        {step >= 2 && <div className="bubble theirs">{booked} ko subah mein deliver karein?</div>}
-        {step >= 3 && <div className="bubble mine">Haan ji</div>}
-      </div>
-      <button className="again" onClick={() => setRun(run + 1)} disabled={!settled}>Play again</button>
+    <div className="landing">
+      <Header />
+      <main>
+        <section className="hero">
+          <h1>Failed delivery? <em>Fixed in one chat.</em></h1>
+          <p>We message the customer, ask for a new day, and book it when they say yes.</p>
+          <div className="actions"><a className="button main" href="#try">Try the chat</a><a className="plain" href="#how">See how it works →</a></div>
+        </section>
+        <Globe booked={nextDelivery()} />
+        <Preview />
+        <ul className="facts wrap">{FACTS.map(([icon, title, detail]) => <li key={title}><Icon name={icon} /><div><b>{title}</b><span>{detail}</span></div></li>)}</ul>
+        <How />
+        <Try />
+        <section className="box wide">
+          <h2>One order, one delivery</h2>
+          <p className="lead">Courier systems sometimes fail in the middle of a booking. Simple software tries again and sends a second van. In our tests, we never did.</p>
+          <Lab />
+        </section>
+        <section className="box wide end">
+          <h2>Each returned parcel costs a brand ₹150 to ₹200</h2>
+          <p className="lead">One quick message can save the delivery.</p>
+          <a className="button main" href="#try">Try the chat</a>
+        </section>
+      </main>
+      <footer><div className="wrap"><span>NDR Rescue, a pilot for Dellivery</span><a href="/console">Team sign in</a></div></footer>
+    </div>
+  )
+}
+
+const SAMPLES = [['Mumbai', '₹1,099', 'Wants evening, not morning'], ['Hyderabad', '₹1,499', 'Asked to talk to a person'], ['Delhi', '₹1,424', 'Pincode is wrong'], ['Jaipur', '₹974', 'We could not understand']]
+
+/** A small picture of the orders page, with sample orders. */
+function Preview() {
+  return (
+    <a className="preview" href="/console">
+      <span className="bar"><i /><i /><i /><b>Orders that need you</b><small>Sample orders</small></span>
+      <span className="halves">
+        <span className="queue">{SAMPLES.map(([city, amount, why], i) => <span key={city} className={i ? '' : 'open'}><City name={city} waiting /><b>{city}</b><em>{amount}</em><small>{why}</small></span>)}</span>
+        <span className="case">
+          <span className="path">{['Asked', 'Said yes', 'Booked'].map(t => <span key={t} className="done"><i><Tick /></i>{t}</span>)}<span className="problem"><i>!</i>Wants a change</span></span>
+          <strong>Customer wants evening, not morning</strong>
+          <span className="bubble">actually shaam ko karo</span>
+          <span className="button main">Change to evening</span>
+        </span>
+      </span>
+    </a>
+  )
+}
+
+const PICTURES = {
+  fail: <><path className="fill" d="M14 30 42 18l28 12v30L42 72 14 60z" /><path d="m14 30 28 12 28-12M42 42v30M28 24l28 12v10" /><g className="cross"><circle cx="64" cy="22" r="13" /><path d="m59 17 10 10m0-10L59 27" /></g></>,
+  ask: <><path className="fill" d="M12 18h60v38H40L26 70V56H12z" /><path d="M34 31c0-10 16-10 16 0 0 7-8 6-8 12M42 49v.5" /></>,
+  yes: <><path className="fill" d="M72 18H12v38h32l14 14V56h14z" /><path d="m31 37 8 8 15-16" /></>,
+  book: <><path className="fill" d="M14 20h56v50H14z" /><path d="M14 34h56M28 13v13M56 13v13M31 51l8 8 15-15" /></>,
+}
+
+function How() {
+  const step = (picture: keyof typeof PICTURES, title: string, detail: string) =>
+    <li><svg viewBox="0 0 84 84" aria-hidden="true">{PICTURES[picture]}</svg><h3>{title}</h3><p>{detail}</p></li>
+  return (
+    <section className="box wide" id="how">
+      <h2>How it works</h2>
+      <ol className="how">
+        {step('fail', 'Delivery fails', 'The courier could not hand over the parcel.')}
+        {step('ask', 'We ask the customer', 'In English, Hindi, Hinglish or Tamil.')}
+        {step('yes', 'Customer says yes', 'We repeat the day and time, and wait for a yes.')}
+        {step('book', 'We book it once', 'The courier gets one new delivery date.')}
+      </ol>
+      <p className="note"><Icon name="person" /><span><b>If we are not sure, a person takes over.</b> Your team sees the full chat and what the customer wants.</span></p>
     </section>
   )
 }
 
-// The real templates from messages.py, filled with an example.
-const QUESTIONS: Record<string, [string, string, string]> = {
-  en: ['Come tomorrow morning please', 'Should we deliver on Thursday, 24 Dec, in the morning? Reply YES to confirm.', 'Yes'],
-  hinglish: ['Kal subah bhej do', 'Guruwar, 24 Dec ko subah mein deliver karein? Confirm karne ke liye HAAN likhein.', 'Haan ji'],
-  hi: ['कल सुबह भेज दीजिए', 'गुरुवार, 24 दिसंबर को सुबह में डिलीवर करें? पक्का करने के लिए हाँ लिखें।', 'हाँ'],
-  ta: ['நாளை காலை வாருங்கள்', 'வியாழன், 24 டிசம்பர் அன்று காலை டெலிவரி செய்யட்டுமா? உறுதிப்படுத்த ஆம் என அனுப்புங்கள்.', 'ஆம்'],
-}
-
-function Languages() {
-  const [language, setLanguage] = useState('ta')
-  const [asks, question, yes] = QUESTIONS[language]
-  return (
-    <section className="band languages">
-      <div>
-        <h2>One question before anything is saved</h2>
-        <p>The customer sees the exact day and time. Only a clear yes books it.</p>
-        <div className="picker" role="group" aria-label="Show the question in">
-          {Object.entries(LANGUAGES).map(([code, name]) => (
-            <button key={code} aria-pressed={language === code} onClick={() => setLanguage(code)}>{name}</button>
-          ))}
-        </div>
-      </div>
-      <div className="pane" key={language} lang={language === 'hinglish' ? 'hi-Latn' : language}>
-        <div className="bubble mine">{asks}</div>
-        <div className="bubble theirs">{question}</div>
-        <div className="bubble mine">{yes}</div>
-      </div>
-    </section>
-  )
-}
-
+/** A live chat with the real agent, on a new test order in the courier sandbox. */
 function Try() {
   const [reason, setReason] = useState('CUSTOMER_NOT_REACHABLE')
   const [language, setLanguage] = useState('hinglish')
+  const [id, setId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const live = useChat(id)
 
   async function start() {
     setBusy(true)
     setError('')
-    try {
-      const { chat } = await call<{ chat: string }>('/demo/start', { reason_code: reason, language })
-      location.href = `/chat/${chat}`
-    } catch (e) {
-      setError(why(e))
-      setBusy(false)
-    }
+    try { setId((await call<{ chat: string }>('/demo/start', { reason_code: reason, language })).chat) } catch (e) { setError(why(e)) }
+    setBusy(false)
   }
-  const choices = (name: string, options: Record<string, string>, value: string, set: (code: string) => void) =>
-    Object.entries(options).map(([code, label]) => (
-      <label key={code} className="choice">
-        <input type="radio" name={name} checked={value === code} onChange={() => set(code)} />{label}
-      </label>
-    ))
-
+  const choices = (options: Record<string, string>, value: string, choose: (code: string) => void) => (
+    <div className="choices">{Object.entries(options).map(([code, name]) => <button key={code} aria-pressed={value === code} onClick={() => choose(code)}>{name}</button>)}</div>
+  )
   return (
-    <section className="band try" id="try">
-      <div>
-        <h2>Try it as a customer</h2>
-        <ul className="facts">
-          <li>The AI only reads. It never writes to a customer.</li>
-          <li>Nothing is saved without a clear yes.</li>
-          <li>STOP means stop, even when other systems are down.</li>
-        </ul>
-      </div>
-      <div className="well">
-        <div className="card">
-          <fieldset><legend>What went wrong at the door?</legend>{choices('reason', REASONS, reason, setReason)}</fieldset>
-          <fieldset><legend>Which language do you write in?</legend>{choices('language', LANGUAGES, language, setLanguage)}</fieldset>
-          <button className="primary" onClick={start} disabled={busy}>{busy ? 'Creating a test order…' : 'Start the chat'}</button>
-          {error && <p className="error" role="alert">{error}</p>}
+    <section className="box wide" id="try">
+      <h2>Try it as a customer</h2>
+      <p className="lead">This is the real agent. Reply any way you like, and see what happens to the order.</p>
+      <div className="try">
+        <div className="inner">
+          {id && live.chat ? <ChatBox live={live} chat={live.chat} /> : (
+            <div className="start">
+              <fieldset><legend>Your language</legend>{choices(LANGUAGES, language, setLanguage)}</fieldset>
+              <fieldset><legend>What went wrong?</legend>{choices(REASONS, reason, setReason)}</fieldset>
+              <button className="main" onClick={start} disabled={busy || id !== null}>{busy || (id && !live.error) ? 'Creating a test order…' : 'Start the chat'}</button>
+              {(error || live.error) && <p className="error" role="alert">{error || live.error}</p>}
+              <p className="small">This makes a test order. Please do not type real personal details.</p>
+            </div>)}
         </div>
-        <p>This creates a test order in the TMS sandbox. Please do not enter real personal details.</p>
+        <div>
+          <Progress chat={live.chat} />
+          {id && <p className="after"><button onClick={() => setId(null)}>Start again</button><a href={`/chat/${id}`}>See every decision</a></p>}
+        </div>
       </div>
     </section>
   )

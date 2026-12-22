@@ -2,6 +2,15 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — Final design, and a gap it exposed
+**What changed:** the whole site was rebuilt in one approved design. Orders, Results and Tests are now separate pages in plain words, and "Try it as a customer" on the landing page is the live agent. Seven Indian landmarks stand on a turning globe; each city's failed parcel is booked as the van passes.
+
+**What the design exposed:** its main button, "Change the delivery time", was not allowed in the case it was drawn for. The desk could change a booking only while a chat was finished, but a customer who asks for another time is handed to the desk first. The desk may now also change it when the chat was handed over for exactly that reason (`change_after_done`), and never after STOP. A test shows both. Checked on the real TMS: one booking by the agent, one replacement by the desk, and the shipment shows the new time.
+
+**Counting:** the Results page puts every order in exactly one stream, so the streams add up to the total. A booked order whose customer wants another time counts as rescued, so the diagram and the headline agree.
+
+**Known gap:** orders where the customer switched to online payment are "finished", and the page says that a delivery still has to be booked, but they do not appear under "Needs you".
+
 ## 23 Dec — Bright working pages over the Sea Link
 The dark console felt flat next to the landing page. The chat, console, numbers and proof pages now sit on bright frosted glass over the Bandra-Worli Sea Link at golden hour: an Indian road that joins two halves of a city. The glass is 80% opaque, so text stays readable over any part of the picture.
 
