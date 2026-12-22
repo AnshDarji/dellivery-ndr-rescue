@@ -6,6 +6,7 @@
 #   bash deploy_aws.sh             first time: asks for the keys, then creates everything
 #   bash deploy_aws.sh update      load the newest code from main
 #   bash deploy_aws.sh status      is it up?
+#   bash deploy_aws.sh login       show the console login again
 #   bash deploy_aws.sh logs        last lines of the server log
 #   bash deploy_aws.sh delete      remove everything
 #
@@ -45,11 +46,13 @@ on_server() {
 
 load_and_start="cd /opt/app && git pull -q --ff-only \
 && aws ssm get-parameter --region $REGION --name $PARAM --with-decryption --query Parameter.Value --output text > .env && chmod 600 .env \
-&& PORT=80 docker compose up -d --build 2>&1 | tail -n 5 && docker image prune -f >/dev/null && sleep 5 && curl -fsS localhost/health"
+&& PORT=80 docker compose up -d --build 2>&1 | tail -n 5 && docker image prune -f >/dev/null && curl -fsS --retry 30 --retry-delay 3 --retry-all-errors localhost/health"
 
 case ${1:-create} in
   update) say "Loading the newest code"; on_server "$load_and_start"; exit ;;
-  logs) on_server "cd /opt/app && docker compose logs --tail 60 app"; exit ;;
+  login)
+    aws ssm get-parameter --name "$PARAM" --with-decryption --query Parameter.Value | grep '^CONSOLE_' ; exit ;;
+  logs) on_server "tail -n 15 /var/log/cloud-init-output.log; cd /opt/app && docker compose logs --tail 25 app"; exit ;;
   status)
     read -r _ domain <<<"$(site)"
     echo "Link: https://$domain"
@@ -65,7 +68,7 @@ case ${1:-create} in
     say "Server and keys are gone. Last step by hand: disable and delete CloudFront distribution $dist in the AWS console."
     exit ;;
   create) ;;
-  *) echo "Use: create, update, status, logs or delete"; exit 1 ;;
+  *) echo "Use: create, update, status, login, logs or delete"; exit 1 ;;
 esac
 
 say "Region: $REGION"
@@ -106,7 +109,8 @@ if ! aws ssm get-parameter --name "$PARAM" >/dev/null 2>&1; then
   read -rsp "Gemini key: " gemini; echo
   tms_url=https://d2fx6o52qv8n2b.cloudfront.net
   if [[ -z $tms ]]; then
-    tms=$(curl -fsS "$tms_url/v1/sandbox/tenants" -H 'Content-Type: application/json' -d '{"name":"ndr-rescue-live"}' | jq -r .api_key)
+    tms=$(curl -fsS "$tms_url/v1/sandbox/tenants" -H 'Content-Type: application/json' -d '{"name":"ndr-rescue-live"}' | jq -r '.api_key // empty')
+    [[ -n $tms ]] || { echo "The courier sandbox gave no key. Please run this again."; exit 1; }
   fi
   password=$(openssl rand -hex 5)
   aws ssm put-parameter --name "$PARAM" --type SecureString --value "TMS_BASE_URL=$tms_url
@@ -158,8 +162,10 @@ if none "$id"; then
   cat > "$start" <<SETUP
 #!/bin/bash
 set -ex
+# Wait until our fixed address is in use: the switch would cut off a download halfway.
+for i in \$(seq 60); do [ "\$(curl -s -m 5 https://checkip.amazonaws.com)" = "$ip" ] && break; sleep 3; done
 fallocate -l 2G /swap && chmod 600 /swap && mkswap /swap && swapon /swap && echo '/swap none swap sw 0 0' >> /etc/fstab
-apt-get update && apt-get install -y docker.io docker-compose-v2 docker-buildx git
+apt-get -o Acquire::Retries=5 update && apt-get -o Acquire::Retries=5 install -y docker.io docker-compose-v2 docker-buildx git
 snap install aws-cli --classic
 git clone $REPO /opt/app
 export PATH=\$PATH:/snap/bin

@@ -2,6 +2,9 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — Rehearsing the launch before the launch
+We read the AWS script line by line and ran it against a pretend AWS, because it had never been run. **What we found:** the server got its fixed address while it was still downloading software, and that switch can cut a download off and leave the server half installed. It now waits for the fixed address first. An update also gave the app only five seconds to start; it now waits until the app answers. We added `login` (shows the console login again), and the log now includes the installation. Still true: a rehearsal is not the real AWS.
+
 ## 23 Dec — We used the site as three people: a visitor, a customer and a team member
 We walked every page on a laptop and a phone, wrote down where we got stuck, and fixed it.
 
