@@ -34,7 +34,7 @@ python3 -m venv .venv && .venv/bin/pip install -e 'backend[dev]'   # set up
 - Every number in a document comes from a command in this repo, with its limits stated next to it.
 - Work alone, one step at a time. Do not start subagents or workflows unless the user asks: their token limit is tight. Keep command output short and do not re-read files.
 - Work from `docs/PLAN.md`. When time is short, follow its cut order instead of lowering quality.
-- Commit small and push after each finished piece: the cloud machine is temporary.
+- Commit small and push after each finished piece: the cloud machine is temporary. The user agreed (22 December) that every finished piece goes to `main` too, once all checks pass. Fast-forward only, never force.
 
 ## Talking to the user
 Short and simple. They are often on a phone and are not reading code. Explain with an example, not a term. Say plainly what does not work.
