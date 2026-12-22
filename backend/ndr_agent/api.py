@@ -20,7 +20,7 @@ from sqlalchemy import or_, select
 from . import db, lab, metrics
 from .config import ROOT, Settings
 from .digipin import digipin
-from .messages import choices, phone_keys
+from .messages import choices, phone_keys, team_replies
 from .privacy import HideNumbers
 from .service import NotAllowed, NotFound, Service
 from .tms import TmsError, TmsRejected
@@ -250,6 +250,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             writes = [{"key": w.key, "action": w.action, "status": w.status, "tries": w.tries} for w in s.scalars(
                 select(db.WriteRow).where(db.WriteRow.conversation_id == c.id).order_by(db.WriteRow.at))]
             return {**_summary(c, n, service.now()), "messages": _messages(s, c.id), "steps": _steps(s, c.id), "writes": writes,
+                    "replies": team_replies(c.language),
                     "booked": {"date": c.data["day"], "slot": c.data["slot"]} if c.outcome == "reattempt" else None}
 
     @app.get("/api/conversations/{conversation_id}/tms", dependencies=[Depends(desk)])

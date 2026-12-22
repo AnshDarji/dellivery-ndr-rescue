@@ -226,6 +226,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 26px; }
 .booked { display: flex; align-items: center; gap: 9px; padding: 12px 17px; border-radius: 16px; background: var(--gold); font-weight: 600; }
 .chatbox form, .reply { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .reply { margin-top: 14px; }
+.ready { margin: 16px 0 8px; }
+.desk .quick button { min-height: 40px; padding: 7px 14px; font-size: 15px; font-weight: 500; }
 
 .chatbox { position: relative; }
 .phone { position: absolute; inset: -8px -8px auto; min-height: calc(100% + 16px); z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 20px; border-radius: 18px; background: linear-gradient(#0f2f97, var(--night)); color: #fff; text-align: center; }

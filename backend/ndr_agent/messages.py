@@ -204,6 +204,41 @@ PRESS = {"en": "Press {key}: {choice}.", "hinglish": "{key} dabaiye: {choice}.",
 A_PERSON = {"en": "talk to our team", "hinglish": "humari team se baat", "hi": "हमारी टीम से बात", "ta": "எங்கள் குழுவுடன் பேச"}
 
 
+# Ready replies for the team, so that someone who does not read Tamil can still answer a Tamil customer.
+# (what it says in plain English, then the text in: en, hinglish, hi, ta)
+TEAM_REPLIES = [
+    ("We read your messages and will call you", (
+        "Hello, this is the Dellivery team. We have read your messages and will call you.",
+        "Namaste, hum Dellivery team se hain. Humne aapke messages padh liye hain aur aapko call karenge.",
+        "नमस्ते, हम Dellivery टीम से हैं। हमने आपके मैसेज पढ़ लिए हैं और आपको कॉल करेंगे।",
+        "வணக்கம், நாங்கள் Dellivery குழு. உங்கள் செய்திகளைப் படித்தோம், உங்களை அழைப்போம்.")),
+    ("Which day and time should we come?", (
+        "Which day should we come, and at what time: morning, afternoon or evening?",
+        "Hum kis din aayein, aur kis time: subah, dopahar ya shaam?",
+        "हम किस दिन आएँ, और किस समय: सुबह, दोपहर या शाम?",
+        "எந்த நாள் வரட்டும், எந்த நேரம்: காலை, மதியம் அல்லது மாலை?")),
+    ("Please send your address again", (
+        "Please send your full address again, with a landmark and the 6-digit pincode.",
+        "Please apna poora address dobara bhejiye, landmark aur 6 digit pincode ke saath.",
+        "कृपया अपना पूरा पता दोबारा भेजिए, लैंडमार्क और 6 अंकों के पिनकोड के साथ।",
+        "உங்கள் முழு முகவரியை அடையாளம் மற்றும் 6 இலக்க பின்கோடுடன் மீண்டும் அனுப்புங்கள்.")),
+    ("Sorry, we are checking with the courier", (
+        "We are sorry for the trouble. We are checking this with the courier.",
+        "Pareshani ke liye maaf kijiye. Hum courier se baat karke check kar rahe hain.",
+        "परेशानी के लिए माफ़ कीजिए। हम कूरियर से बात करके जाँच रहे हैं।",
+        "சிரமத்திற்கு மன்னிக்கவும். கூரியரிடம் இதைச் சரிபார்க்கிறோம்.")),
+    ("This is done, thank you", (
+        "This is done. Thank you for your patience.",
+        "Yeh ho gaya hai. Intezaar karne ke liye dhanyavaad.",
+        "यह हो गया है। इंतज़ार करने के लिए धन्यवाद।",
+        "இது முடிந்தது. காத்திருந்ததற்கு நன்றி.")),
+]
+
+
+def team_replies(language: str) -> list[dict]:
+    return [{"means": means, "text": texts[LANGUAGES.index(language)]} for means, texts in TEAM_REPLIES]
+
+
 def choices(language: str, pending: bool, expecting: str | None) -> list[str]:
     kind = "yes" if pending else {"slot": "slot", "day": "want", "want": "want"}.get(expecting or "want")
     return CHOICES[language][kind] if kind else []
@@ -244,3 +279,5 @@ def render(name: str, language: str, tone: str = "warm", **values) -> str:
 def all_templates():
     for name, texts in _T.items():
         yield from ((name, language, text) for language, text in zip(LANGUAGES, texts, strict=True))
+    for means, texts in TEAM_REPLIES:
+        yield from ((means, language, text) for language, text in zip(LANGUAGES, texts, strict=True))

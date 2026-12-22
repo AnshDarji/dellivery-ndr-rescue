@@ -9,7 +9,8 @@ interface Row {
   phone: string; state: string; mode: string; outcome: string | null; desk_reason: string | null; failed_at: string; updated_at: string; at_risk: number; nobody_came: boolean; called: boolean
 }
 interface Booking { date: string; slot: string }
-interface Detail extends Row { messages: Message[]; steps: Step[]; booked: Booking | null; writes: { key: string; action: string; status: string; tries: number }[] }
+interface TeamReply { means: string; text: string }
+interface Detail extends Row { replies: TeamReply[]; messages: Message[]; steps: Step[]; booked: Booking | null; writes: { key: string; action: string; status: string; tries: number }[] }
 interface Tms { status: string; next_attempt: Booking | null; timeline: { at: string; event: string }[] }
 
 /** Shows the page to a signed-in team member, and the sign-in form to anyone else. */
@@ -187,7 +188,7 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
         <div>
           <h3>Chat</h3>
           <Bubbles messages={data.messages} mine="desk" />
-          {human && !stopped && <Reply send={text => act('reply', { text })} />}
+          {human && !stopped && <Reply send={text => act('reply', { text })} ready={data.replies} language={LANGUAGES[data.language]} />}
         </div>
         <div>
           <div className="views" role="group" aria-label="More about this order">
@@ -213,13 +214,18 @@ function Path({ data }: { data: Detail }) {
   return <ol className="path">{line}</ol>
 }
 
-function Reply({ send }: { send: (text: string) => Promise<boolean> }) {
+/** The team may not read Tamil, so each ready reply says in English what it means. A tap fills the box; nothing is sent yet. */
+function Reply({ send, ready, language }: { send: (text: string) => Promise<boolean>; ready: TeamReply[]; language: string }) {
   const [text, setText] = useState('')
   return (
+    <>
+    <p className="small ready">Ready replies in {language}</p>
+    <div className="quick">{ready.map(r => <button key={r.means} type="button" onClick={() => setText(r.text)}>{r.means}</button>)}</div>
     <form className="reply" onSubmit={async e => { e.preventDefault(); if (text.trim() && await send(text)) setText('') }}>
       <input value={text} onChange={e => setText(e.target.value)} placeholder="Write to the customer" aria-label="Your reply" autoFocus />
       <button className="main" disabled={!text.trim()}>Send</button>
     </form>
+    </>
   )
 }
 

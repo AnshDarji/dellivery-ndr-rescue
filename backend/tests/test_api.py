@@ -192,3 +192,9 @@ def test_a_courier_system_that_loses_answers_still_gets_one_booking(desk, fake):
 def test_only_demo_orders_can_skip_the_wait(web, fake):
     started = web.post("/api/eval/conversations", json={"awb": "AWB9", "tms_api_key": "k"}).json()["conversation_id"]
     assert web.post(f"/api/chat/{started}/skip-the-wait").status_code == 404
+
+
+def test_ready_replies_are_in_the_customers_language(desk):
+    chat = start_demo(desk, "CUSTOMER_NOT_REACHABLE", "ta")
+    replies = desk.get(f"/api/conversations/{chat}").json()["replies"]
+    assert "Which day" in replies[1]["means"] and "எந்த நாள்" in replies[1]["text"]
