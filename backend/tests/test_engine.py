@@ -212,3 +212,49 @@ def test_a_day_given_with_a_new_address_is_not_forgotten(chat, fake):
     assert c.address.line1 == "45 MG Road" and "Tuesday, 22 Dec, in the evening" in c.messages[-1][1]
     chat.agent.on_message(c, "done 👍")
     assert fake.events("AWB1") == ["ADDRESS_UPDATED", "REATTEMPT_SCHEDULED"]
+
+
+@pytest.mark.parametrize("ask, answer", [
+    ("cancel my order", "Yes, please send it back."), ("tomorrow evening", "Yes, please go ahead and book it for tomorrow evening."),
+    ("can i pay online", "Haan, link bhej dijiye."), ("I want to return it", "ok cancel it")])
+def test_a_yes_that_repeats_the_question_counts(chat, fake, ask, answer):
+    chat(ask, answer)
+    assert len(fake.events("AWB1")) == 1
+
+
+@pytest.mark.parametrize("ask, answer", [
+    ("tomorrow evening", "Yes, please book it for tomorrow morning."), ("tomorrow evening", "Yes, deliver on Wednesday"),
+    ("tomorrow evening", "Yes, but deliver it only if my wife is home"), ("cancel my order", "Yes, but wait, first tell me the price"),
+    ("cancel my order", "Yes, I want my order"), ("tomorrow evening", "Yes, can you deliver it?"), ("can i pay online", "Yes, but send the link later"),
+    ("tomorrow evening", "Haan bhej dijiye par subah"), ("tomorrow evening", "yes send it to 12 Rose Street, near City Mall, 411001"),
+    ("cancel my order", "Please send it back."), ("tomorrow evening", "Yes, don't deliver it")])
+def test_a_yes_that_says_anything_else_does_not_count(chat, fake, ask, answer):
+    chat(ask, answer)
+    assert fake.events("AWB1") == []
+
+
+def test_one_phone_call_per_order_even_after_more_silence(chat, clock):
+    c, trace = chat(), []
+    chat.agent.trace = lambda kind, **data: trace.append(kind)
+
+    def silence():
+        for _ in range(4):
+            clock.advance(3700)
+            chat.agent.tick(c)
+    silence()
+    assert c.state == HANDED_OFF and trace.count("phoned") == 1
+    chat.agent.on_message(c, "tomorrow")  # they answer, then go quiet again
+    silence()
+    assert c.state == HANDED_OFF and trace.count("phoned") == 1
+
+
+def test_no_phone_call_at_night_or_when_the_brand_says_no(tms, clock):
+    for start, calls in ((20, True), (10, False)):
+        clock.advance((start - clock.now().hour) % 24 * 3600)
+        trace = []
+        agent = Agent(tms, clock, calls=calls, trace=lambda kind, trace=trace, **data: trace.append(kind))
+        c = agent.start(Ndr("N1", "AWB1", "CUSTOMER_NOT_REACHABLE", "Wakefit", "Pune", "en"))
+        c.reminded = True
+        clock.advance(3700)
+        agent.tick(c)
+        assert c.state == HANDED_OFF and "phoned" not in trace

@@ -103,3 +103,19 @@ def test_every_clear_yes_counts(text):
 @pytest.mark.parametrize("text", ANSWERS["not_yes"])
 def test_nothing_else_counts_as_a_yes(text):
     assert not understand(text, MONDAY).yes
+
+
+@pytest.mark.parametrize("text", ["STOP. I do not want this.", "Please stop, I have had enough of these", "bhai STOP kar do ye sab",
+                                  "I don't want any more messages from you", "मुझे मैसेज नहीं चाहिए।"])
+def test_stop_is_heard_inside_a_longer_message(text):
+    assert understand(text, MONDAY).intent == OPT_OUT
+
+
+@pytest.mark.parametrize("text", ["12 Lake Road, near metro stop, 411021", "bus stop ke paas", "please don't stop the delivery", "non stop calls aa rahe hain"])
+def test_a_bus_stop_is_not_a_stop(text):
+    assert understand(text, MONDAY).intent != OPT_OUT
+
+
+def test_the_hindi_full_stop_is_not_part_of_the_word():
+    u = understand("कल नहीं, परसों सुबह।", MONDAY)
+    assert (u.day, u.slot) == (dt.date(2026, 12, 23), "morning")

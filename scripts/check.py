@@ -21,7 +21,11 @@ ENGINE, UNDERSTAND, TMS = (f"backend/ndr_agent/{name}.py" for name in ("engine",
 PLANTED_BUGS = [
     ("writes without a yes", ENGINE, "if c.pending and u.yes:", "if c.pending:"),
     ("a yes with a condition counts as a yes", UNDERSTAND,
-     "and all(w in YES_WORDS or w in YES_FILLER for w in words)", ""),
+     " and all(w in YES_WORDS or w in WITH_YES for w in words)", ""),
+    ("a yes that names another day counts as a yes", UNDERSTAND, "and u.day in (None, day) and u.slot in (None, slot))", ")"),
+    ("a STOP with more words is not heard", UNDERSTAND, "for part in re.split(r\"[.,!।\\n]\", text))", "for part in [text])"),
+    ("the note that nobody came never reaches the courier", ENGINE, "if c.nobody_came else \"customer chat\"", "if False else \"customer chat\""),
+    ("a second phone call", ENGINE, "if c.called or c.state not in", "if c.state not in"),
     ("a new key for each body allows two bookings", TMS,
      "key = idempotency_key(self.tenant, ndr_id, action + suffix)", "key = idempotency_key(self.tenant, ndr_id, action + str(body))"),
     ("STOP is not saved in the TMS", ENGINE, "self.tms.opt_out(c.ndr.ndr_id, c.ndr.awb)", "pass"),
@@ -97,8 +101,8 @@ def planted_bugs():
             if source.count(old) != 1:
                 return f"{what}: the code it changes has moved, update PLANTED_BUGS"
             (copy / name).write_text(source.replace(old, new), encoding="utf-8")
-            # The slow checker is left out: the ordinary tests must notice these on their own.
-            quick = ("-m", "pytest", "-q", "-x", "--ignore=tests/test_checker.py")
+            # The slow ones are left out: the ordinary tests must notice these on their own.
+            quick = ("-m", "pytest", "-q", "-x", "--ignore=tests/test_checker.py", "--ignore=tests/test_hard_chats.py")
             caught = not run(*quick, cwd=copy / "backend")[0] or not run("eval/run_eval.py", cwd=copy)[0]
             return None if caught else f"{what}: nothing noticed"
 

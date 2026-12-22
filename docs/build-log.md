@@ -2,6 +2,28 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec, night — Half of all yeses were not heard
+We tested 138 ways to say yes. The agent missed 68: "done", "perfect", "👍👍", "pakka", "ஓகே", "कर दो". Each of those customers would have agreed and got no booking. Then we wrote chats the way a polite person writes, and 18 of 35 failed. The main reason: people agree by repeating the question. "Yes, please send it back." "Haan, link bhej dijiye."
+
+**What counts as a yes now:** a clear yes-word and nothing else; or a yes that repeats exactly what we asked. Another day, time or address, a "but", a question mark: not a yes. 11 tests hold the line on what must not count, because a false yes books a delivery nobody wanted.
+
+**How we worked:** write a fresh batch of whole chats, run it once, note the score, fix the causes, write the next batch.
+
+| Fresh batch | Right at the first try |
+|---|---|
+| Short and messy | 38 of 38, then 36 of 42 |
+| Long and polite | 17 of 35, then 31 of 40 |
+| Angry, old, confused, in a hurry | 31 of 39 |
+| Mixed | 32 of 40 |
+
+After the fixes all 237 end with the courier system exactly right, and they are now tests (`eval/data/hard_chats.jsonl`). That says the causes are fixed, not that every new chat works: expect about 8 in 10 from the rules alone. The AI step is there for the rest.
+
+**The worst ones we found**
+- "STOP. I do not want this." was not a STOP, because the message had more than three words.
+- "सुबह।" was not "सुबह": the Hindi full stop counted as part of the word, so the last word of every properly written Hindi sentence was lost.
+- "Online nahi, cash dunga" offered online payment.
+- While we waited for a yes, the look-alike matcher could change the subject. Now it is not asked then.
+
 ## 23 Dec, night — We killed our own server three times, and found four frozen customers
 We ran 36 chats at once with a courier system that fails one call in four, and killed the server in the middle. Good news: nobody was booked twice and nobody was told "booked" when it was not. Bad news: 4 of 36 customers got no answer for up to five minutes. Their chat was still leased to the dead server.
 

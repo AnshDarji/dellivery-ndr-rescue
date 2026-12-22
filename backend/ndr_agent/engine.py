@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from .messages import LANGUAGES, render
 from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
-from .understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, WHO, YES_FILLER, NO_NUMBER, PLACE, QUESTION,
+from .understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, WHO, YES_FILLER, NO_NUMBER, PLACE, QUESTION, agrees, begins_with_yes,
                          Address, Understanding, clean, detect_language, understand)
 
 ACTIVE, DONE, HANDED_OFF, CLOSED, OPTED_OUT = "active", "done", "handed_off", "closed", "opted_out"
@@ -98,6 +98,7 @@ class Agent:
             if c.language not in self.languages:
                 c.language = self.languages[0]
             u = understand(text, self._today())
+            u.yes = u.yes or c.pending is not None and agrees(text, u, c.pending, c.day, c.slot)
             if self.reader and self._is_unclear(c, text, u):
                 read = self.reader(text, self._today())
                 if read:
@@ -212,7 +213,7 @@ class Agent:
             return ADDRESS
         if c.expecting == "line1" and (NO_NUMBER.search(clean(text)) or _is_village(text, u)):
             return ADDRESS
-        if c.expecting == "landmark" and u.intent is None and not (u.yes or u.no or QUESTION.search(clean(text))) and len(text.split()) <= 8:
+        if c.expecting == "landmark" and u.intent is None and not begins_with_yes(text) and not (u.yes or u.no or QUESTION.search(clean(text))) and len(text.split()) <= 8:
             u.address.landmark = clean(text).strip(" .।")
             return ADDRESS
         if c.address_saved and u.intent == ADDRESS and not u.address:  # "same address, tomorrow morning"
@@ -226,6 +227,8 @@ class Agent:
         if c.state not in (ACTIVE, HANDED_OFF) or c.expecting in ("line1", "landmark", "pincode"):
             return False
         if u.address.landmark or u.address.pincode:
+            return False
+        if c.pending and begins_with_yes(text):  # "yes, thanks a lot": ask again rather than change the subject
             return False
         if u.yes or _is_thanks(text, u) or (u.no and (c.pending or c.expecting == "want") and len(text.split()) <= 3):
             return False

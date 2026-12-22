@@ -17,6 +17,7 @@ import secrets
 import threading
 import time
 from dataclasses import asdict
+from functools import lru_cache
 
 from cryptography.fernet import Fernet
 from sqlalchemy import func, or_, select, update
@@ -35,6 +36,7 @@ from .tms import RateLimiter, TmsClient, TmsError
 from .understand import REATTEMPT, clean, is_opt_out, parse_address
 
 log = logging.getLogger("ndr_agent.service")
+known_examples = lru_cache(Similar)  # read from disk once
 
 LEASE_SECONDS = 300  # longer than the slowest message, which may wait for the TMS several times
 MAX_SETTLE_TRIES = 5
@@ -72,7 +74,7 @@ class Service:
             transport = self.fake.transport
         self._transport = transport
         self.reader = reader or Reader(settings)
-        self.similar = Similar()
+        self.similar = known_examples()
         self._vault = Fernet(base64.urlsafe_b64encode(hashlib.sha256(settings.secret_key.encode()).digest()))
         self._clients: dict[str, TmsClient] = {}
         self._clients_lock = threading.Lock()
