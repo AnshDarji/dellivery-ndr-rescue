@@ -1,14 +1,14 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
-import { ApiError, LANGUAGES, OUTCOMES, REASONS, call, clock, deskReason, rupees, time, why } from './api'
+import { ApiError, LANGUAGES, OUTCOMES, REASONS, ago, call, day, deskReason, rupees, time, why } from './api'
 import { Bubbles, type Message } from './Chat'
 import { Header } from './Landing'
+import { type Step, StepLine, actionName, describe } from './Steps'
 
 interface Row {
   id: string; awb: string; brand: string; reason: string; city: string; language: string; attempt: number; cod_amount: number
   phone: string; channel: string; state: string; mode: string; outcome: string | null; desk_reason: string | null
   failed_at: string; updated_at: string; at_risk: number
 }
-interface Step { at: string; kind: string; data: Record<string, any> }
 interface Detail extends Row {
   messages: Message[]; steps: Step[]; booked: { date: string; slot: string } | null
   writes: { key: string; action: string; status: string; tries: number }[]
@@ -51,7 +51,7 @@ function SignIn({ done }: { done: () => void }) {
   )
 }
 
-const VIEWS = [['desk', 'Needs a person'], ['', 'All chats'], ['active', 'In progress'], ['done', 'Done']] as const
+const VIEWS = [['desk', 'Needs you'], ['active', 'Open'], ['done', 'Done'], ['', 'All']] as const
 
 function Desk() {
   const [selected, setSelected] = useState<string | null>(location.pathname.split('/')[2] ?? null)
@@ -59,9 +59,11 @@ function Desk() {
   const [view, setView] = useState<string>(selected ? '' : 'desk')
   const [filters, setFilters] = useState({ reason: '', language: '', search: '' })
   const [rows, setRows] = useState<Row[] | null>(null)
+  const [counts, setCounts] = useState<Record<string, number>>({})
   const [error, setError] = useState('')
 
   const load = useCallback(() => {
+    call<Record<string, number>>('/counts').then(setCounts, () => {})
     call<Row[]>(`/conversations?${new URLSearchParams({ state: view, ...filters })}`)
       .then(r => { setRows(r); setError('') }, e => setError(why(e)))
   }, [view, filters])
@@ -92,7 +94,7 @@ function Desk() {
         <div className={`split ${selected ? 'open' : ''}`}>
           <section className="list" aria-label="Chats">
             <div className="views">
-              {VIEWS.map(([code, label]) => <button key={code} aria-pressed={view === code} onClick={() => { setView(code); setRows(null) }}>{label}</button>)}
+              {VIEWS.map(([code, label]) => <button key={code} aria-pressed={view === code} onClick={() => { setView(code); setRows(null) }}>{label}<span className="count">{counts[code] ?? ''}</span></button>)}
             </div>
             <div className="filters">
               {select('reason', 'Any reason', REASONS)}
@@ -101,14 +103,15 @@ function Desk() {
             </div>
             {error && <p className="error" role="alert">{error}</p>}
             {rows === null ? <p className="empty">Loading…</p> : rows.length === 0
-              ? <p className="empty">{view === 'desk' ? 'Nobody is waiting for the desk.' : 'No chats match.'}</p>
+              ? <p className="empty">{view === 'desk' ? 'Nobody is waiting for you. The agent is handling every chat.' : 'No chats match.'}</p>
               : <ul>{rows.map(r => (
                 <li key={r.id}>
                   <button className="row" aria-current={r.id === selected} onClick={() => open(r.id)}>
-                    <span className="line"><strong>{r.awb}</strong>{(r.state === 'active' || r.state === 'handed_off') && <span className="money" title="Order value plus return freight, 1.5 times on a second failed attempt">{rupees(r.at_risk)} at risk</span>}</span>
-                    <span className="line"><span>{r.brand}, {r.city}</span><Status row={r} /></span>
-                    <span className="small">{REASONS[r.reason]} · attempt {r.attempt} · {LANGUAGES[r.language]}</span>
-                    {r.desk_reason && <span className="need">{deskReason(r.desk_reason)}</span>}
+                    <span className="line"><strong>{r.brand}, {r.city}</strong>
+                      {(r.state === 'active' || r.state === 'handed_off') && <span className="money" title="Order value plus return freight, 1.5 times on a second failed attempt">{rupees(r.at_risk)} at risk</span>}</span>
+                    <span className="line">{r.desk_reason ? <span className="need">{deskReason(r.desk_reason)}</span> : <Status row={r} />}
+                      <span className="small">{ago(r.updated_at)}</span></span>
+                    <span className="small">{r.awb} · {REASONS[r.reason]} · {LANGUAGES[r.language]}</span>
                   </button>
                 </li>))}</ul>}
           </section>
@@ -156,8 +159,8 @@ function Conversation({ id, close, changed }: { id: string; close: () => void; c
       <header>
         <button className="back" onClick={close}>‹ All chats</button>
         <div>
-          <h2>{data.awb}</h2>
-          <p className="small">{data.brand}, {data.city} · {rupees(data.cod_amount)} cash on delivery · phone {data.phone} · failed {time(data.failed_at)}</p>
+          <h2>{data.brand}, {data.city} <Status row={data} /></h2>
+          <p className="small">{data.awb} · {rupees(data.cod_amount)} cash on delivery · phone {data.phone} · {REASONS[data.reason].toLowerCase()}, {time(data.failed_at)}</p>
         </div>
         {!stopped && <button className={human ? '' : 'primary'} onClick={() => act(human ? 'handback' : 'takeover')}>{human ? 'Hand back to agent' : 'Take over'}</button>}
       </header>
@@ -187,46 +190,11 @@ function Conversation({ id, close, changed }: { id: string; close: () => void; c
   )
 }
 
-const ACTIONS: Record<string, string> = {
-  reattempt: 'Book delivery', address: 'Save address', 'payment-mode': 'Switch to online payment', rto: 'Return order', 'opt-out': 'Save STOP',
-}
-const actionName = (a: string) => ACTIONS[a.split('#')[0]] + (a.includes('#') ? ' (desk correction)' : '')
-const MEANING: Record<string, string> = {
-  reattempt: 'wants a delivery', address_update: 'address details', prepaid: 'wants to pay online', rto: 'wants to return it',
-  opt_out: 'STOP', abuse: 'angry', price: 'asks for money off', human: 'wants a person',
-}
-
-function describe({ kind, data }: Step): [string, string?] | null {
-  switch (kind) {
-    case 'delivery_failed': return ['Delivery failed', `${REASONS[data.reason]}, attempt ${data.attempt}`]
-    case 'understood': {
-      const parts = [data.yes ? 'a clear yes' : data.no && !data.intent ? 'a no' : data.intent ? MEANING[data.intent] : 'not clear, so we ask', data.day, data.slot]
-      return [`Understood by ${data.by === 'llm' ? 'the AI' : 'our rules'}`, parts.filter(Boolean).join(', ')]
-    }
-    case 'asked_ai': return ['The AI saw only this', `“${data.saw}”`]
-    case 'said': return ['Replied', `template “${data.template.replaceAll('_', ' ')}”`]
-    case 'tms_write': return data.status === 'sending' ? null
-      : [`${actionName(data.action)}: ${data.status}`, `key ${data.key}…${data.code ? `, ${data.code}` : ''}`]
-    case 'handed_to_desk': return ['Passed to the desk', deskReason(data.reason)]
-    case 'taken_over': return ['A person took over']
-    case 'handed_back': return ['Handed back to the agent']
-    case 'desk_replied': return ['The desk wrote to the customer']
-    case 'booking_corrected': return ['The desk corrected the booking', `${data.old_day} ${data.old_slot} → ${data.day} ${data.slot}. ${data.why}`]
-    default: return [kind]
-  }
-}
-
-function StepLine({ step }: { step: Step }) {
-  const line = describe(step)
-  if (!line) return null
-  return <li className={step.kind}><time>{clock(step.at)}</time><span><strong>{line[0]}</strong>{line[1] && <span className="small">{line[1]}</span>}</span></li>
-}
-
 function TmsView({ tms, data }: { tms: Tms | null; data: Detail }) {
   if (!tms) return <p className="empty">Asking the TMS…</p>
   return (
     <>
-      <p><strong>{tms.status.replaceAll('_', ' ').toLowerCase()}</strong>{tms.next_attempt && ` for ${tms.next_attempt.date}, ${tms.next_attempt.slot}`}</p>
+      <p><strong>{tms.status.replaceAll('_', ' ').toLowerCase()}</strong>{tms.next_attempt && ` for ${day(tms.next_attempt.date)}, ${tms.next_attempt.slot}`}</p>
       <ol className="steps">{tms.timeline.map((e, i) => <li key={i}><time>{time(e.at)}</time><span><strong>{e.event.replaceAll('_', ' ').toLowerCase()}</strong></span></li>)}</ol>
       {data.writes.length > 0 && <table><thead><tr><th>Our request</th><th>Result</th><th>Rounds</th></tr></thead>
         <tbody>{data.writes.map(w => <tr key={w.key}><td>{actionName(w.action)}</td><td>{w.status}</td><td>{w.tries}</td></tr>)}</tbody></table>}

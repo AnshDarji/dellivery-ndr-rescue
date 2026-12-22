@@ -8,7 +8,7 @@ When a cash-on-delivery order fails, this agent messages the customer in English
 |---|---|
 | Live link | *not deployed yet* |
 | Console login | *added when the link is live* |
-| Try it | Open the link, choose a problem and a language, and chat. Then open "See it in the console". |
+| Try it | Open the link, choose a problem and a language, and chat. "Behind the scenes" shows every decision live, next to the chat. |
 
 ## Run it in one command
 ```bash

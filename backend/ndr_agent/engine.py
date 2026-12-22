@@ -97,6 +97,7 @@ class Agent:
                 if read:
                     read.yes, u, by = False, read, "llm"  # only the customer's own words can be a yes
             self.trace("understood", by=by, intent=u.intent, day=u.day, slot=u.slot, yes=u.yes, no=u.no,
+                       gave=[part for part, value in vars(u.address).items() if value],  # which parts, never the text
                        language=c.language)
             self._handle(c, text, u)
         return [text for _, text in c.messages[sent_before:]]

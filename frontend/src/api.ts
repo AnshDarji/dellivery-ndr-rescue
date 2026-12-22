@@ -33,7 +33,7 @@ export const OUTCOMES: Record<string, string> = {
 }
 const DESK: Record<string, string> = {
   no_reply: 'No reply after one reminder', customer_asked: 'Asked for a person', not_understood: 'We could not understand them',
-  pincode: 'Two pincodes we cannot serve', change_after_done: 'Wants to change something already saved',
+  pincode: 'The pincode did not work twice', change_after_done: 'Wants to change something already saved',
   book_delivery: 'A delivery still has to be booked', write_outcome_unknown: 'TMS did not confirm. We keep checking',
   already_done_differently: 'TMS already holds a different booking', opt_out_not_saved: 'STOP not saved in the TMS yet',
   no_payment_link: 'TMS gave no payment link',
@@ -46,4 +46,10 @@ export const time = (at: string) =>
   new Date(at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 export const clock = (at: string) =>
   new Date(at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })
+export const day = (date: string) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+export const ago = (at: string) => {
+  const minutes = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60000))
+  return minutes < 1 ? 'just now' : minutes < 60 ? `${minutes} min` : minutes < 2880 ? `${Math.round(minutes / 60)} h` : `${Math.round(minutes / 1440)} days`
+}
 export const rupees = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`

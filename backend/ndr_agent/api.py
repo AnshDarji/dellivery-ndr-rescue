@@ -139,7 +139,8 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
                 raise NotFound("No such chat")
             return {"brand": row.data["ndr"]["brand"], "state": row.state, "pending": bool(row.data["pending"]),
                     "expecting": row.data["expecting"], "language": row.language, "with_person": row.mode == "human",
-                    "messages": _messages(s, conversation_id)}
+                    "outcome": row.outcome, "day": row.data["day"], "slot": row.data["slot"],
+                    "messages": _messages(s, conversation_id), "steps": _steps(s, conversation_id, public=True)}
 
     @app.post("/api/chat/{conversation_id}", dependencies=[Depends(Limit(60, 300))])
     def chat_message(conversation_id: str, body: Text):
@@ -183,6 +184,14 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         result = [_summary(c, n, service.now()) for c, n in rows]
         return sorted(result, key=lambda r: -r["at_risk"]) if state == "desk" else result
 
+    @app.get("/api/counts", dependencies=[Depends(desk)])
+    def counts():
+        """How many chats each console view holds."""
+        with service.session() as s:
+            rows = s.execute(select(db.ConversationRow.state, db.ConversationRow.mode)).all()
+        return {"": len(rows), "desk": sum(state == "handed_off" or mode == "human" for state, mode in rows),
+                "active": sum(state == "active" for state, _ in rows), "done": sum(state == "done" for state, _ in rows)}
+
     @app.get("/api/conversations/{conversation_id}", dependencies=[Depends(desk)])
     def conversation(conversation_id: str):
         with service.session() as s:
@@ -190,11 +199,9 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             if not c:
                 raise NotFound("No such conversation")
             n = s.get(db.NdrRow, (c.tenant_id, c.ndr_id))
-            steps = [{"at": e.at, "kind": e.kind, **{"data": e.data}} for e in s.scalars(
-                select(db.EventRow).where(db.EventRow.conversation_id == c.id).order_by(db.EventRow.id))]
             writes = [{"key": w.key, "action": w.action, "status": w.status, "tries": w.tries} for w in s.scalars(
                 select(db.WriteRow).where(db.WriteRow.conversation_id == c.id).order_by(db.WriteRow.at))]
-            return {**_summary(c, n, service.now()), "messages": _messages(s, c.id), "steps": steps, "writes": writes,
+            return {**_summary(c, n, service.now()), "messages": _messages(s, c.id), "steps": _steps(s, c.id), "writes": writes,
                     "booked": {"date": c.data["day"], "slot": c.data["slot"]} if c.outcome == "reattempt" else None}
 
     @app.get("/api/conversations/{conversation_id}/tms", dependencies=[Depends(desk)])
@@ -267,6 +274,12 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
 def _messages(s, conversation_id: str) -> list[dict]:
     rows = s.scalars(select(db.MessageRow).where(db.MessageRow.conversation_id == conversation_id).order_by(db.MessageRow.id))
     return [{"id": m.id, "from": m.sender, "text": m.text, "at": m.at} for m in rows]
+
+
+def _steps(s, conversation_id: str, public: bool = False) -> list[dict]:
+    """Every decision, in order. What the desk typed as a reason stays inside the company."""
+    rows = s.scalars(select(db.EventRow).where(db.EventRow.conversation_id == conversation_id).order_by(db.EventRow.id))
+    return [{"at": e.at, "kind": e.kind, "data": {k: v for k, v in e.data.items() if not (public and k == "why")}} for e in rows]
 
 
 def _summary(c: db.ConversationRow, n: db.NdrRow, now: dt.datetime) -> dict:

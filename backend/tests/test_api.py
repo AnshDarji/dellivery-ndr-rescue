@@ -49,7 +49,7 @@ def test_hooks_are_off_unless_switched_on(tmp_path, clock, fake):
     assert web.post("/api/eval/conversations", json={"awb": "AWB9", "tms_api_key": "k"}).status_code in (404, 405)
 
 
-@pytest.mark.parametrize("path", ["/api/conversations", "/api/metrics", "/api/conversations/x", "/api/conversations/x/tms"])
+@pytest.mark.parametrize("path", ["/api/conversations", "/api/counts", "/api/metrics", "/api/conversations/x", "/api/conversations/x/tms"])
 def test_console_needs_a_login(web, path):
     assert web.get(path).status_code == 401
     web.cookies.set("session", "9999999999.forged")
@@ -78,5 +78,8 @@ def test_conversation_view_explains_each_step_without_personal_data(desk):
     assert kinds[0] == "delivery_failed" and "understood" in kinds and "tms_write" in kinds
     assert "9876543210" not in view.text and "Test Customer" not in view.text
     assert [e["event"] for e in desk.get(f"/api/conversations/{chat}/tms").json()["timeline"]] == ["DELIVERY_FAILED", "REATTEMPT_SCHEDULED"]
+    public = desk.get(f"/api/chat/{chat}").json()
+    assert (public["outcome"], public["slot"]) == ("reattempt", "morning") and len(public["steps"]) == len(kinds)
+    assert desk.get("/api/counts").json() == {"": 1, "desk": 0, "active": 0, "done": 1}
     numbers = desk.get("/api/metrics").json()
     assert (numbers["contacted"], numbers["rescued"], numbers["double_bookings"]) == (1, 1, 0)

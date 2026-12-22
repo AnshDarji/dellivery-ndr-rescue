@@ -1,3 +1,6 @@
+import '@fontsource-variable/anek-devanagari'
+import '@fontsource-variable/anek-latin'
+import '@fontsource-variable/anek-tamil'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Chat } from './Chat'

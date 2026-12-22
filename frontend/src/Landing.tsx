@@ -72,6 +72,27 @@ export function Landing() {
           <p className="note">This creates a test order in the TMS sandbox. Please don't enter real personal details.</p>
         </section>
       </main>
+      <section className="ask">
+        <h2>One question before anything is saved</h2>
+        <p>The customer always sees the exact day and time, in their own language. Only a clear yes books it.</p>
+        <div className="four">
+          {QUESTIONS.map(([language, question, yes]) => (
+            <figure key={language}>
+              <figcaption>{LANGUAGES[language]}</figcaption>
+              <div className="bubble theirs" lang={language === 'hinglish' ? 'hi-Latn' : language}>{question}</div>
+              <div className="bubble mine" lang={language === 'hinglish' ? 'hi-Latn' : language}>{yes}</div>
+            </figure>
+          ))}
+        </div>
+      </section>
     </>
   )
 }
+
+// The real templates from messages.py, filled with an example.
+const QUESTIONS = [
+  ['en', 'Should we deliver on Thursday, 24 Dec, in the morning? Reply YES to confirm.', 'Yes'],
+  ['hinglish', 'Guruwar, 24 Dec ko subah mein deliver karein? Confirm karne ke liye HAAN likhein.', 'Haan ji'],
+  ['hi', 'गुरुवार, 24 दिसंबर को सुबह में डिलीवर करें? पक्का करने के लिए हाँ लिखें।', 'हाँ'],
+  ['ta', 'வியாழன், 24 டிசம்பர் அன்று காலை டெலிவரி செய்யட்டுமா? உறுதிப்படுத்த ஆம் என அனுப்புங்கள்.', 'ஆம்'],
+] as const
