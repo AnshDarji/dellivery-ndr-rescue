@@ -2,6 +2,21 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — Backend, screens and the first run on the real TMS
+**Result:** 9 of 9 sample chats in three languages ended correctly on the real sandbox through the judges' hooks, with one write each.
+
+**What broke:**
+1. **Our log filter broke the server's own log.** It blanked the values the log line still needed. Seen only on a real server, not in tests. Now each value is cleaned separately, with a test.
+2. **The reliability lab made us look too good.** Our "simple agent" booked again on every "yes", so it double-booked 99 of 100. That is unfair. With an agent that remembers the first yes, it is 17 of 100, and that is the number we show.
+3. **"First sweep is old news" was fragile.** A crash halfway would have messaged thousands of old customers. Now the age of the failed delivery decides.
+
+**Decisions:**
+- A conversation is protected by a lease in the database, not an open transaction, because one message may wait a minute for the TMS.
+- The AI can never produce a "yes". Only the customer's own words can.
+- While an address is being given, the AI is not used at all.
+
+**Not measured yet:** the AI step with real Groq and Gemini keys.
+
 ## 22 Dec — Fixing what the review found
 **The worst one:** we asked "should we send this order back?", the customer went quiet, and our reminder said "reply so we can deliver it". Their "yes" returned the order. The reminder now repeats the open question.
 

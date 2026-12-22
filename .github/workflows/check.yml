@@ -5,11 +5,25 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: ndr, POSTGRES_PASSWORD: ndr, POSTGRES_DB: ndr }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U ndr" --health-interval 3s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: backend/pyproject.toml }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: pip install -e 'backend[dev]'
+      - run: npm ci && npm run build
+        working-directory: frontend
       - run: python scripts/check.py
+      - name: Service tests on Postgres
+        run: pytest -q tests/test_service.py
+        working-directory: backend
+        env: { TEST_DATABASE_URL: "postgresql+psycopg://ndr:ndr@localhost/ndr" }
+      - run: docker build -t ndr-rescue .

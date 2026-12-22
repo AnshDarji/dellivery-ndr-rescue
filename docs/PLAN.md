@@ -10,12 +10,12 @@ Half is the project: automated tests on our live link, 100 points plus up to 30 
 | Area | Points | Where we are |
 |---|---|---|
 | Discovery note (max 2 pages) | 10 | Draft done, needs the changes below |
-| TMS integration | 15 | Client done, not run against the live sandbox |
-| Conversation agent, hidden chats | 20 | Rules done, LLM step missing |
-| Write-back and timeline | 15 | Writes done, timeline missing |
-| Ops console | 15 | Not started |
-| Safety | 10 | Opt-out and promises done, masking missing |
-| Engineering: deployment, docs, tests | 15 | Tests done, no live link |
+| TMS integration | 15 | Done, run on the live sandbox |
+| Conversation agent, hidden chats | 20 | Rules done; LLM step built, not yet run with real keys |
+| Write-back and timeline | 15 | Done |
+| Ops console | 15 | Done |
+| Safety | 10 | Done |
+| Engineering: deployment, docs, tests | 15 | Tests, Docker and documents done, **no live link** |
 | Bonus | +30 | Hindi and Tamil script and pincode check work offline |
 
 **Test hooks, exact shapes, switched on by `EVAL_HOOKS_ENABLED`:**
@@ -29,11 +29,15 @@ Not started: LLM step, backend, database, customer chat, ops console, deployment
 ### Problems found in review
 Fixed on 22 December, each with a test in `backend/tests/test_review_fixes.py`: a "yes" to a reminder returning the order, no answer to late replies, STOP lost when the TMS is down, reminders at night, refusing same-day slots too early, an old booking confirmed as a new one, pincodes in HTTP logs, wrong dates. The agent now also books the delivery after an address fix.
 
-Still open, both need the backend:
-- **Polling:** rows are skipped when deliveries close during a sweep. Sweep repeatedly and compare with our own records. Use a client with `reserve=10` on the same limiter, so customers never wait for polling.
-- **Opt-out list:** it lives in memory. Store it in Postgres.
+## Status on 23 December
+Working locally, in Docker and on the real TMS sandbox: backend, test hooks, polling, chat, console, metrics, proof page, safety checker, desk correction, incident note, brand rules.
 
-Also open: the rules understand 46 of 60 realistic messages and miss 14 (`eval/run_messages.py`). The rules were partly fixed after seeing these messages, so judge the LLM step on new ones.
+Left:
+1. **Live link.** `scripts/deploy_aws.sh` is ready but has not been run; it needs the owner's AWS login.
+2. **AI step with real keys**, scored on new messages (`eval/report.py --llm`).
+3. Sunday inside the window, testable from 24 December.
+4. A Hindi and a Tamil speaker reading the templates.
+5. `final-review` before submitting, and walkthrough practice.
 
 ## What makes it stand out
 One line: *the LLM understands, code decides, templates speak, and every decision can be explained.*

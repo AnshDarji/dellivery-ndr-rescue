@@ -1,0 +1,25 @@
+# Start everything: docker compose up --build, then open http://localhost:8080
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ndr
+      POSTGRES_PASSWORD: ndr  # reachable only from inside this network
+      POSTGRES_DB: ndr
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ndr"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+  app:
+    build: .
+    env_file: [{ path: .env, required: false }]
+    environment:
+      DATABASE_URL: postgresql+psycopg://ndr:ndr@db:5432/ndr
+    ports: ["${PORT:-8080}:8000"]
+    depends_on: { db: { condition: service_healthy } }
+    logging: { options: { max-size: 10m, max-file: "3" } }
+    restart: unless-stopped
+volumes:
+  data:

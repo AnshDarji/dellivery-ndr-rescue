@@ -1,0 +1,9 @@
+.git
+.env
+.venv
+.notes
+**/node_modules
+**/dist
+**/__pycache__
+**/*.db
+dellivery_pack

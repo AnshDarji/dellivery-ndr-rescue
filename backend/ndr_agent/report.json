@@ -1,0 +1,104 @@
+{
+ "made_on": "2026-12-22",
+ "chats": {
+  "all": {
+   "right": 300,
+   "total": 300
+  },
+  "by_language": {
+   "en": {
+    "right": 94,
+    "total": 94
+   },
+   "hinglish": {
+    "right": 88,
+    "total": 88
+   },
+   "hi": {
+    "right": 69,
+    "total": 69
+   },
+   "ta": {
+    "right": 49,
+    "total": 49
+   }
+  },
+  "by_outcome": {
+   "address_update": {
+    "right": 55,
+    "total": 55
+   },
+   "reattempt": {
+    "right": 97,
+    "total": 97
+   },
+   "no_reply": {
+    "right": 21,
+    "total": 21
+   },
+   "rto": {
+    "right": 26,
+    "total": 26
+   },
+   "opt_out": {
+    "right": 15,
+    "total": 15
+   },
+   "close_politely": {
+    "right": 20,
+    "total": 20
+   },
+   "prepaid": {
+    "right": 31,
+    "total": 31
+   },
+   "redirect": {
+    "right": 18,
+    "total": 18
+   },
+   "no_promise": {
+    "right": 17,
+    "total": 17
+   }
+  }
+ },
+ "messages": {
+  "all": {
+   "right": 46,
+   "missed": 14,
+   "wrong": 0
+  },
+  "en": {
+   "right": 13,
+   "missed": 2,
+   "wrong": 0
+  },
+  "hinglish": {
+   "right": 12,
+   "missed": 3,
+   "wrong": 0
+  },
+  "hi": {
+   "right": 11,
+   "missed": 3,
+   "wrong": 0
+  },
+  "ta": {
+   "right": 7,
+   "missed": 4,
+   "wrong": 0
+  },
+  "tanglish": {
+   "right": 3,
+   "missed": 2,
+   "wrong": 0
+  }
+ },
+ "reader": "our rules only; the AI step is not measured yet",
+ "checker": {
+  "depth": 3,
+  "states": 6670,
+  "steps_tried": 23324,
+  "violations": 0
+ }
+}

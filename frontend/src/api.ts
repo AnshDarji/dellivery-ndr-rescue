@@ -1,0 +1,49 @@
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message) }
+}
+
+export async function call<T>(path: string, body?: unknown): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`/api${path}`, body === undefined ? {} : {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError(0, 'No connection. Check your internet and try again.')
+  }
+  const data = await response.json().catch(() => null)
+  if (!response.ok) {
+    const detail = typeof data?.detail === 'string' ? data.detail : 'Something went wrong. Please try again.'
+    throw new ApiError(response.status, detail)
+  }
+  return data as T
+}
+
+export const why = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.')
+
+export const LANGUAGES: Record<string, string> = { en: 'English', hinglish: 'Hinglish', hi: 'हिन्दी', ta: 'தமிழ்' }
+export const REASONS: Record<string, string> = {
+  CUSTOMER_NOT_REACHABLE: 'Nobody answered', ADDRESS_ISSUE: 'Address problem', FUTURE_DELIVERY_REQUESTED: 'Asked for later',
+  CUSTOMER_REFUSED: 'Refused at door', COD_NOT_READY: 'No cash ready',
+}
+export const OUTCOMES: Record<string, string> = {
+  reattempt: 'Delivery booked', address_update: 'Address fixed', prepaid: 'Paying online', rto: 'Return confirmed',
+  opt_out: 'Said STOP', close_politely: 'Closed politely', no_promise: 'Asked for money off', redirect: 'Off topic',
+  no_reply: 'No reply', open: 'In progress',
+}
+const DESK: Record<string, string> = {
+  no_reply: 'No reply after one reminder', customer_asked: 'Asked for a person', not_understood: 'We could not understand them',
+  pincode: 'Two pincodes we cannot serve', change_after_done: 'Wants to change something already saved',
+  book_delivery: 'A delivery still has to be booked', write_outcome_unknown: 'TMS did not confirm. We keep checking',
+  already_done_differently: 'TMS already holds a different booking', opt_out_not_saved: 'STOP not saved in the TMS yet',
+  no_payment_link: 'TMS gave no payment link',
+}
+export const deskReason = (code: string) =>
+  DESK[code] ?? (code.startsWith('brand_does_not_allow') ? 'This brand wants a person to decide'
+    : code.startsWith('tms_rejected') ? `TMS refused it (${code.split(':')[1]})` : code)
+
+export const time = (at: string) =>
+  new Date(at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+export const clock = (at: string) =>
+  new Date(at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })
+export const rupees = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`

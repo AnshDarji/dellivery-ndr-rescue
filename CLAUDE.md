@@ -6,7 +6,7 @@ An agent that chats with customers whose cash-on-delivery delivery failed (an "N
 
 ## Never break these
 1. No TMS write without a clear yes to a message that stated exactly what will be written.
-2. One booking per NDR, ever. The idempotency key is `(tenant, ndr_id, action)` and never includes the body.
+2. The agent books once per NDR, ever. Only a desk agent can replace a booking, on purpose, with a reason. The idempotency key is `(tenant, ndr_id, action)` and never includes the body.
 3. After STOP: one confirmation, then silence. This holds even when the TMS is down.
 4. Customers only receive templates from `messages.py`. A model may work out what a customer meant; it never writes to them.
 5. No raw phone number, name or address in model prompts, logs, error messages or git.
@@ -21,11 +21,17 @@ python3 -m venv .venv && .venv/bin/pip install -e 'backend[dev]'   # set up
 .venv/bin/python scripts/check.py --fast                            # skips the slower mutation check
 .venv/bin/python eval/run_eval.py --show                            # score the sample chats and print failures
 .venv/bin/python eval/run_messages.py                               # score single realistic messages per language
+.venv/bin/python eval/report.py                                     # refresh the Proof page and docs/eval-report.md
+.venv/bin/python eval/run_live.py --chats 9                         # real TMS, needs a running server and .env
+(cd frontend && npm ci && npm run build)                            # web pages, served by the backend
 ```
 
 ## Where things are
 - `backend/ndr_agent/tms.py`: TMS client. `fake_tms.py`: in-memory TMS used by tests and evals.
 - `backend/ndr_agent/understand.py`: message to meaning. `engine.py`: what to do. `messages.py`: what to say.
+- `service.py`: saves, leases and retries. `api.py`: web API and the judges' hooks. `worker.py`: polling and reminders.
+- `reader.py`: the LLM step. `privacy.py`: masking. `brands.toml`: rules per brand. `checker.py`: safety checker. `lab.py`: reliability lab.
+- `frontend/src`: landing page, chat, console, proof page.
 - `docs/PLAN.md`: phases, acceptance checks and cut order. `docs/build-log.md`: what broke and what we changed, newest first.
 
 ## How we work

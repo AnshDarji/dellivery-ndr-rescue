@@ -20,9 +20,13 @@ Timeline events seen: `DELIVERY_FAILED`, `REATTEMPT_SCHEDULED`, `ADDRESS_UPDATED
 | `POST .../address` | 200, status stays `NDR` (no re-attempt is booked) | `422 BAD_PINCODE` (not 6 digits), `422 NOT_SERVICEABLE` |
 | `POST .../payment-mode` | 200, `payment_link` returned | — |
 | `POST .../rto` | 200, status `RTO_CONFIRMED`, NDR becomes `closed` | — |
-| `POST .../opt-out` | 200, `opted_out: true` | any later write → `409 OPTED_OUT` |
+| `POST .../opt-out` | 200, `opted_out: true` | any later write → `409 OPTED_OUT` (checked for all four kinds) |
 
-Sunday rejection not tested yet (no Sunday inside today's window). Re-test on 24 Dec, when the window is 24–27 Dec.
+**Checked again on 23 Dec 2026**, on deliveries we created ourselves:
+- A re-attempt works after an address update, and the NDR then becomes `closed`.
+- `next_attempt` is `{"date": "2026-12-24", "slot": "morning"}`. A replay with another slot still returns the first one.
+- Errors look like `{"error": {"code": "BAD_DATE", "message": "..."}}`.
+- Sunday 27 Dec was refused, but it was also outside the window (23 to 26 Dec). A Sunday *inside* the window can be tested from 24 Dec.
 
 ## Idempotency (the important part)
 - Same `Idempotency-Key` again → original response replayed, header `Idempotent-Replay: true`, **no new timeline event**.
