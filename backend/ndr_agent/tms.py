@@ -6,13 +6,18 @@ Exceptions carry error codes, never request bodies, so addresses cannot leak int
 """
 
 import hashlib
+import logging
 import random
+import re
 import threading
 from collections import deque
 
 import httpx
 
 from .clock import SystemClock
+
+# httpx logs full URLs at INFO, and ours can contain a pincode.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 class TmsError(Exception):
@@ -33,24 +38,35 @@ class TmsUnavailable(TmsError):
     """Retries ran out. For a write, the outcome is unknown until the shipment is re-read."""
 
 
-class RateLimiter:
-    """At most `limit` calls in any `window` seconds. Share one instance per API key."""
+class TmsConflict(TmsError):
+    """The TMS already holds a different result for this action, so ours was not applied."""
 
-    def __init__(self, clock, limit: int = 30, window: float = 60.0):
+
+class RateLimiter:
+    """At most `limit` calls in any `window` seconds. Share one instance per API key.
+
+    The TMS allows 30. We stop at 28 because our clocks do not agree exactly.
+    """
+
+    def __init__(self, clock, limit: int = 28, window: float = 60.0):
         self.clock, self.limit, self.window = clock, limit, window
         self._calls: deque[float] = deque()
         self._lock = threading.Lock()
 
-    def try_acquire(self) -> float:
-        """Take a slot and return 0, or return the seconds until one frees up."""
+    def try_acquire(self, reserve: int = 0) -> float:
+        """Take a slot and return 0, or return the seconds until one frees up.
+
+        `reserve` slots are left alone, so background work never makes a customer wait.
+        """
         with self._lock:
             now = self.clock.monotonic()
             while self._calls and now - self._calls[0] >= self.window:
                 self._calls.popleft()
-            if len(self._calls) < self.limit:
+            allowed = self.limit - reserve
+            if len(self._calls) < allowed:
                 self._calls.append(now)
                 return 0.0
-            return self.window - (now - self._calls[0]) + 0.01
+            return self.window - (now - self._calls[len(self._calls) - allowed]) + 0.01
 
 
 def idempotency_key(tenant: str, ndr_id: str, action: str) -> str:
@@ -61,10 +77,11 @@ class TmsClient:
     MAX_ATTEMPTS = 5
 
     def __init__(self, base_url: str, api_key: str, tenant: str, *, clock=None, limiter=None,
-                 transport: httpx.BaseTransport | None = None, max_wait: float = 75.0):
+                 transport: httpx.BaseTransport | None = None, max_wait: float = 75.0, reserve: int = 0):
         self.tenant = tenant
         self.clock = clock or SystemClock()
         self.limiter = limiter or RateLimiter(self.clock)
+        self.reserve = reserve  # set for polling, see RateLimiter
         self.max_wait = max_wait  # seconds one call may spend waiting; must exceed one rate-limit window
         self._http = httpx.Client(base_url=base_url, transport=transport, timeout=15,
                                   headers={"Authorization": f"Bearer {api_key}"})
@@ -90,13 +107,16 @@ class TmsClient:
             # Match date and slot too: someone else's booking must not be reported as ours.
             booked = str(s.get("next_attempt"))
             return s.get("status") == "REATTEMPT_SCHEDULED" and date in booked and slot in booked
-        return self._write(ndr_id, awb, "reattempt", {"date": date, "slot": slot, "note": "customer chat"}, applied)
+        return self._write(ndr_id, awb, "reattempt", {"date": date, "slot": slot, "note": "customer chat"}, applied,
+                           lambda s: _other_booking(s, date, slot))
 
     def update_address(self, ndr_id: str, awb: str, address: dict) -> dict:
         def applied(s):
             now = s.get("address") or {}
             return all(now.get(k) == address[k] for k in ("line1", "landmark", "pincode"))
-        return self._write(ndr_id, awb, "address", address, applied)
+        return self._write(ndr_id, awb, "address", address, applied,
+                           lambda s: any(k in (s.get("address") or {}) and s["address"][k] != address[k]
+                                         for k in ("line1", "landmark", "pincode")))
 
     def switch_to_prepaid(self, ndr_id: str, awb: str) -> dict:
         return self._write(ndr_id, awb, "payment-mode", {"mode": "prepaid"}, lambda s: bool(s.get("payment_link")))
@@ -107,16 +127,19 @@ class TmsClient:
     def opt_out(self, ndr_id: str, awb: str) -> dict:
         return self._write(ndr_id, awb, "opt-out", {}, lambda s: s.get("opted_out") is True)
 
-    def _write(self, ndr_id, awb, action, body, applied) -> dict:
+    def _write(self, ndr_id, awb, action, body, applied, differs=lambda s: False) -> dict:
         key = idempotency_key(self.tenant, ndr_id, action)
         try:
-            return self._call("POST", f"/v1/shipments/{awb}/{action}", json=body, headers={"Idempotency-Key": key})
+            result = self._call("POST", f"/v1/shipments/{awb}/{action}", json=body, headers={"Idempotency-Key": key})
         except TmsUnavailable:
             # A failed response does not prove a failed write, so look before reporting.
             shipment = self.shipment(awb)
             if applied(shipment):
                 return shipment
             raise
+        if differs(result):  # a repeated key returns the first result, whatever we ask for now
+            raise TmsConflict("ALREADY_DONE_DIFFERENTLY")
+        return result
 
     def _call(self, method: str, path: str, **kwargs) -> dict:
         waited, code, status = 0.0, "NO_RESPONSE", None
@@ -130,7 +153,7 @@ class TmsClient:
             return True
 
         for attempt in range(self.MAX_ATTEMPTS):
-            while delay := self.limiter.try_acquire():
+            while delay := self.limiter.try_acquire(self.reserve):
                 if not wait(delay):
                     raise TmsUnavailable("RATE_LIMITED")
             try:
@@ -159,6 +182,13 @@ class TmsClient:
             if not wait(delay):
                 break
         raise TmsUnavailable(code, status)
+
+
+def _other_booking(shipment: dict, date: str, slot: str) -> bool:
+    """True only if the reply clearly names another date or slot."""
+    booked = str(shipment.get("next_attempt"))
+    dates, slots = re.findall(r"\d{4}-\d\d-\d\d", booked), re.findall("morning|afternoon|evening", booked)
+    return bool(dates and date not in dates or slots and slot not in slots)
 
 
 def _retry_after(resp: httpx.Response) -> float:

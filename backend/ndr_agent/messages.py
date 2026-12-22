@@ -96,10 +96,10 @@ _T = {
         "क्या यह पता सही है? {line1}, {landmark} के पास, {pincode}। पक्का करने के लिए हाँ लिखें।",
         "இந்த முகவரி சரியா? {line1}, {landmark} அருகில், {pincode}. உறுதிப்படுத்த ஆம் என அனுப்புங்கள்."),
     "done_address_update": (
-        "Thank you, your address is updated. Our team will arrange the next delivery.",
-        "Shukriya, aapka address update ho gaya. Humari team agli delivery arrange karegi.",
-        "धन्यवाद, आपका पता अपडेट हो गया। हमारी टीम अगली डिलीवरी की व्यवस्था करेगी।",
-        "நன்றி, உங்கள் முகவரி புதுப்பிக்கப்பட்டது. அடுத்த டெலிவரியை எங்கள் குழு ஏற்பாடு செய்யும்."),
+        "Thank you, your address is updated.",
+        "Shukriya, aapka address update ho gaya.",
+        "धन्यवाद, आपका पता अपडेट हो गया।",
+        "நன்றி, உங்கள் முகவரி புதுப்பிக்கப்பட்டது."),
     "confirm_prepaid": (
         "Should we switch this order to online payment and send you a payment link? Reply YES to confirm.",
         "Kya is order ko online payment mein badal kar payment link bhejein? Confirm karne ke liye HAAN likhein.",
@@ -146,10 +146,10 @@ _T = {
         "अब आपको इस बारे में हमारी ओर से कोई मैसेज नहीं आएगा।",
         "இது குறித்து இனி எங்களிடமிருந்து எந்தச் செய்தியும் வராது."),
     "reminder": (
-        "A quick reminder: your {brand} order is waiting for your reply so we can deliver it.",
-        "Ek reminder: aapka {brand} order aapke jawab ka intezaar kar raha hai, taaki hum deliver kar sakein.",
-        "एक रिमाइंडर: आपका {brand} ऑर्डर आपके जवाब का इंतज़ार कर रहा है, ताकि हम डिलीवर कर सकें।",
-        "நினைவூட்டல்: உங்கள் {brand} ஆர்டரை டெலிவரி செய்ய உங்கள் பதிலுக்காகக் காத்திருக்கிறோம்."),
+        "A quick reminder: we are waiting for your reply about your {brand} order.",
+        "Ek reminder: aapke {brand} order ke baare mein aapke jawab ka intezaar hai.",
+        "एक रिमाइंडर: आपके {brand} ऑर्डर के बारे में आपके जवाब का इंतज़ार है।",
+        "நினைவூட்டல்: உங்கள் {brand} ஆர்டர் பற்றி உங்கள் பதிலுக்காகக் காத்திருக்கிறோம்."),
     "handoff": (
         "I'm passing this to our team. They will get back to you.",
         "Main yeh humari team ko de raha hoon. Woh aapse sampark karenge.",

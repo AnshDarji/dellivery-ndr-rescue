@@ -2,7 +2,7 @@
 
 Rules that must always hold:
 - no write without a "yes" to a message that spelled out exactly what will be written
-- at most one write per NDR (opt-out is the only extra)
+- at most one booking per NDR; an address fix may come before it, opt-out may come at any time
 - after STOP: one confirmation, then silence
 """
 
@@ -10,7 +10,7 @@ import datetime as dt
 from dataclasses import dataclass, field
 
 from .messages import render
-from .tms import TmsClient, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
+from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
 from .understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, YES_FILLER,
                          Address, Understanding, clean, detect_language, understand)
 
@@ -19,8 +19,9 @@ ACTIVE, DONE, HANDED_OFF, CLOSED, OPTED_OUT = "active", "done", "handed_off", "c
 MAX_MISSES = 3  # messages in a row we could not use before a person takes over
 MAX_PINCODE_FAILURES = 2
 WINDOW_DAYS = 3  # the TMS accepts today up to today + 3
-# Our own rule, not the TMS's: stop taking a slot for today after this hour (IST).
-SAME_DAY_CUTOFF = {"morning": 8, "afternoon": 11, "evening": 15}
+# The TMS does not define slot hours. We refuse a slot for today only once it is clearly over (IST).
+SLOT_OVER = {"morning": 12, "afternoon": 17, "evening": 21}
+REMINDER_HOURS = range(9, 20)  # IST
 
 
 @dataclass
@@ -47,6 +48,7 @@ class Conversation:
     misses: int = 0
     pincode_failures: int = 0
     written: str | None = None  # the one TMS action done, or possibly done, for this NDR
+    address_saved: bool = False
     outcome: str | None = None
     desk_reason: str | None = None  # why a person has to look at this
     reminded: bool = False
@@ -55,14 +57,19 @@ class Conversation:
 
 
 class Agent:
-    def __init__(self, tms: TmsClient, clock, *, remind_after_minutes: int = 30, handoff_after_minutes: int = 60):
+    def __init__(self, tms: TmsClient, clock, *, remind_after_minutes: int = 30, handoff_after_minutes: int = 60,
+                 opted_out: set | None = None):
         self.tms, self.clock = tms, clock
+        self.opted_out = set() if opted_out is None else opted_out  # shipments; ours, so it holds when the TMS is down
         self.remind_after = dt.timedelta(minutes=remind_after_minutes)
         self.handoff_after = dt.timedelta(minutes=handoff_after_minutes)
 
     # --- entry points; each returns the messages to send ---
     def start(self, ndr: Ndr) -> Conversation:
         c = Conversation(ndr, language=ndr.preferred_language or "en")
+        if ndr.awb in self.opted_out:
+            c.state, c.outcome = OPTED_OUT, OPT_OUT
+            return c
         c.expecting = {"ADDRESS_ISSUE": "line1", "FUTURE_DELIVERY_REQUESTED": "day",
                        "COD_NOT_READY": None}.get(ndr.reason_code, "want")
         self._say(c, f"open_{ndr.reason_code}")
@@ -78,15 +85,21 @@ class Agent:
 
     def tick(self, c: Conversation) -> list[str]:
         """Call regularly: one reminder, then hand over silently."""
+        if c.state == OPTED_OUT and c.desk_reason == "opt_out_not_saved":
+            self._save_opt_out(c)
         if c.state != ACTIVE:
             return []
         idle = self.clock.now() - c.last_sent_at
-        if not c.reminded and idle >= self.remind_after:
-            c.reminded = True
+        if not c.reminded and idle >= self.remind_after and self.clock.now().hour in REMINDER_HOURS:
+            c.reminded, before = True, len(c.messages)
             self._say(c, "reminder")
-            return [c.messages[-1][1]]
+            self._ask(c)  # a "yes" must answer the question the customer can see
+            text = "\n".join(text for _, text in c.messages[before:])
+            c.messages[before:] = [("agent", text)]
+            return [text]
         if c.reminded and idle >= self.handoff_after:
-            c.state, c.desk_reason, c.outcome = HANDED_OFF, "no_reply", "no_reply"
+            c.state, c.desk_reason = HANDED_OFF, "book_delivery" if c.address_saved else "no_reply"
+            self._set_outcome(c, "no_reply")
         return []
 
     # --- routing ---
@@ -94,10 +107,11 @@ class Agent:
         if u.intent == OPT_OUT:
             return self._opt_out(c)
         if c.state == HANDED_OFF:
-            return None
+            if c.desk_reason not in ("no_reply", "book_delivery"):
+                return None
+            c.state, c.desk_reason = ACTIVE, "book_delivery" if c.address_saved else None  # only silence got us here
         if c.state == DONE:
-            words = clean(text).lower().strip(" .!").split()
-            if u.yes or all(w in YES_FILLER for w in words):
+            if _is_thanks(text, u):
                 return None
             return self._hand_off(c, "change_after_done")
 
@@ -119,6 +133,8 @@ class Agent:
                 c.day = c.slot = None
             c.day, c.slot = u.day or c.day, u.slot or c.slot
             return self._continue_reattempt(c)
+        if intent == ADDRESS and c.address_saved:
+            return self._hand_off(c, "change_after_done")
         if intent == ADDRESS:
             return self._continue_address(c, u.address)
         if intent == PREPAID:
@@ -129,16 +145,20 @@ class Agent:
         if intent == HUMAN:
             return self._hand_off(c, "customer_asked")
         if intent == ABUSE:
-            c.state, c.outcome, c.pending = CLOSED, "close_politely", None
+            c.state, c.pending = CLOSED, None
+            self._set_outcome(c, "close_politely")
             return self._say(c, "close_politely")
         if intent == PRICE:
-            c.outcome, c.pending = "no_promise", None
+            c.pending = None
+            self._set_outcome(c, "no_promise")
             return self._miss(c, "no_promise")
         if c.pending and u.no:
             c.pending = c.day = c.slot = c.expecting = None
-            c.address = Address()
+            c.address = c.address if c.address_saved else Address()
             return self._miss(c, "ask_change")
-        c.outcome = "redirect"
+        if c.expecting in ("day", "slot") and _is_thanks(text, u):
+            return self._miss(c, None, repeat_question=True)
+        self._set_outcome(c, "redirect")
         return self._miss(c, "redirect", repeat_question=True)
 
     def _intent_in_context(self, c: Conversation, text: str, u: Understanding) -> str | None:
@@ -149,6 +169,8 @@ class Agent:
         if c.expecting == "landmark" and u.intent is None and not (u.yes or u.no) and len(text.split()) <= 8:
             u.address.landmark = clean(text).strip(" .।")
             return ADDRESS
+        if c.address_saved and u.intent == ADDRESS and not u.address:  # "same address, tomorrow morning"
+            return REATTEMPT if u.day or u.slot else None
         if u.intent is None and (u.day or u.slot) and (c.pending == REATTEMPT or c.expecting in ("day", "slot")):
             return REATTEMPT
         return u.intent
@@ -161,7 +183,7 @@ class Agent:
         today = self._today()
         if not today <= day <= today + dt.timedelta(days=WINDOW_DAYS) or day.weekday() == 6:
             return False
-        latest = SAME_DAY_CUTOFF[slot or "evening"]
+        latest = SLOT_OVER[slot or "evening"]
         return day != today or self.clock.now().hour < latest
 
     def _continue_reattempt(self, c: Conversation) -> None:
@@ -239,6 +261,7 @@ class Agent:
                 result = self.tms.return_to_origin(ndr.ndr_id, ndr.awb, c.rto_reason)
         except TmsOptedOut:
             c.written, c.state, c.outcome = None, OPTED_OUT, OPT_OUT
+            self.opted_out.add(ndr.awb)
             return None
         except TmsRejected as e:
             c.written = None
@@ -246,25 +269,36 @@ class Agent:
                 message = "bad_pincode" if e.code == "BAD_PINCODE" else "not_serviceable"
                 return self._pincode_failed(c, message, c.address.pincode)
             return self._hand_off(c, f"tms_rejected:{e.code}", "outcome_unclear")
+        except TmsConflict:
+            return self._hand_off(c, "already_done_differently", "outcome_unclear")
         except TmsError:
             return self._hand_off(c, "write_outcome_unknown", "outcome_unclear")
         if action == PREPAID and not result.get("payment_link"):
             return self._hand_off(c, "no_payment_link", "outcome_unclear")
 
         c.state, c.outcome = DONE, action
-        if action in (ADDRESS, PREPAID):
-            c.desk_reason = "book_delivery"  # neither of these books a delivery in the TMS
+        # Neither an address fix nor a prepaid switch books a delivery in the TMS.
+        c.desk_reason = "book_delivery" if action in (ADDRESS, PREPAID) else None
         self._say(c, f"done_{action}", day=c.day, slot=c.slot, link=result.get("payment_link"))
+        if action == ADDRESS:
+            c.state, c.address_saved = ACTIVE, True
+            self._continue_reattempt(c)
 
     def _opt_out(self, c: Conversation) -> None:
         c.state, c.outcome, c.pending = OPTED_OUT, OPT_OUT, None
+        self.opted_out.add(c.ndr.awb)
+        self._save_opt_out(c)
+        self._say(c, "opt_out")
+
+    def _save_opt_out(self, c: Conversation) -> None:
         try:
             self.tms.opt_out(c.ndr.ndr_id, c.ndr.awb)
         except TmsOptedOut:
             pass
         except TmsError:
-            c.desk_reason = "opt_out_not_saved"  # we stay silent either way
-        self._say(c, "opt_out")
+            c.desk_reason = "opt_out_not_saved"  # tick() tries again; we stay silent either way
+            return
+        c.desk_reason = None
 
     # --- talking ---
     def _ask(self, c: Conversation) -> None:
@@ -280,11 +314,12 @@ class Agent:
         elif c.expecting in ("line1", "landmark", "pincode"):
             self._say(c, f"ask_{c.expecting}")
 
-    def _miss(self, c: Conversation, message: str, repeat_question: bool = False) -> None:
+    def _miss(self, c: Conversation, message: str | None, repeat_question: bool = False) -> None:
         c.misses += 1
         if c.misses >= MAX_MISSES:
             return self._hand_off(c, "not_understood")
-        self._say(c, message)
+        if message:
+            self._say(c, message)
         if repeat_question:
             self._ask(c)
 
@@ -292,6 +327,14 @@ class Agent:
         c.state, c.desk_reason, c.pending = HANDED_OFF, reason, None
         self._say(c, message)
 
+    def _set_outcome(self, c: Conversation, outcome: str) -> None:
+        if not c.address_saved:  # a saved address stays the result unless a booking follows
+            c.outcome = outcome
+
     def _say(self, c: Conversation, name: str, **values) -> None:
         c.messages.append(("agent", render(name, c.language, brand=c.ndr.brand, **values)))
         c.last_sent_at = self.clock.now()
+
+
+def _is_thanks(text: str, u: Understanding) -> bool:
+    return u.yes or all(word in YES_FILLER for word in clean(text).lower().strip(" .!").split())

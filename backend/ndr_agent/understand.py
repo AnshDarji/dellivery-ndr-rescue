@@ -33,9 +33,9 @@ def _rx(words: str = "", stems: str = ""):
 
 
 SLOTS = {
-    "morning": _rx("morning|subah|subha|savere|sawere|सुबह|सवेरे", "காலை|kaalai|kalaila"),
-    "afternoon": _rx("afternoon|noon|after lunch|dopahar|dopeher|दोपहर", "மதிய|madhiyam|mathiyam"),
-    "evening": _rx("evening|eve|shaam|sham|shyam|शाम", "மாலை|சாயங்கால|maalai|sayangalam"),
+    "morning": _rx("(?:before|b4|by) noon|morning|subah|subha|savere|sawere|सुबह|सवेरे", "காலை|kaalai|kalaila"),
+    "afternoon": _rx("afternoon|(?<!before )(?<!b4 )(?<!by )noon|after lunch|dopahar|dopeher|दोपहर", "மதிய|madhiyam|mathiyam"),
+    "evening": _rx("evening|eve|shaam|sham|shyam|शाम", "மாலை|சாயங்கால|maalai|saa?yangal"),
 }
 RELATIVE_DAYS = [  # longest first: "day after tomorrow" contains "tomorrow"
     (2, _rx("day after tomorrow|day after|parso|parson|परसों|परसो", r"நாளை ?மறுநாள்|நாளன்னைக்கு|நாளை மறு|naalai marunaal")),
@@ -52,8 +52,11 @@ WEEKDAYS = [
     _rx("sunday|raviwar|ravivar|itwar|रविवार|इतवार", "ஞாயிறு|ஞாயிற்று"),
 ]
 MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
-CALENDAR = re.compile(rf"(?<!\d)(\d{{1,2}})(?:st|nd|rd|th)? ?(?:({'|'.join(MONTHS)})[a-z]*|tarikh|तारीख|தேதி)(?!{_L})", re.I)
-NOT_BEFORE = re.compile(r"(?:\bnot|\bdon't come|\bexcept) (?:on )?$", re.I)
+CALENDAR = re.compile(rf"(?<!\d)(\d{{1,2}})(?:st|nd|rd|th)? ?(?:(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(?:uary|ruary|ch|il|e|y|ust|t|tember|ober|ember)?|tarikh|तारीख|தேதி)(?!{_L})", re.I)
+ORDINAL = re.compile(rf"(?<!{_L})on (?:the )?(\d{{1,2}})(?:st|nd|rd|th)(?!{_L})", re.I)  # "on 24th", but not "4th floor"
+CLOCK = re.compile(rf"(?<!\d)(\d{{1,2}})(?::\d\d)? ?(am|pm|baje|बजे|மணி)(?!{_L})", re.I)
+BUSY_BEFORE = re.compile(r"\b(?:at work|busy|away|out|not free|office)\b[^,.]*$", re.I)
+NOT_BEFORE = re.compile(r"(?:\bnot|\btill|\buntil|\bdon't come|\bexcept) (?:on )?$", re.I)
 NOT_AFTER = re.compile(r"^ ?(?:ko |को )?(?:nahi|nahin|nhi|mat|नहीं|मत|வேண்டாம்)", re.I)
 
 DELIVERY_CUE = _rx(
@@ -193,14 +196,26 @@ def _kept(rx, text: str) -> tuple[bool, str]:
     """Whether rx matches without being negated, plus the text with every match blanked out."""
     found = False
     for m in rx.finditer(text):
-        if not (NOT_BEFORE.search(text[:m.start()]) or NOT_AFTER.search(text[m.end():])):
+        before = text[:m.start()]
+        if not (NOT_BEFORE.search(before) or BUSY_BEFORE.search(before) or NOT_AFTER.search(text[m.end():])):
             found = True
     return found, rx.sub(lambda m: "#" * len(m.group()), text)
 
 
 def find_slot(text: str) -> str | None:
     found = [name for name, rx in SLOTS.items() if _kept(rx, text)[0]]
+    if not found and (m := CLOCK.search(text)):
+        return _slot_at(int(m[1]), m[2].lower())
     return found[0] if len(found) == 1 else None
+
+
+def _slot_at(hour: int, unit: str) -> str | None:
+    """"5 baje" has no am or pm; deliveries happen by day, so 9 to 11 is morning and 4 to 8 evening."""
+    if unit == "am" or unit != "pm" and 9 <= hour <= 11:
+        return "morning"
+    if hour in (12, 1, 2, 3):
+        return "afternoon"
+    return "evening" if 4 <= hour <= 8 else None
 
 
 def find_day(text: str, today: dt.date) -> dt.date | None:
@@ -213,6 +228,9 @@ def find_day(text: str, today: dt.date) -> dt.date | None:
     for weekday, rx in enumerate(WEEKDAYS):
         if _kept(rx, text)[0]:
             days.add(today + dt.timedelta(days=(weekday - today.weekday()) % 7))
+    for m in ORDINAL.finditer(text):
+        if day := _calendar_day(int(m[1]), None, today):
+            days.add(day)
     for m in CALENDAR.finditer(text):
         day = _calendar_day(int(m[1]), m[2], today)
         if day:

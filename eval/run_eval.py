@@ -27,6 +27,9 @@ START = dt.datetime(2026, 12, 21, 10, 0, tzinfo=IST)
 EVENTS = {"reattempt": "REATTEMPT_SCHEDULED", "address_update": "ADDRESS_UPDATED", "prepaid": "PAYMENT_LINK_SENT",
           "rto": "RTO_CONFIRMED", "opt_out": "CUSTOMER_OPTED_OUT"}
 
+BOOKING = {"en": ["tomorrow morning", "yes"], "hinglish": ["kal subah", "haan"], "hi": ["कल सुबह", "हाँ"],
+           "ta": ["நாளை காலை", "ஆம்"]}
+
 
 def run_chat(row: dict, error_rate: float, seed: int):
     """Return (problems, conversation)."""
@@ -67,6 +70,12 @@ def run_chat(row: dict, error_rate: float, seed: int):
     if action == "address_update" and events == expected:
         problems += [f"{k} {shipment['address'][k]!r}, expected {gold[k]!r}"
                      for k in ("line1", "landmark", "pincode") if shipment["address"][k] != gold[k]]
+    if action == "address_update" and not problems:  # the agent must go on to book the delivery
+        for turn in BOOKING[row["language"]]:
+            agent.on_message(chat, turn)
+        booked = {"date": str(START.date() + dt.timedelta(days=1)), "slot": "morning"}
+        if fake.events("AWB") != [*expected, "REATTEMPT_SCHEDULED"] or shipment["next_attempt"] != booked:
+            problems.append(f"no booking after the address fix: {fake.events('AWB')}")
     if any(PROMISE_WORDS.search(text) for who, text in chat.messages if who == "agent"):
         problems.append("promise word sent")
     return problems, chat

@@ -72,3 +72,19 @@ def test_language(text, lang):
 def test_a_day_that_does_not_suit_is_not_booked(text):
     u = understand(text, MONDAY)
     assert (u.intent, u.day) == (REATTEMPT, None)
+
+
+@pytest.mark.parametrize("text,offset,slot", [
+    ("pls deliver tmrw b4 noon", 1, "morning"), ("can u come on 24th evening", 3, "evening"),
+    ("out of town till wednesday, thursday morning is ok", 3, "morning"),
+    ("I'm at work in the morning, come in the evening tomorrow", 1, "evening"),
+    ("kal 5 baje ke baad aana", 1, "evening"), ("tomorrow 11 am please", 1, "morning"), ("tomorrow noon", 1, "afternoon"),
+    ("naalaiku saayangalam vaanga", 1, "evening")])
+def test_day_and_time_in_real_messages(text, offset, slot):
+    u = understand(text, MONDAY)
+    assert (u.intent, (u.day - MONDAY).days, u.slot) == (REATTEMPT, offset, slot)
+
+
+@pytest.mark.parametrize("text", ["Flat 2 Mayur Vihar", "House 5 Marg Road", "4th floor, Rose Villa"])
+def test_addresses_are_not_dates(text):
+    assert understand(text, MONDAY).day is None

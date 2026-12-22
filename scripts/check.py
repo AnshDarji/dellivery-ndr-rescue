@@ -28,6 +28,8 @@ PLANTED_BUGS = [
     ("books a slot that has passed", ENGINE,
      "if action == REATTEMPT and not self._is_bookable(c.day, c.slot):", "if False:"),
     ("accepts any pincode", ENGINE, "if not serviceable:", "if False:"),
+    ("a reminder hides the question a yes will answer", ENGINE, "self._ask(c)  # a", "pass  # a"),
+    ("confirms an old booking as the new one", TMS, "if differs(result):", "if False:"),
     ("HELP is ignored", ENGINE, "if intent == HUMAN:", "if False:"),
     ("STOP is ignored after a handover", ENGINE, "if u.intent == OPT_OUT:", "if u.intent == OPT_OUT and c.state != HANDED_OFF:"),
     ("always replies in English", ENGINE, "c.language = detect_language(text, c.language)", "c.language = 'en'"),

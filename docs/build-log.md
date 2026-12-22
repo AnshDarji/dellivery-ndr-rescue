@@ -2,6 +2,15 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 22 Dec — Fixing what the review found
+**The worst one:** we asked "should we send this order back?", the customer went quiet, and our reminder said "reply so we can deliver it". Their "yes" returned the order. The reminder now repeats the open question.
+
+**The subtle one:** the TMS answers a repeated key with the *first* result. A second chat about the same shipment would have confirmed Wednesday while Tuesday stayed booked. The client now compares the answer with the request; if they differ, the customer hears "not confirmed yet" and the desk is told.
+
+**Changed our mind:** the agent now asks for a day after an address fix and books it, instead of leaving that to the desk. So an NDR can have an address write and one booking.
+
+**Assumed:** slots for today close at 12:00, 17:00 and 21:00 IST. The TMS does not define them.
+
 ## 22 Dec — 60 new messages showed what 300/300 was hiding
 **What happened:** we wrote 60 realistic messages the rules had never seen. The rules understood 34. They got 300/300 on the sample chats because those reuse a few sentences.
 

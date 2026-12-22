@@ -1,6 +1,6 @@
 import pytest
 
-from ndr_agent.tms import TmsClient, TmsOptedOut, TmsRejected, TmsUnavailable, idempotency_key
+from ndr_agent.tms import TmsClient, TmsConflict, TmsOptedOut, TmsRejected, TmsUnavailable, idempotency_key
 
 
 @pytest.mark.parametrize("fault", ["500", "500-applied", "timeout-applied"])
@@ -12,7 +12,8 @@ def test_retried_write_books_once(tms, fake, fault):
 
 def test_second_booking_with_other_details_is_not_added(tms, fake):
     tms.reattempt("N1", "AWB1", "2026-12-22", "morning")
-    tms.reattempt("N1", "AWB1", "2026-12-23", "evening")
+    with pytest.raises(TmsConflict):
+        tms.reattempt("N1", "AWB1", "2026-12-23", "evening")
     assert fake.events("AWB1") == ["REATTEMPT_SCHEDULED"]
 
 

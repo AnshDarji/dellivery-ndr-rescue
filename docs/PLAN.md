@@ -26,20 +26,14 @@ Half is the project: automated tests on our live link, 100 points plus up to 30 
 Done: discovery, TMS client, fake TMS, understanding in four languages, conversation engine, eval, automatic checks.
 Not started: LLM step, backend, database, customer chat, ops console, deployment, README, architecture document, demo.
 
-### Problems found in review, fix first
-| # | Problem | Fix |
-|---|---|---|
-| 1 | A customer is asked "send the order back?", goes quiet, and gets a reminder that says "so we can deliver it". A "yes" to that reminder returns the order, which cannot be undone. | The reminder repeats the open question |
-| 2 | After a silent handover to the desk, a customer who writes "yes, deliver tomorrow" gets no reply | A late reply reopens the chat |
-| 3 | If the TMS is down when a customer says STOP, a new failed delivery for the same shipment starts messaging them again | Keep our own opt-out list and retry the TMS write |
-| 4 | Reminders go out at any hour, including 00:15 | Reminders only 09:00 to 20:00 IST. First messages stay within the 30-minute target, and the test hooks always answer |
-| 5 | Polling uses up the 30 calls a minute, so customers waited about 40 s (median) in a simulation | Customer calls go first; polling uses what is left |
-| 6 | Reading pages while deliveries close skips rows: 40 open ones were missed in one simulated sweep | Sweep repeatedly and compare with our own records |
-| 7 | HTTP client logs full URLs at INFO, including pincodes | Turn that logger down and add a redaction filter |
-| 9 | A second chat about the same shipment reuses the key, so the TMS replays the first booking. We would confirm the new date while the old one stands. | Compare the reply with what we asked for; if they differ, tell the desk |
-| 10 | We refuse "this evening" from 15:00, but the brief allows today. A test chat could fail on this. | Refuse only slots that are over: morning from 12:00, afternoon from 17:00, evening from 21:00 |
-| 8 | Tests missed 20 of the bugs planted in review | Mostly closed on 22 December (`tests/test_promises.py`). Left: address in HTTP logs, a rule that catches promises made without the listed words |
-| 11 | Only 40 of 60 new realistic messages are understood correctly (`eval/run_messages.py`). Weakest: Tamil in English letters | The LLM step, scored on new messages it was not tuned on. Fix the wrong dates in the rules |
+### Problems found in review
+Fixed on 22 December, each with a test in `backend/tests/test_review_fixes.py`: a "yes" to a reminder returning the order, no answer to late replies, STOP lost when the TMS is down, reminders at night, refusing same-day slots too early, an old booking confirmed as a new one, pincodes in HTTP logs, wrong dates. The agent now also books the delivery after an address fix.
+
+Still open, both need the backend:
+- **Polling:** rows are skipped when deliveries close during a sweep. Sweep repeatedly and compare with our own records. Use a client with `reserve=10` on the same limiter, so customers never wait for polling.
+- **Opt-out list:** it lives in memory. Store it in Postgres.
+
+Also open: the rules understand 46 of 60 realistic messages and miss 14 (`eval/run_messages.py`). The rules were partly fixed after seeing these messages, so judge the LLM step on new ones.
 
 ## What makes it stand out
 One line: *the LLM understands, code decides, templates speak, and every decision can be explained.*
@@ -55,7 +49,6 @@ FastAPI, React with TypeScript (Vite), Postgres, one Docker image. AWS EC2 with 
 Each phase ends with the `phase-gate` skill.
 
 **23 December: live link and correct outcomes**
-- Fix the problems above. After an address fix, the agent asks for a day and books it.
 - FastAPI, Postgres, the two test hooks, stored steps and writes. **Deploy the same day**, then keep deploying.
 - Masking and the LLM step for messages the rules do not understand.
 - *Accept:* both hooks work on the public HTTPS link. A lost TMS response still gives exactly one write. Restarting the server mid-chat loses nothing. No phone number or address reaches a model or a log.
