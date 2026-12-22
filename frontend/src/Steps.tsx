@@ -18,7 +18,7 @@ const SAID: Record<string, string> = {
   redirect: 'Steered back to the delivery', no_promise: 'Said the price cannot change', close_politely: 'Closed politely', opt_out: 'Confirmed STOP, once',
   reminder: 'Sent one reminder', handoff: 'Said our team will get in touch', outcome_unclear: 'Said it is not confirmed yet',
 }
-const PARTS: Record<string, string> = { line1: 'house and street', landmark: 'landmark', pincode: 'pincode', bad_pincode: 'a pincode that cannot be right' }
+const PARTS: Record<string, string> = { line1: 'house and street', landmark: 'landmark', digipin: 'the exact place', area: 'the area', pincode: 'pincode', bad_pincode: 'a pincode that cannot be right' }
 
 const MEANING: Record<string, string> = {
   reattempt: 'wants a delivery', address_update: 'address details', prepaid: 'wants to pay online', rto: 'wants to return it',
@@ -37,8 +37,12 @@ export function describe({ kind, data }: Step): [string, string?] | null {
     case 'asked_ai': return ['The AI saw only this', `“${data.saw}”`]
     case 'said': return [SAID[data.template] ?? 'Sent the first message']
     case 'tms_write': return data.status === 'sending' ? null
+      : data.status === 'asked again' ? ['No answer from the courier system', 'It may be saved or not. We asked again with the same key.']
       : [`${actionName(data.action)}: ${data.status === 'confirmed' ? 'saved' : data.status}`, data.code ?? (data.status === 'confirmed' ? 'The courier system saved it. It cannot be saved twice.' : undefined)]
     case 'handed_to_desk': return ['Passed to the team', deskReason(data.reason)]
+    case 'phoned': return ['Phoned the customer', 'One call per order, by day only']
+    case 'call_answered': return ['The customer picked up']
+    case 'call_declined': return ['The customer declined the call']
     case 'taken_over': return ['A person took over']
     case 'handed_back': return ['Handed back to the agent']
     case 'finished_by_team': return ['The team finished this order']

@@ -10,6 +10,7 @@ PLACE_WORDS = (r"nagar|colony|road|street|marg|lane|gali|sector|block|phase|layo
 _MASKS = [
     (re.compile(r"\S+@\S+\.\S+"), "[EMAIL]"),
     (re.compile(r"https?://\S+"), "[LINK]"),
+    (re.compile(r"digi ?pin\S*(?:\s+[\w-]+)?", re.I), "[PLACE]"),
     (re.compile(r"((?:my name is|i am called|mera naam|मेरा नाम|என் பெயர்) )\S+(?: (?!hai\b|है)[A-Z]\w+)?", re.I), r"\1[NAME]"),
     (re.compile(rf"(?:\S+ )?\S+ (?:{PLACE_WORDS})(?!\w)", re.I), "[PLACE]"),
     (re.compile(r"(?:near|opposite|behind|beside) (?:the )?\S+(?: (?:temple|mandir|school|atm|mall|shop|hospital|church))?", re.I), "[PLACE]"),

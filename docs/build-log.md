@@ -2,6 +2,17 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec, night — Three features from reading how others fight failed deliveries
+We read what courier and voice companies write about this problem. Three things came up again and again: bad addresses, customers who never answer a message, and systems that fail in the middle.
+
+- **Share my location.** ClickPost quotes MIT research that 20 to 30% of written pincodes in India are wrong. The customer can now tap a button; the phone's place becomes a DIGIPIN, India Post's open address grid, about 4 by 4 metres. It goes into the landmark, the only free field the courier system has, after the usual yes. We refuse a place the phone is not sure about (more than 100 metres off). No map company and no AI sees it.
+- **A phone call after silence.** Ekart's voice agents make over 100,000 follow-up calls a month. Ours rings in the customer's web page: one call per order, by day only, never after STOP. It speaks our fixed messages with the device's own voice, and the keys send ordinary replies, so a call cannot do anything a chat cannot. It is not connected to a phone company yet.
+- **Break the courier system.** A switch in the live chat makes the courier system save the booking but lose its answer, twice. The booking still exists once, and the page says how often the answer got lost.
+
+**Skip the wait** lets a judge see the reminder, the call and the handover in seconds instead of an hour and a half.
+
+**What broke while building:** pressing "Start again" while a message was on its way put that message into the new chat. Now an answer that belongs to an old chat is dropped.
+
 ## 23 Dec, night — The agent understood 37 of 105 new messages. Now it understands 77
 All 300 sample chats passed, which felt safe. Then we wrote messages the way people really type them, and the agent understood barely a third: "delivery wala aaya hi nahi", "is this a scam", "kis company se ho", "cash khatam ho gaya".
 

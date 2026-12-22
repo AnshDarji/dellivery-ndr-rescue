@@ -6,7 +6,7 @@ import { type Step, StepLine, actionName, describe } from './Steps'
 
 interface Row {
   id: string; awb: string; brand: string; reason: string; city: string; language: string; attempt: number; cod_amount: number
-  phone: string; state: string; mode: string; outcome: string | null; desk_reason: string | null; failed_at: string; updated_at: string; at_risk: number; nobody_came: boolean
+  phone: string; state: string; mode: string; outcome: string | null; desk_reason: string | null; failed_at: string; updated_at: string; at_risk: number; nobody_came: boolean; called: boolean
 }
 interface Booking { date: string; slot: string }
 interface Detail extends Row { messages: Message[]; steps: Step[]; booked: Booking | null; writes: { key: string; action: string; status: string; tries: number }[] }
@@ -119,7 +119,7 @@ const HELP: Record<string, [string, string]> = {
   customer_asked: ['Customer asked to talk to a person', 'The agent stepped back at once.'],
   not_understood: ['We could not understand this customer', 'We asked again and did not guess.'],
   pincode: ['The pincode did not work twice', 'The address has not been changed.'],
-  no_reply: ['The customer did not reply', 'We sent one message and one reminder.'],
+  no_reply: ['The customer did not reply', 'We sent one message and one reminder. If they answer later, the agent carries on.'],
   book_delivery: ['A delivery still has to be booked', 'The first part is saved. The new delivery is not booked yet.'],
   write_outcome_unknown: ['The courier system did not confirm', 'We do not know yet if it was saved. We keep checking.'],
   already_done_differently: ['The courier system has a different booking', 'Look at the courier record before you reply.'],
@@ -178,6 +178,7 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
             {canChange && <button className={needsYou(data) ? 'main' : ''} onClick={() => setChanging(true)}><Icon name="edit" />Change the delivery time</button>}
             {!stopped && !human && <button className={needsYou(data) && !canChange ? 'main' : ''} onClick={() => act('takeover')}><Icon name="send" />Reply to the customer</button>}
             {needsYou(data) && <button className={data.state === 'done' && !human ? 'main' : ''} onClick={async () => { if (await act('finish')) close() }}><Icon name="once" />Mark as finished</button>}
+            {data.desk_reason === 'no_reply' && !data.called && !human && <button onClick={() => act('call')}><Icon name="phone" />Let the agent call</button>}
             {human && !stopped && <button onClick={() => act('handback')}>Hand back to the agent</button>}
           </div>
         </>}

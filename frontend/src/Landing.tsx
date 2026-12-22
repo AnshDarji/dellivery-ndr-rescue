@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { LANGUAGES, REASONS, call, day, why } from './api'
-import { ChatBox, Progress, useChat } from './Chat'
+import { LANGUAGES, REASONS, call, day, rupees, why } from './api'
+import { ChatBox, type ChatData, Progress, useChat } from './Chat'
 import { Globe } from './Globe'
 import { Road } from './Road'
 import { City, Header, Icon, type IconName, Lab, Tick } from './parts'
@@ -43,13 +43,26 @@ export function Landing() {
           <Lab />
         </section>
         <section className="box wide end" id="end">
-          <h2>Each returned parcel costs a brand ₹150 to ₹200</h2>
-          <p className="lead">One quick message can save the delivery.</p>
+          <Savings />
           <a className="button main" href="#try">Try the chat</a>
         </section>
       </main>
       <footer><div className="wrap"><span>NDR Rescue, a pilot for Dellivery</span><a href="/console">Team sign in</a></div></footer>
     </div>
+  )
+}
+
+/** Only the client's own numbers: returns from 31% to 24%, and 150 to 200 rupees for each return. */
+function Savings() {
+  const [orders, setOrders] = useState(10000)
+  const fewer = Math.round(orders * .07)
+  return (
+    <>
+      <h2>{fewer.toLocaleString('en-IN')} fewer returns a month save {rupees(fewer * 150)} to {rupees(fewer * 200)}</h2>
+      <label className="savings">For a brand with {orders.toLocaleString('en-IN')} cash orders a month
+        <input type="range" min={1000} max={100000} step={1000} value={orders} onChange={e => setOrders(Number(e.target.value))} /></label>
+      <p className="small">This is Dellivery’s goal, not our result: returns down from 31% to 24%, at ₹150 to ₹200 each.</p>
+    </>
   )
 }
 
@@ -98,11 +111,22 @@ function How() {
   )
 }
 
+/** What happens when a customer never replies, without making anybody wait an hour and a half. */
+function Silence({ live, chat }: { live: ReturnType<typeof useChat>; chat: ChatData }) {
+  if (chat.state !== 'active') return null
+  const reminded = chat.steps.some(s => s.kind === 'said' && s.data.template === 'reminder')
+  return (
+    <p className="silence"><span><b>What if nobody replies?</b>{reminded ? 'One more hour of silence brings a phone call.' : 'After 30 minutes we send one reminder.'}</span>
+      <button disabled={live.waiting !== null} onClick={() => live.post('/skip-the-wait', {})}>Skip the wait</button></p>
+  )
+}
+
 /** A live chat with the real agent, on a new test order in the courier sandbox. */
 function Try() {
   const [reason, setReason] = useState('CUSTOMER_NOT_REACHABLE')
   const [language, setLanguage] = useState('hinglish')
   const [id, setId] = useState<string | null>(null)
+  const [breakIt, setBreakIt] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const live = useChat(id)
@@ -110,7 +134,7 @@ function Try() {
   async function start() {
     setBusy(true)
     setError('')
-    try { setId((await call<{ chat: string }>('/demo/start', { reason_code: reason, language })).chat) } catch (e) { setError(why(e)) }
+    try { setId((await call<{ chat: string }>('/demo/start', { reason_code: reason, language, answers_get_lost: breakIt })).chat) } catch (e) { setError(why(e)) }
     setBusy(false)
   }
   const choices = (options: Record<string, string>, value: string, choose: (code: string) => void) => (
@@ -126,6 +150,7 @@ function Try() {
             <div className="start">
               <fieldset><legend>Your language</legend>{choices(LANGUAGES, language, setLanguage)}</fieldset>
               <details><summary>The delivery failed because: <b>{REASONS[reason].toLowerCase()}</b></summary><fieldset aria-label="What went wrong">{choices(REASONS, reason, setReason)}</fieldset></details>
+              <label className="switch"><input type="checkbox" role="switch" checked={breakIt} onChange={e => setBreakIt(e.target.checked)} /><span><b>Break the courier system</b>It saves the booking, but its answer gets lost. Twice.</span></label>
               <button className="main" onClick={start} disabled={busy || id !== null}>{busy || (id && !live.error) ? 'Creating a test order…' : 'Start the chat'}</button>
               {(error || live.error) && <p className="error" role="alert">{error || live.error}</p>}
               <p className="small">This makes a test order. Please do not type real personal details.</p>
@@ -133,6 +158,7 @@ function Try() {
         </div>
         <div>
           <Progress chat={live.chat} />
+          {id && live.chat && <Silence live={live} chat={live.chat} />}
           {id && <p className="after"><button onClick={() => setId(null)}>Start again</button><a href={`/chat/${id}#decisions`}>See every decision</a></p>}
         </div>
       </div>

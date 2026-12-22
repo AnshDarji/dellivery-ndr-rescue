@@ -25,7 +25,7 @@ from sqlalchemy.exc import IntegrityError
 from . import db
 from .clock import SystemClock
 from .config import Settings, brand_rules
-from .engine import ACTIVE, DONE, HANDED_OFF, OPTED_OUT, Address, Agent, Conversation, Ndr
+from .engine import ACTIVE, DONE, HANDED_OFF, OPTED_OUT, REMINDER_HOURS, Address, Agent, Conversation, Ndr
 from .fake_tms import FakeTms
 from .messages import render
 from .privacy import fingerprint
@@ -137,11 +137,12 @@ class Service:
         row, _ = self.save_ndr(tenant_id, item, "agent")
         return self.start(row, channel)
 
-    def start(self, row: db.NdrRow, channel: str) -> tuple[str, list[str]]:
+    def start(self, row: db.NdrRow, channel: str, answers_get_lost: bool = False) -> tuple[str, list[str]]:
         conversation_id, trace = secrets.token_hex(16), []
         with self.session() as s:
             agent = self._agent(s, row, conversation_id, trace)
             c = agent.start(Ndr(row.ndr_id, row.awb, row.reason_code, row.brand, row.city, row.language, row.contact))
+            c.answers_get_lost = answers_get_lost
             now = self.now()
             conversation = db.ConversationRow(id=conversation_id, tenant_id=row.tenant_id, ndr_id=row.ndr_id,
                                               channel=channel, created_at=now)
@@ -189,11 +190,7 @@ class Service:
                           stop=is_opt_out(clean(message.text)))
             self._run(conversation_id, lease, self._due_work)
         finally:
-            with self.session() as s:
-                s.execute(update(db.ConversationRow).where(
-                    db.ConversationRow.id == conversation_id, db.ConversationRow.lease == lease)
-                    .values(lease=None, lease_until=None))
-                s.commit()
+            self._free(lease)
 
     @staticmethod
     def _due_work(agent: Agent, c: Conversation) -> list[str]:
@@ -224,6 +221,8 @@ class Service:
             row = s.get(db.NdrRow, (conversation.tenant_id, conversation.ndr_id))
             agent = self._agent(s, row, conversation_id, trace)
         c, before = from_json(conversation.data), set(agent.opted_out)
+        if c.answers_get_lost:
+            agent.tms = agent.tms.losing_answers()
         # A person has the chat: stay silent, but STOP still counts.
         if conversation.mode == "agent" or stop:
             replies = step(agent, c)
@@ -272,7 +271,8 @@ class Service:
                      remind_after_minutes=self.settings.remind_after, handoff_after_minutes=self.settings.handoff_after,
                      opted_out=opted_out, reader=read,
                      trace=lambda kind, **data: trace.append((kind, data)),
-                     allowed_actions=rules["actions"], languages=rules["languages"], tone=rules["tone"])
+                     allowed_actions=rules["actions"], languages=rules["languages"], tone=rules["tone"],
+                     calls=rules["calls"])
 
     def _llm_calls_today(self) -> int:
         with self.session() as s:
@@ -286,7 +286,7 @@ class Service:
             if row is None:
                 row = db.WriteRow(key=key, conversation_id=conversation_id, action=action, tries=0, status=status, at=self.now())
                 s.add(row)
-            row.status, row.tries = status, row.tries + (status == "sending")
+            row.status, row.tries = status, row.tries + (status in ("sending", "asked again"))
             s.commit()
         trace.append(("tms_write", {"action": action, "status": status, "key": key[:12], "code": code}))
 
@@ -355,7 +355,37 @@ class Service:
         self.start(row, "auto")
         return True
 
+    def skip_the_wait(self, conversation_id: str) -> None:
+        """Demo orders only: do now what would happen after a silent wait. First the reminder, then the call."""
+        with self.session() as s:
+            row = s.get(db.ConversationRow, conversation_id)
+            if not row or row.channel != "web":
+                raise NotFound("No such demo chat")
+        lease = self._take_lease(conversation_id, wait=True)
+        try:
+            self._run(conversation_id, lease, lambda agent, c: agent.tick(c, waited=True))
+        finally:
+            self._free(lease)
+
+    def answer_call(self, conversation_id: str, answered: bool) -> None:
+        def step(row, c, s):
+            if not c.called:
+                raise NotAllowed("Nobody is calling.")
+            return ("call_answered" if answered else "call_declined"), {}
+        self._desk_step(conversation_id, step)
+
     # --- the desk ---
+    def call_customer(self, conversation_id: str) -> None:
+        """The team asks the agent to phone someone who did not reply. Once per order, by day, never after STOP."""
+        def step(row, c, s):
+            if self.now().hour not in REMINDER_HOURS:
+                raise NotAllowed("We only call between 9 in the morning and 8 in the evening.")
+            if c.desk_reason != "no_reply" or c.called:
+                raise NotAllowed("This customer cannot be called. Only one call per order, and only without a reply.")
+            c.called = True
+            return "phoned", {}
+        self._desk_step(conversation_id, step)
+
     def set_mode(self, conversation_id: str, mode: str) -> None:
         def step(row, c, s):
             row.mode = mode
@@ -422,6 +452,9 @@ class Service:
                 self._store(s, row, c, [event])
                 s.commit()
         finally:
-            with self.session() as s:
-                s.execute(update(db.ConversationRow).where(db.ConversationRow.lease == lease).values(lease=None, lease_until=None))
-                s.commit()
+            self._free(lease)
+
+    def _free(self, lease: str) -> None:
+        with self.session() as s:
+            s.execute(update(db.ConversationRow).where(db.ConversationRow.lease == lease).values(lease=None, lease_until=None))
+            s.commit()

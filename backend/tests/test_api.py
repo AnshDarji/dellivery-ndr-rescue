@@ -127,3 +127,68 @@ def test_search_finds_an_order_by_number_city_or_shop(desk):
 def test_signing_out_closes_the_console(desk):
     desk.post("/api/logout")
     assert desk.get("/api/counts").status_code == 401
+
+
+def start_demo(web, reason, language="en", **more):
+    return web.post("/api/demo/start", json={"reason_code": reason, "language": language, **more}).json()["chat"]
+
+
+def test_a_shared_place_becomes_the_landmark_after_a_yes(desk, fake):
+    chat = start_demo(desk, "ADDRESS_ISSUE")
+    say = lambda text: desk.post(f"/api/chat/{chat}", json={"text": text}).json()["messages"][-1]["text"]  # noqa: E731
+    assert desk.get(f"/api/chat/{chat}").json()["wants_place"]
+    say("Ram Nagar village")
+    replies = desk.post(f"/api/chat/{chat}/place", json={"lat": 13.11179621, "lon": 80.20264269}).json()["messages"]
+    assert "6-digit pincode" in replies[-1]["text"]
+    assert "near DIGIPIN 4T396F42L7" in say("600040")
+    say("yes")
+    awb = desk.get(f"/api/conversations/{chat}").json()["awb"]
+    assert fake.shipments[awb]["address"]["landmark"] == "DIGIPIN 4T396F42L7"
+    assert desk.post(f"/api/chat/{chat}/place", json={"lat": 51.5, "lon": 0}).status_code == 422
+
+
+def test_silence_brings_one_reminder_then_one_call_and_the_team(desk, fake):
+    chat = start_demo(desk, "CUSTOMER_NOT_REACHABLE", "hi")
+    skip = lambda: desk.post(f"/api/chat/{chat}/skip-the-wait")  # noqa: E731
+    view = lambda: desk.get(f"/api/chat/{chat}").json()  # noqa: E731
+    skip()
+    assert len(view()["messages"]) == 2 and view()["call"] is None
+    skip()
+    skip()
+    seen = view()
+    assert len(seen["messages"]) == 2 and seen["call"] == "ringing" and seen["state"] == "handed_off"
+    assert [k["key"] for k in seen["keys"]] == ["1", "2", "3", "0"] and "दबाइए" in seen["keys"][0]["say"]
+    assert sum(s["kind"] == "phoned" for s in seen["steps"]) == 1
+    desk.post(f"/api/chat/{chat}/call", json={"answered": True})
+    desk.post(f"/api/chat/{chat}", json={"text": seen["keys"][0]["sends"]})
+    pressed_yes = view()["keys"][0]["sends"]
+    desk.post(f"/api/chat/{chat}", json={"text": pressed_yes})
+    assert view()["state"] == "done" and view()["call"] == "answered"
+    awb = desk.get(f"/api/conversations/{chat}").json()["awb"]
+    assert fake.events(awb) == ["REATTEMPT_SCHEDULED"]
+
+
+def test_nobody_is_called_after_stop_or_twice(desk, clock):
+    chat = start_demo(desk, "CUSTOMER_NOT_REACHABLE")
+    assert desk.post(f"/api/conversations/{chat}/call").status_code == 409  # still being handled
+    desk.post(f"/api/chat/{chat}", json={"text": "STOP"})
+    for _ in range(3):
+        desk.post(f"/api/chat/{chat}/skip-the-wait")
+    seen = desk.get(f"/api/chat/{chat}").json()
+    assert seen["call"] is None and len(seen["messages"]) == 3
+    assert desk.post(f"/api/conversations/{chat}/call").status_code == 409
+
+
+def test_a_courier_system_that_loses_answers_still_gets_one_booking(desk, fake):
+    chat = start_demo(desk, "CUSTOMER_NOT_REACHABLE", answers_get_lost=True)
+    desk.post(f"/api/chat/{chat}", json={"text": "tomorrow morning"})
+    desk.post(f"/api/chat/{chat}", json={"text": "yes"})
+    view = desk.get(f"/api/conversations/{chat}").json()
+    assert view["state"] == "done" and fake.events(view["awb"]) == ["REATTEMPT_SCHEDULED"]
+    assert view["writes"][0]["tries"] == 3 and view["writes"][0]["status"] == "confirmed"
+    assert [s["data"]["status"] for s in view["steps"] if s["kind"] == "tms_write"] == ["sending", "asked again", "asked again", "confirmed"]
+
+
+def test_only_demo_orders_can_skip_the_wait(web, fake):
+    started = web.post("/api/eval/conversations", json={"awb": "AWB9", "tms_api_key": "k"}).json()["conversation_id"]
+    assert web.post(f"/api/chat/{started}/skip-the-wait").status_code == 404

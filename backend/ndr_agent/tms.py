@@ -74,6 +74,20 @@ def idempotency_key(tenant: str, ndr_id: str, action: str) -> str:
     return "ndr-" + hashlib.sha256("\x1f".join((tenant, ndr_id, action)).encode()).hexdigest()[:40]
 
 
+class LosesAnswers:
+    """Demo only: the courier system really saves each write, but its first answers never reach us."""
+
+    def __init__(self, http: httpx.Client, times: int = 2):
+        self.http, self.left = http, times
+
+    def request(self, method: str, path: str, **kwargs) -> httpx.Response:
+        response = self.http.request(method, path, **kwargs)
+        if method == "POST" and "/shipments/" in path and self.left:
+            self.left -= 1
+            raise httpx.ReadTimeout("lost on purpose")
+        return response
+
+
 class TmsClient:
     MAX_ATTEMPTS = 5
 
@@ -92,6 +106,11 @@ class TmsClient:
         """The same connection and rate limit, reporting its writes to `log`."""
         client = copy.copy(self)
         client.log = log
+        return client
+
+    def losing_answers(self) -> "TmsClient":
+        client = copy.copy(self)
+        client._http = LosesAnswers(self._http)
         return client
 
     # --- reads ---
@@ -151,7 +170,8 @@ class TmsClient:
         key = idempotency_key(self.tenant, ndr_id, action + suffix)
         self.log(key=key, action=action + suffix, status="sending")
         try:
-            result = self._write_once(awb, action, body, key, applied, differs)
+            again = lambda code: self.log(key=key, action=action + suffix, status="asked again", code=code)  # noqa: E731
+            result = self._write_once(awb, action, body, key, applied, differs, again)
         except TmsError as e:
             unknown = isinstance(e, TmsUnavailable)
             self.log(key=key, action=action + suffix, status="unknown" if unknown else "refused", code=e.code)
@@ -159,9 +179,9 @@ class TmsClient:
         self.log(key=key, action=action + suffix, status="confirmed")
         return result
 
-    def _write_once(self, awb, action, body, key, applied, differs) -> dict:
+    def _write_once(self, awb, action, body, key, applied, differs, again) -> dict:
         try:
-            result = self._call("POST", f"/v1/shipments/{awb}/{action}", json=body, headers={"Idempotency-Key": key})
+            result = self._call("POST", f"/v1/shipments/{awb}/{action}", json=body, headers={"Idempotency-Key": key}, again=again)
         except TmsUnavailable:
             # A failed response does not prove a failed write, so look before reporting.
             shipment = self.shipment(awb)
@@ -172,7 +192,7 @@ class TmsClient:
             raise TmsConflict("ALREADY_DONE_DIFFERENTLY")
         return result
 
-    def _call(self, method: str, path: str, **kwargs) -> dict:
+    def _call(self, method: str, path: str, again=lambda code: None, **kwargs) -> dict:
         waited, code, status = 0.0, "NO_RESPONSE", None
 
         def wait(seconds: float) -> bool:
@@ -212,6 +232,7 @@ class TmsClient:
                 delay = min(8.0, 0.5 * 2**attempt) + random.random() * 0.3
             if not wait(delay):
                 break
+            again(code)
         raise TmsUnavailable(code, status)
 
 

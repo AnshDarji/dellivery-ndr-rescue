@@ -19,6 +19,8 @@ from sqlalchemy import or_, select
 
 from . import db, lab, metrics
 from .config import ROOT, Settings
+from .digipin import digipin
+from .messages import choices, phone_keys
 from .privacy import HideNumbers
 from .service import NotAllowed, NotFound, Service
 from .tms import TmsError, TmsRejected
@@ -46,6 +48,16 @@ class Text(BaseModel):
 class StartDemo(BaseModel):
     reason_code: str
     language: str
+    answers_get_lost: bool = False
+
+
+class Place(BaseModel):
+    lat: float
+    lon: float
+
+
+class Answer(BaseModel):
+    answered: bool
 
 
 class Login(BaseModel):
@@ -135,7 +147,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             raise HTTPException(422, "Unknown reason or language")
         item = service.tms(service.home_tenant).create_test_ndr(body.reason_code, body.language)
         row, _ = service.save_ndr(service.home_tenant, item, "agent")
-        return {"chat": service.start(row, "web")[0]}
+        return {"chat": service.start(row, "web", body.answers_get_lost)[0]}
 
     @app.get("/api/chat/{conversation_id}")
     def chat(conversation_id: str):
@@ -143,14 +155,36 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             row = s.get(db.ConversationRow, conversation_id)
             if not row:
                 raise NotFound("No such chat")
+            live = row.state == "active" or row.state == "handed_off" and row.desk_reason == "no_reply"
+            answers = choices(row.language, bool(row.data["pending"]), row.data["expecting"]) if live and row.mode == "agent" else []
+            steps = _steps(s, conversation_id, public=True)
+            call = _call(steps, service.now())
             return {"brand": row.data["ndr"]["brand"], "state": row.state, "pending": bool(row.data["pending"]),
-                    "expecting": row.data["expecting"], "language": row.language, "with_person": row.mode == "human",
+                    "choices": answers, "call": call, "keys": phone_keys(row.language, answers) if call else [],
+                    "wants_place": live and row.data["expecting"] in ("line1", "landmark"), "language": row.language, "with_person": row.mode == "human",
                     "outcome": row.outcome, "day": row.data["day"], "slot": row.data["slot"],
-                    "messages": _messages(s, conversation_id), "steps": _steps(s, conversation_id, public=True)}
+                    "messages": _messages(s, conversation_id), "steps": steps}
 
     @app.post("/api/chat/{conversation_id}", dependencies=[Depends(Limit(60, 300))])
     def chat_message(conversation_id: str, body: Text):
         return messages(service.receive(conversation_id, body.text, body.client_id))
+
+    @app.post("/api/chat/{conversation_id}/place", dependencies=[Depends(Limit(20, 300))])
+    def share_place(conversation_id: str, body: Place):
+        """The customer's phone gives its place. It becomes one ordinary message, so nothing about it is special."""
+        try:
+            code = digipin(body.lat, body.lon)
+        except ValueError:
+            raise HTTPException(422, "That place is outside India. Please type a landmark instead.") from None
+        return messages(service.receive(conversation_id, f"DIGIPIN {code}"))
+
+    @app.post("/api/chat/{conversation_id}/call", dependencies=[Depends(Limit(20, 300))])
+    def answer_call(conversation_id: str, body: Answer):
+        service.answer_call(conversation_id, body.answered)
+
+    @app.post("/api/chat/{conversation_id}/skip-the-wait", dependencies=[Depends(Limit(20, 300))])
+    def skip_the_wait(conversation_id: str):
+        service.skip_the_wait(conversation_id)
 
     # --- console ---
     def signature(expires: str) -> str:
@@ -236,6 +270,10 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
     def handback(conversation_id: str):
         service.set_mode(conversation_id, "agent")
 
+    @app.post("/api/conversations/{conversation_id}/call", dependencies=[Depends(desk)])
+    def call_customer(conversation_id: str):
+        service.call_customer(conversation_id)
+
     @app.post("/api/conversations/{conversation_id}/finish", dependencies=[Depends(desk)])
     def finish(conversation_id: str):
         service.finish(conversation_id)
@@ -297,6 +335,19 @@ def _messages(s, conversation_id: str) -> list[dict]:
     return [{"id": m.id, "from": m.sender, "text": m.text, "at": m.at} for m in rows]
 
 
+RINGS_FOR = dt.timedelta(minutes=30)  # a web page can only ring while it is open, so give it time
+
+
+def _call(steps: list[dict], now: dt.datetime) -> str | None:
+    """None, ringing, answered, declined or missed: read from the recorded steps."""
+    calls = [s for s in steps if s["kind"] in ("phoned", "call_answered", "call_declined")]
+    if not calls:
+        return None
+    if calls[-1]["kind"] != "phoned":
+        return calls[-1]["kind"].removeprefix("call_")
+    return "ringing" if now - calls[-1]["at"] < RINGS_FOR else "missed"
+
+
 def _steps(s, conversation_id: str, public: bool = False) -> list[dict]:
     """Every decision, in order. What the desk typed as a reason stays inside the company."""
     rows = s.scalars(select(db.EventRow).where(db.EventRow.conversation_id == conversation_id).order_by(db.EventRow.id))
@@ -306,7 +357,7 @@ def _steps(s, conversation_id: str, public: bool = False) -> list[dict]:
 def _summary(c: db.ConversationRow, n: db.NdrRow, now: dt.datetime) -> dict:
     return {"id": c.id, "awb": n.awb, "brand": n.brand, "reason": n.reason_code, "city": n.city, "language": c.language,
             "attempt": n.attempt_no, "cod_amount": n.cod_amount, "phone": f"••••••••{n.phone_end}", "channel": c.channel,
-            "state": c.state, "mode": c.mode, "outcome": c.outcome, "desk_reason": c.desk_reason,
+            "state": c.state, "mode": c.mode, "outcome": c.outcome, "desk_reason": c.desk_reason, "called": bool(c.data.get("called")),
             "failed_at": n.attempted_at, "updated_at": c.updated_at, "at_risk": _at_risk(n),
             "nobody_came": bool(c.data.get("nobody_came"))}
 

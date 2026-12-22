@@ -227,6 +227,38 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 26px; }
 .chatbox form, .reply { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .reply { margin-top: 14px; }
 
+.chatbox { position: relative; }
+.phone { position: absolute; inset: -8px -8px auto; min-height: calc(100% + 16px); z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 20px; border-radius: 18px; background: linear-gradient(#0f2f97, var(--night)); color: #fff; text-align: center; }
+.phone > b { font: 500 26px var(--display); letter-spacing: -.02em; }
+.phone > span:not(.face) { color: #d5e3ff; }
+.phone small { color: #ffe08a; }
+.phone p { margin: auto 0; font-size: 18px; line-height: 1.45; }
+.phone .face { display: grid; flex: none; place-items: center; width: 78px; height: 78px; margin-top: 8px; border-radius: 50%; background: var(--gold); color: var(--ink); }
+.phone .face .icon { width: 34px; height: 34px; }
+.phone.ringing .face { animation: ringing 1s infinite; }
+.phone.ringing .row { margin-top: auto; }
+@keyframes ringing { from { box-shadow: 0 0 0 0 #ffc93c90; } to { box-shadow: 0 0 0 30px #ffc93c00; } }
+.phone .row { display: flex; gap: 10px; width: 100%; }
+.phone .row button { flex: 1; }
+.phone .row button:not(.main), .phone .keys button { background: #ffffff24; color: #fff; }
+.phone button:hover { filter: brightness(1.15); }
+.phone :focus-visible { outline-color: var(--gold); }
+.keys { display: grid; gap: 7px; width: 100%; }
+.keys button { justify-content: flex-start; text-align: left; font-weight: 500; }
+.keys b { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--gold); color: var(--ink); }
+.switch { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 13px 15px; border-radius: 14px; background: var(--hot-pale); font-weight: 400; cursor: pointer; }
+.switch b { display: block; }
+.switch input { appearance: none; position: relative; width: 46px; min-height: 0; height: 26px; padding: 0; margin-top: 2px; background: #fff; cursor: pointer; }
+.switch input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 17px; height: 17px; border-radius: 50%; background: #5a6990; transition: transform .2s; }
+.switch input:checked { background: var(--hot); border-color: var(--hot); }
+.switch input:checked::before { background: #fff; transform: translateX(20px); }
+.silence { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 26px; padding: 14px 17px; border-radius: 16px; background: var(--cream); }
+.silence span { flex: 1 1 200px; }
+.silence b { display: block; }
+.silence button { background: #fff; box-shadow: inset 0 0 0 1px #0b1f4b2e; }
+.savings { justify-items: center; max-width: 560px; margin: 22px auto 10px; }
+.savings input { min-height: 44px; padding: 0; border: 0; background: none; accent-color: var(--blue); }
+
 .progress { display: grid; gap: 26px; }
 .progress li { position: relative; display: grid; grid-template-columns: 44px 1fr; gap: 16px; min-height: 58px; }
 .progress i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2px solid #b7c6e8; font: 600 18px var(--display); color: var(--muted); }

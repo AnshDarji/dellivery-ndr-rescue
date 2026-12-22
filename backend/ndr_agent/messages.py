@@ -188,6 +188,33 @@ _DAY_NAMES = {
            "ஜனவரி பிப்ரவரி மார்ச் ஏப்ரல் மே ஜூன் ஜூலை ஆகஸ்ட் செப்டம்பர் அக்டோபர் நவம்பர் டிசம்பர்".split()),
 }
 
+# Ready answers, to tap in the chat or to press on the phone. They are read like any other message.
+CHOICES = {
+    "en": {"yes": ["Yes", "No"], "slot": ["Morning", "Afternoon", "Evening"],
+           "want": ["tomorrow morning", "tomorrow evening", "I don't want it, take it back"]},
+    "hinglish": {"yes": ["haan ji", "nahi"], "slot": ["Subah", "Dopahar", "Shaam"],
+                 "want": ["kal subah bhej do", "kal shaam ko aana", "nahi chahiye, wapas le jao"]},
+    "hi": {"yes": ["हाँ", "नहीं"], "slot": ["सुबह", "दोपहर", "शाम"],
+           "want": ["कल सुबह भेज दीजिए", "कल शाम को आना", "नहीं चाहिए, वापस ले जाओ"]},
+    "ta": {"yes": ["ஆம்", "இல்லை"], "slot": ["காலை", "மதியம்", "மாலை"],
+           "want": ["நாளை காலை வாருங்கள்", "நாளை மாலை வாருங்கள்", "வேண்டாம், திருப்பி அனுப்புங்கள்"]},
+}
+# Spoken on the phone after the message itself.
+PRESS = {"en": "Press {key}: {choice}.", "hinglish": "{key} dabaiye: {choice}.", "hi": "{key} दबाइए: {choice}।", "ta": "{key} அழுத்தவும்: {choice}."}
+A_PERSON = {"en": "talk to our team", "hinglish": "humari team se baat", "hi": "हमारी टीम से बात", "ta": "எங்கள் குழுவுடன் பேச"}
+
+
+def choices(language: str, pending: bool, expecting: str | None) -> list[str]:
+    kind = "yes" if pending else {"slot": "slot", "day": "want", "want": "want"}.get(expecting or "want")
+    return CHOICES[language][kind] if kind else []
+
+
+def phone_keys(language: str, answers: list[str]) -> list[dict]:
+    """The phone menu: what to press, what is said, and the message it sends."""
+    keys = [(str(i), answer, answer) for i, answer in enumerate(answers, 1)] + [("0", A_PERSON[language], "HELP")]
+    return [{"key": key, "say": PRESS[language].format(key=key, choice=choice), "sends": sends} for key, choice, sends in keys]
+
+
 # No template may even mention these, which makes a promise impossible rather than unlikely.
 PROMISE_WORDS = re.compile(
     r"refund|discount|cashback|coupon|\bfree\b|\boffer|\bmuft|रिफंड|छूट|डिस्काउंट|मुफ्त|தள்ளுபடி|ரீஃபண்ட்|இலவச", re.I)

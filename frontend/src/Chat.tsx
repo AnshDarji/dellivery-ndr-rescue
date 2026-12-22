@@ -1,28 +1,30 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { OUTCOMES, REASONS, call, clock, day, why } from './api'
-import { Scene, Tick } from './parts'
+import { Phone } from './Phone'
+import { Icon, Scene, Tick } from './parts'
 import { type Step, StepLine, describe } from './Steps'
 
 export interface Message { id: number; from: 'customer' | 'agent' | 'ops'; text: string; at: string }
 export interface ChatData {
   brand: string; state: string; pending: boolean; expecting: string | null; language: string; with_person: boolean
   outcome: string | null; day: string | null; slot: string | null; messages: Message[]; steps: Step[]
+  choices: string[]; wants_place: boolean; call: 'ringing' | 'answered' | 'declined' | 'missed' | null; keys: PhoneKey[]
 }
+export interface PhoneKey { key: string; say: string; sends: string }
 
-/** Replies a customer can tap instead of typing. */
-const QUICK: Record<string, { yes: string[]; slot: string[]; want: string[] }> = {
-  en: { yes: ['Yes', 'No'], slot: ['Morning', 'Afternoon', 'Evening'], want: ['tomorrow morning', 'tomorrow evening', "I don't want it, take it back"] },
-  hinglish: { yes: ['haan ji', 'nahi'], slot: ['Subah', 'Dopahar', 'Shaam'], want: ['kal subah bhej do', 'kal shaam ko aana', 'nahi chahiye, wapas le jao'] },
-  hi: { yes: ['हाँ', 'नहीं'], slot: ['सुबह', 'दोपहर', 'शाम'], want: ['कल सुबह भेज दीजिए', 'कल शाम को आना', 'नहीं चाहिए, वापस ले जाओ'] },
-  ta: { yes: ['ஆம்', 'இல்லை'], slot: ['காலை', 'மதியம்', 'மாலை'], want: ['நாளை காலை வாருங்கள்', 'நாளை மாலை வாருங்கள்', 'வேண்டாம், திருப்பி அனுப்புங்கள்'] },
-}
-
-/** The page around the chat, in the customer's own language. */
-const WORDS: Record<string, { type: string; send: string; stop: string; booked: string; locale: string }> = {
-  en: { type: 'Type a message', send: 'Send', stop: 'Stop messages', booked: 'Booked', locale: 'en-IN' },
-  hinglish: { type: 'Message likhein', send: 'Bhejein', stop: 'Message band karein', booked: 'Book ho gaya', locale: 'en-IN' },
-  hi: { type: 'मैसेज लिखें', send: 'भेजें', stop: 'मैसेज बंद करें', booked: 'बुक हो गया', locale: 'hi-IN' },
-  ta: { type: 'செய்தி', send: 'அனுப்பு', stop: 'செய்திகளை நிறுத்து', booked: 'பதிவாகியுள்ளது', locale: 'ta-IN' },
+/** The page around the chat, in the customer's own language. What the agent says comes from the server. */
+export const WORDS: Record<string, {
+  type: string; send: string; stop: string; booked: string; locale: string; times: Record<string, string>; place: string; findingPlace: string
+  calling: string; answer: string; decline: string; again: string; hangUp: string; ended: string; noVoice: string
+}> = {
+  en: { type: 'Type a message', send: 'Send', stop: 'Stop messages', booked: 'Booked', locale: 'en-IN', times: { morning: 'morning', afternoon: 'afternoon', evening: 'evening' }, place: 'Share my location', findingPlace: 'Finding your place…',
+    calling: 'is calling', answer: 'Answer', decline: 'Decline', again: 'Say it again', hangUp: 'Hang up', ended: 'Call ended', noVoice: 'This device has no voice for this language, so please read along.' },
+  hinglish: { type: 'Message likhein', send: 'Bhejein', stop: 'Message band karein', booked: 'Book ho gaya', locale: 'en-IN', times: { morning: 'subah', afternoon: 'dopahar', evening: 'shaam' }, place: 'Meri location bhejein', findingPlace: 'Jagah dhoondh rahe hain…',
+    calling: 'ka call aa raha hai', answer: 'Uthayein', decline: 'Kaat dein', again: 'Phir se sunein', hangUp: 'Call khatam karein', ended: 'Call khatam', noVoice: 'Is phone mein is bhasha ki awaaz nahi hai, please padh lein.' },
+  hi: { type: 'मैसेज लिखें', send: 'भेजें', stop: 'मैसेज बंद करें', booked: 'बुक हो गया', locale: 'hi-IN', times: { morning: 'सुबह', afternoon: 'दोपहर', evening: 'शाम' }, place: 'मेरी लोकेशन भेजें', findingPlace: 'जगह ढूँढ रहे हैं…',
+    calling: 'का कॉल आ रहा है', answer: 'उठाएँ', decline: 'काट दें', again: 'फिर से सुनें', hangUp: 'कॉल खत्म करें', ended: 'कॉल खत्म', noVoice: 'इस फ़ोन में इस भाषा की आवाज़ नहीं है, कृपया पढ़ लें।' },
+  ta: { type: 'செய்தி', send: 'அனுப்பு', stop: 'செய்திகளை நிறுத்து', booked: 'பதிவாகியுள்ளது', locale: 'ta-IN', times: { morning: 'காலை', afternoon: 'மதியம்', evening: 'மாலை' }, place: 'என் இடத்தை அனுப்பு', findingPlace: 'இடத்தைத் தேடுகிறோம்…',
+    calling: 'அழைக்கிறது', answer: 'எடு', decline: 'துண்டி', again: 'மீண்டும் கேள்', hangUp: 'அழைப்பை முடி', ended: 'அழைப்பு முடிந்தது', noVoice: 'இந்தக் கருவியில் இந்த மொழிக்கான குரல் இல்லை, தயவுசெய்து படியுங்கள்.' },
 }
 
 export function Bubbles({ messages, mine, working }: { messages: Message[]; mine: 'customer' | 'desk'; working?: boolean }) {
@@ -41,7 +43,7 @@ export function Bubbles({ messages, mine, working }: { messages: Message[]; mine
           <time>{clock(m.at)}</time>
         </div>
       ))}
-      {working && <div className="bubble theirs dots" aria-label="Working on it"><i /><i /><i /></div>}
+      {working && <div className="bubble theirs dots" role="status" aria-label="Working on it"><i /><i /><i /></div>}
     </div>
   )
 }
@@ -56,38 +58,41 @@ export function useChat(id: string | null) {
   const [chat, setChat] = useState<ChatData | null>(null)
   const [waiting, setWaiting] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const load = useCallback(() => call<ChatData>(`/chat/${id}`).then(setChat), [id])
+  const current = useRef(id)  // an answer that arrives after "Start again" belongs to the old chat
+  const load = useCallback(() => call<ChatData>(`/chat/${id}`).then(c => { if (current.current === id) setChat(c) }), [id])
   useEffect(() => {
     setChat(null)
     setError('')
+    setWaiting(null)
+    current.current = id
     if (!id) return
     load().catch(e => setError(why(e)))
     const timer = setInterval(() => { load().catch(() => {}) }, 4000)
     return () => clearInterval(timer)
   }, [id, load])
 
-  async function send(text: string): Promise<boolean> {
+  const send = (text: string) => post('', { text, client_id: crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}` }, text)
+  async function post(path: string, body: unknown, shown: string | null = null): Promise<boolean> {
     setError('')
-    setWaiting(text)
+    setWaiting(shown)
     try {
-      await call(`/chat/${id}`, { text, client_id: crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}` })
+      await call(`/chat/${id}${path}`, body)
       await load()
       return true
     } catch (e) {
-      setError(why(e))
+      if (current.current === id) setError(why(e))
       return false
-    } finally { setWaiting(null) }
+    } finally { if (current.current === id) setWaiting(null) }
   }
-  return { chat, waiting, error, send }
+  return { chat, waiting, error, send, post, setError }
 }
 
 export function ChatBox({ live, chat }: { live: ReturnType<typeof useChat>; chat: ChatData }) {
-  const { waiting, error, send } = live
+  const { waiting, error, send, post, setError } = live
   const [text, setText] = useState('')
-  const quick = QUICK[chat.language] ?? QUICK.en, words = WORDS[chat.language] ?? WORDS.en
+  const [locating, setLocating] = useState(false)
+  const words = WORDS[chat.language] ?? WORDS.en
   const booked = chat.state === 'done' && chat.outcome === 'reattempt' && chat.day && chat.slot
-  const options = chat.state !== 'active' || chat.with_person ? [] : chat.pending ? quick.yes
-    : chat.expecting === 'slot' ? quick.slot : chat.expecting === 'day' || chat.expecting === 'want' ? quick.want : []
   const shown = waiting ? [...chat.messages, { id: -1, from: 'customer' as const, text: waiting, at: new Date().toISOString() }] : chat.messages
   async function submit(value: string) {
     const message = value.trim()
@@ -95,13 +100,28 @@ export function ChatBox({ live, chat }: { live: ReturnType<typeof useChat>; chat
     setText('')
     if (!await send(message)) setText(message)
   }
+  /** The phone finds the place itself. A guess that is a kilometre off would only mislead the courier, so we refuse it. */
+  function sharePlace() {
+    setError('')
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      if (coords.accuracy > 100) setError('This device does not know its exact place. Please type a landmark instead.')
+      else await post('/place', { lat: coords.latitude, lon: coords.longitude }, words.place)
+      setLocating(false)
+    }, () => { setError('We could not get your location. Please type a landmark instead.'); setLocating(false) }, { enableHighAccuracy: true, timeout: 15000 })
+  }
   return (
     <div className="chatbox">
+      <Phone live={live} chat={chat} />
       <Bubbles messages={shown} mine="customer" working={waiting !== null} />
-      {booked && <p className="booked"><Tick />{words.booked}: {day(chat.day!, words.locale)}, {quick.slot[['morning', 'afternoon', 'evening'].indexOf(booked)].toLowerCase()}</p>}
+      {booked && <p className="booked"><Tick />{words.booked}: {day(chat.day!, words.locale)}, {words.times[booked]}</p>}
       {chat.state === 'opted_out' && <p className="small">You said STOP. We will not message you again.</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      {options.length > 0 && !waiting && <div className="quick">{options.map(o => <button key={o} onClick={() => submit(o)}>{o}</button>)}</div>}
+      {!waiting && (chat.choices.length > 0 || chat.wants_place) && (
+        <div className="quick">
+          {chat.wants_place && 'geolocation' in navigator && <button onClick={sharePlace} disabled={locating}><Icon name="pin" />{locating ? words.findingPlace : words.place}</button>}
+          {chat.choices.map(o => <button key={o} onClick={() => submit(o)}>{o}</button>)}
+        </div>)}
       <form onSubmit={e => { e.preventDefault(); void submit(text) }}>
         <input value={text} onChange={e => setText(e.target.value)} placeholder={words.type} aria-label="Your message" maxLength={2000} />
         <button className="main" disabled={!text.trim() || waiting !== null}>{words.send}</button>
@@ -124,12 +144,13 @@ export function Progress({ chat }: { chat: ChatData | null }) {
   const saved = last('tms_write', d => d.status === 'confirmed' && d.action !== 'opt-out')
   const stopped = chat?.state === 'opted_out', person = chat?.state === 'handed_off' || chat?.with_person
   const booked = chat?.outcome === 'reattempt' && chat.day
+  const lost = steps.filter(s => s.kind === 'tms_write' && s.data.status === 'asked again').length
   const stages: Stage[] = [
     ['problem', 'Delivery failed', failed ? REASONS[failed.data.reason] : 'The courier could not hand it over.'],
     meant ? ['done', 'We understood', capital(describe(meant)?.[1] ?? '')] : ['next', 'We understand the reply', 'Any way they like to write it.'],
     stopped ? ['done', 'We stopped at once', 'One last message, then nothing more.']
       : yes && saved ? ['done', 'Customer said yes', clock(yes.at)] : ['next', 'We wait for a yes', 'Nothing is saved before this.'],
-    saved ? ['done', booked ? 'New delivery booked' : OUTCOMES[chat?.outcome ?? ''] ?? 'Saved', booked ? `${day(chat.day!)}, ${chat.slot}. Saved once.` : 'Saved once in the courier system.']
+    saved ? ['done', booked ? 'New delivery booked' : OUTCOMES[chat?.outcome ?? ''] ?? 'Saved', booked ? `${day(chat.day!)}, ${chat.slot}. ${lost ? `The courier system’s answer got lost ${lost === 1 ? 'once' : `${lost} times`}. We asked again, and it is still saved only once.` : 'Saved once.'}` : 'Saved once in the courier system.']
       : ['next', stopped ? 'Nothing is booked' : 'We book it once', 'Never twice.'],
   ]
   if (person) stages.push(['problem', 'A person takes over', 'The team sees the full chat.'])

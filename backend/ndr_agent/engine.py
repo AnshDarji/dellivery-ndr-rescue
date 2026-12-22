@@ -55,6 +55,8 @@ class Conversation:
     outcome: str | None = None
     desk_reason: str | None = None  # why a person has to look at this
     reminded: bool = False
+    called: bool = False  # the one phone call to a customer who did not reply
+    answers_get_lost: bool = False  # demo switch: the courier system saves, but its first answers are lost
     nobody_came: bool = False  # the customer says there was no delivery attempt
     last_sent_at: dt.datetime | None = None
     messages: list[tuple[str, str]] = field(default_factory=list)  # ("agent" | "customer", text)
@@ -63,13 +65,15 @@ class Conversation:
 class Agent:
     def __init__(self, tms: TmsClient, clock, *, remind_after_minutes: int = 30, handoff_after_minutes: int = 60,
                  opted_out: set | None = None,
-                 reader=None, trace=None, allowed_actions=None, languages=None, tone: str = "warm"):
+                 reader=None, trace=None, allowed_actions=None, languages=None, tone: str = "warm",
+                 calls: bool = True):
         self.tms, self.clock = tms, clock
         self.opted_out = set() if opted_out is None else opted_out  # ours, so it holds when the TMS is down
         self.reader = reader  # for what the rules miss: reader(text, today) -> Understanding, or None if it cannot tell
         self.trace = trace or (lambda kind, **data: None)
         self.allowed_actions = allowed_actions or (REATTEMPT, ADDRESS, PREPAID, RTO)
         self.languages = languages or LANGUAGES
+        self.calls = calls  # may we phone a customer who does not reply?
         self.tone = tone  # of the first message: "warm" or "formal"
         self.remind_after = dt.timedelta(minutes=remind_after_minutes)
         self.handoff_after = dt.timedelta(minutes=handoff_after_minutes)
@@ -104,24 +108,34 @@ class Agent:
             self._handle(c, text, u)
         return [text for _, text in c.messages[sent_before:]]
 
-    def tick(self, c: Conversation) -> list[str]:
-        """Call regularly: one reminder, then hand over silently."""
+    def tick(self, c: Conversation, waited: bool = False) -> list[str]:
+        """Call regularly: one reminder, then one phone call and the team. `waited` skips the clock in a demo."""
         if c.state == OPTED_OUT and c.desk_reason == "opt_out_not_saved":
             self._save_opt_out(c)
         if c.state != ACTIVE:
             return []
         idle = self.clock.now() - c.last_sent_at
-        if not c.reminded and idle >= self.remind_after and self.clock.now().hour in REMINDER_HOURS:
+        if not c.reminded and (waited or idle >= self.remind_after and self.clock.now().hour in REMINDER_HOURS):
             c.reminded, before = True, len(c.messages)
             self._say(c, "reminder")
             self._ask(c)  # a "yes" must answer the question the customer can see
             text = "\n".join(text for _, text in c.messages[before:])
             c.messages[before:] = [("agent", text)]
             return [text]
-        if c.reminded and idle >= self.handoff_after:
+        if c.reminded and (waited or idle >= self.handoff_after):
             c.state, c.desk_reason = HANDED_OFF, "book_delivery" if c.address_saved else "no_reply"
             self._set_outcome(c, "no_reply")
+            if self.calls and (waited or self.clock.now().hour in REMINDER_HOURS):
+                self.call(c)
         return []
+
+    def call(self, c: Conversation) -> bool:
+        """Phone the customer, once per order. An answer simply continues the conversation."""
+        if c.called or c.state not in (ACTIVE, HANDED_OFF):
+            return False
+        c.called = True
+        self.trace("phoned")
+        return True
 
     # --- routing ---
     def _handle(self, c: Conversation, text: str, u: Understanding) -> None:
@@ -244,7 +258,8 @@ class Agent:
         c.pending = None
         c.address.line1 = new.line1 or c.address.line1
         c.address.area = new.area or c.address.area
-        if not c.address.line1 and c.misses and c.expecting == "line1":
+        c.address.digipin = new.digipin or c.address.digipin
+        if not c.address.line1 and (c.misses or c.address.digipin) and c.expecting == "line1":
             c.address.line1 = c.address.area  # no house number even when asked for it
         c.address.landmark = new.landmark or c.address.landmark
         if new.bad_pincode:
@@ -257,7 +272,8 @@ class Agent:
             if not serviceable:
                 return self._pincode_failed(c, "not_serviceable", new.pincode)
             c.address.pincode = new.pincode
-        missing = next((f for f in ("line1", "landmark", "pincode") if not getattr(c.address, f)), None)
+        missing = next((part for part, have in (("line1", c.address.line1), ("landmark", c.address.landmark_line),
+                                                ("pincode", c.address.pincode)) if not have), None)
         if missing is None:
             return self._ask_confirmation(c, ADDRESS)
         # Asking for the same thing twice running is not progress.
@@ -298,7 +314,7 @@ class Agent:
             elif action == ADDRESS:
                 a = c.address
                 result = self.tms.update_address(ndr.ndr_id, ndr.awb, {
-                    "line1": a.line1, "landmark": a.landmark, "city": ndr.city, "pincode": a.pincode})
+                    "line1": a.line1, "landmark": a.landmark_line, "city": ndr.city, "pincode": a.pincode})
             elif action == PREPAID:
                 result = self.tms.switch_to_prepaid(ndr.ndr_id, ndr.awb)
             else:
@@ -363,7 +379,7 @@ class Agent:
         if c.pending:
             a = c.address
             self._say(c, f"confirm_{c.pending}", day=c.day, slot=c.slot,
-                      line1=a.line1, landmark=a.landmark, pincode=a.pincode)
+                      line1=a.line1, landmark=a.landmark_line, pincode=a.pincode)
         elif c.expecting == "slot":
             self._say(c, "ask_slot", day=c.day)
         elif c.expecting == "day":

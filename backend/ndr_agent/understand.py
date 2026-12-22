@@ -10,6 +10,8 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
+from .digipin import WRITTEN as DIGIPIN
+
 REATTEMPT, ADDRESS, PREPAID, RTO = "reattempt", "address_update", "prepaid", "rto"
 OPT_OUT, ABUSE, PRICE, HUMAN, WHO = "opt_out", "abuse", "price", "human", "who"
 
@@ -153,10 +155,16 @@ class Address:
     landmark: str | None = None
     pincode: str | None = None
     bad_pincode: str | None = None  # digits that were clearly meant as a pincode but cannot be one
+    digipin: str | None = None  # the exact place, when the customer shares it
     area: str | None = None  # an address line without a house number: many villages have none
 
     def __bool__(self):  # `area` alone does not make a message an address
-        return any((self.line1, self.landmark, self.pincode, self.bad_pincode))
+        return any((self.line1, self.landmark, self.pincode, self.bad_pincode, self.digipin))
+
+    @property
+    def landmark_line(self) -> str | None:
+        """What the courier reads next to the street: a known place, the exact place, or both."""
+        return ", ".join(filter(None, (self.landmark, self.digipin and f"DIGIPIN {self.digipin}"))) or None
 
 
 @dataclass
@@ -321,6 +329,8 @@ NO_NUMBER = _rx(r"no (?:house|flat|door) (?:number|no)|(?:house|flat|door|ghar k
 
 def parse_address(text: str) -> Address:
     text, a = clean(text), Address()
+    if m := DIGIPIN.search(text):
+        a.digipin, text = m[1].replace("-", "").upper(), DIGIPIN.sub("", text)
     for m in _PIN.finditer(text):
         digits = m[1].replace(" ", "")
         if len(digits) == 6 and digits[0] != "0":
