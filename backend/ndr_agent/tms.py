@@ -5,6 +5,7 @@ purpose: the TMS replays a repeated key, so one NDR can never get two bookings f
 Exceptions carry error codes, never request bodies, so addresses cannot leak into logs.
 """
 
+import copy
 import hashlib
 import logging
 import random
@@ -83,10 +84,28 @@ class TmsClient:
         self.limiter = limiter or RateLimiter(self.clock)
         self.reserve = reserve  # set for polling, see RateLimiter
         self.max_wait = max_wait  # seconds one call may spend waiting; must exceed one rate-limit window
+        self.log = lambda **call: None  # told about every write, see with_log
         self._http = httpx.Client(base_url=base_url, transport=transport, timeout=15,
                                   headers={"Authorization": f"Bearer {api_key}"})
 
+    def with_log(self, log) -> "TmsClient":
+        """The same connection and rate limit, reporting its writes to `log`."""
+        client = copy.copy(self)
+        client.log = log
+        return client
+
     # --- reads ---
+    def ndr(self, awb: str) -> dict | None:
+        rows = self._call("GET", "/v1/ndr", params={"awb": awb})["data"]
+        return rows[0] if rows else None
+
+    def create_test_ndr(self, reason_code: str, language: str) -> dict:
+        body = {"reason_code": reason_code, "language": language, "customer_name": "Test Customer"}
+        return self._call("POST", "/v1/sandbox/ndr", json=body)
+
+    def register_webhook(self, url: str) -> None:
+        self._call("POST", "/v1/webhooks", json={"url": url})
+
     def list_ndrs(self, status: str = "open", per_page: int = 50):
         page = 1
         while page:
@@ -102,13 +121,14 @@ class TmsClient:
         return bool(body.get("valid") and body.get("serviceable"))
 
     # --- writes ---
-    def reattempt(self, ndr_id: str, awb: str, date: str, slot: str) -> dict:
+    def reattempt(self, ndr_id: str, awb: str, date: str, slot: str, correction: int = 0) -> dict:
+        """`correction` is only for a desk agent deliberately replacing a wrong booking: it gets its own key."""
         def applied(s):
             # Match date and slot too: someone else's booking must not be reported as ours.
             booked = str(s.get("next_attempt"))
             return s.get("status") == "REATTEMPT_SCHEDULED" and date in booked and slot in booked
         return self._write(ndr_id, awb, "reattempt", {"date": date, "slot": slot, "note": "customer chat"}, applied,
-                           lambda s: _other_booking(s, date, slot))
+                           lambda s: _other_booking(s, date, slot), f"#ops-{correction}" if correction else "")
 
     def update_address(self, ndr_id: str, awb: str, address: dict) -> dict:
         def applied(s):
@@ -127,8 +147,19 @@ class TmsClient:
     def opt_out(self, ndr_id: str, awb: str) -> dict:
         return self._write(ndr_id, awb, "opt-out", {}, lambda s: s.get("opted_out") is True)
 
-    def _write(self, ndr_id, awb, action, body, applied, differs=lambda s: False) -> dict:
-        key = idempotency_key(self.tenant, ndr_id, action)
+    def _write(self, ndr_id, awb, action, body, applied, differs=lambda s: False, suffix="") -> dict:
+        key = idempotency_key(self.tenant, ndr_id, action + suffix)
+        self.log(key=key, action=action + suffix, status="sending")
+        try:
+            result = self._write_once(awb, action, body, key, applied, differs)
+        except TmsError as e:
+            unknown = isinstance(e, TmsUnavailable)
+            self.log(key=key, action=action + suffix, status="unknown" if unknown else "refused", code=e.code)
+            raise
+        self.log(key=key, action=action + suffix, status="confirmed")
+        return result
+
+    def _write_once(self, awb, action, body, key, applied, differs) -> dict:
         try:
             result = self._call("POST", f"/v1/shipments/{awb}/{action}", json=body, headers={"Idempotency-Key": key})
         except TmsUnavailable:

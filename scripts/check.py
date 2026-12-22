@@ -4,11 +4,13 @@
     .venv/bin/python scripts/check.py --fast   without the planted bugs
 """
 
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,7 +23,7 @@ PLANTED_BUGS = [
     ("a yes with a condition counts as a yes", UNDERSTAND,
      "and all(w in YES_WORDS or w in YES_FILLER for w in words)", ""),
     ("a new key for each body allows two bookings", TMS,
-     "key = idempotency_key(self.tenant, ndr_id, action)", "key = idempotency_key(self.tenant, ndr_id, action + str(body))"),
+     "key = idempotency_key(self.tenant, ndr_id, action + suffix)", "key = idempotency_key(self.tenant, ndr_id, action + str(body))"),
     ("STOP is not saved in the TMS", ENGINE, "self.tms.opt_out(c.ndr.ndr_id, c.ndr.awb)", "pass"),
     ("keeps talking after STOP", ENGINE, "if c.state != OPTED_OUT:", "if True:"),
     ("claims a booking when the outcome is unknown", TMS, "if applied(shipment):", "if True:"),
@@ -85,31 +87,35 @@ def private_data():
 
 
 def planted_bugs():
-    missed = []
-    for what, name, old, new in PLANTED_BUGS:
+    def plant(bug):
+        what, name, old, new = bug
         with tempfile.TemporaryDirectory() as tmp:
             copy = Path(tmp)
             for folder in ("backend", "eval"):
                 shutil.copytree(ROOT / folder, copy / folder, ignore=shutil.ignore_patterns("__pycache__", "*.egg-info"))
             source = (copy / name).read_text(encoding="utf-8")
             if source.count(old) != 1:
-                missed.append(f"{what}: the code it changes has moved, update PLANTED_BUGS")
-                continue
+                return f"{what}: the code it changes has moved, update PLANTED_BUGS"
             (copy / name).write_text(source.replace(old, new), encoding="utf-8")
-            caught = not run("-m", "pytest", "-q", "-x", cwd=copy / "backend")[0] or not run("eval/run_eval.py", cwd=copy)[0]
-            if not caught:
-                missed.append(f"{what}: nothing noticed")
+            # The slow checker is left out: the ordinary tests must notice these on their own.
+            quick = ("-m", "pytest", "-q", "-x", "--ignore=tests/test_checker.py")
+            caught = not run(*quick, cwd=copy / "backend")[0] or not run("eval/run_eval.py", cwd=copy)[0]
+            return None if caught else f"{what}: nothing noticed"
+
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        missed = [problem for problem in pool.map(plant, PLANTED_BUGS) if problem]
     return not missed, "\n".join(missed) or f"{len(PLANTED_BUGS)} of {len(PLANTED_BUGS)} caught"
 
 
 def main() -> int:
-    checks = [lint, tests, evals, private_data] + ([] if "--fast" in sys.argv else [planted_bugs])
-    failed = 0
-    for check in checks:
-        ok, detail = check()
-        failed += not ok
-        print(f"{'PASS' if ok else 'FAIL'}  {check.__name__.replace('_', ' ')}" + (f"\n{detail}" if detail else ""), flush=True)
-    return 1 if failed else 0
+    checks = [lint, tests, evals, private_data]
+    with ThreadPoolExecutor(len(checks)) as pool:
+        results = list(zip(checks, pool.map(lambda check: check(), checks), strict=True))
+    if "--fast" not in sys.argv:
+        results.append((planted_bugs, planted_bugs()))
+    for check, (ok, detail) in results:
+        print(f"{'PASS' if ok else 'FAIL'}  {check.__name__.replace('_', ' ')}" + (f"\n{detail}" if detail else ""))
+    return 0 if all(ok for _, (ok, _) in results) else 1
 
 
 if __name__ == "__main__":

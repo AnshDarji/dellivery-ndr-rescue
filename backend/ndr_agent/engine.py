@@ -6,10 +6,11 @@ Rules that must always hold:
 - after STOP: one confirmation, then silence
 """
 
+import copy
 import datetime as dt
 from dataclasses import dataclass, field
 
-from .messages import render
+from .messages import LANGUAGES, render
 from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
 from .understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, YES_FILLER,
                          Address, Understanding, clean, detect_language, understand)
@@ -32,6 +33,7 @@ class Ndr:
     brand: str
     city: str
     preferred_language: str | None = None
+    contact: str = ""  # who an opt-out covers: this shipment, or the customer's hashed phone
 
 
 @dataclass
@@ -46,6 +48,7 @@ class Conversation:
     address: Address = field(default_factory=Address)
     rto_reason: str = ""
     misses: int = 0
+    settle_tries: int = 0
     pincode_failures: int = 0
     written: str | None = None  # the one TMS action done, or possibly done, for this NDR
     address_saved: bool = False
@@ -58,16 +61,22 @@ class Conversation:
 
 class Agent:
     def __init__(self, tms: TmsClient, clock, *, remind_after_minutes: int = 30, handoff_after_minutes: int = 60,
-                 opted_out: set | None = None):
+                 opted_out: set | None = None,
+                 reader=None, trace=None, allowed_actions=None, languages=None):
         self.tms, self.clock = tms, clock
-        self.opted_out = set() if opted_out is None else opted_out  # shipments; ours, so it holds when the TMS is down
+        self.opted_out = set() if opted_out is None else opted_out  # ours, so it holds when the TMS is down
+        self.reader = reader  # optional LLM: reader(text, today) -> Understanding, or None if it cannot tell
+        self.trace = trace or (lambda kind, **data: None)
+        self.allowed_actions = allowed_actions or (REATTEMPT, ADDRESS, PREPAID, RTO)
+        self.languages = languages or LANGUAGES
         self.remind_after = dt.timedelta(minutes=remind_after_minutes)
         self.handoff_after = dt.timedelta(minutes=handoff_after_minutes)
 
     # --- entry points; each returns the messages to send ---
     def start(self, ndr: Ndr) -> Conversation:
-        c = Conversation(ndr, language=ndr.preferred_language or "en")
-        if ndr.awb in self.opted_out:
+        language = ndr.preferred_language if ndr.preferred_language in self.languages else self.languages[0]
+        c = Conversation(ndr, language=language)
+        if (ndr.contact or ndr.awb) in self.opted_out:
             c.state, c.outcome = OPTED_OUT, OPT_OUT
             return c
         c.expecting = {"ADDRESS_ISSUE": "line1", "FUTURE_DELIVERY_REQUESTED": "day",
@@ -80,7 +89,16 @@ class Agent:
         c.messages.append(("customer", text))
         if c.state != OPTED_OUT:
             c.language = detect_language(text, c.language)
-            self._handle(c, text, understand(text, self._today()))
+            if c.language not in self.languages:
+                c.language = self.languages[0]
+            u, by = understand(text, self._today()), "rules"
+            if self.reader and self._is_unclear(c, text, u):
+                read = self.reader(text, self._today())
+                if read:
+                    read.yes, u, by = False, read, "llm"  # only the customer's own words can be a yes
+            self.trace("understood", by=by, intent=u.intent, day=u.day, slot=u.slot, yes=u.yes, no=u.no,
+                       language=c.language)
+            self._handle(c, text, u)
         return [text for _, text in c.messages[sent_before:]]
 
     def tick(self, c: Conversation) -> list[str]:
@@ -175,6 +193,16 @@ class Agent:
             return REATTEMPT
         return u.intent
 
+    def _is_unclear(self, c: Conversation, text: str, u: Understanding) -> bool:
+        """Worth asking the LLM? Never while an address is being given: addresses stay with us."""
+        if c.state not in (ACTIVE, HANDED_OFF) or c.expecting in ("line1", "landmark", "pincode"):
+            return False
+        if u.address.line1 or u.address.landmark or u.address.pincode:
+            return False
+        if u.yes or _is_thanks(text, u) or (u.no and (c.pending or c.expecting == "want") and len(text.split()) <= 3):
+            return False
+        return self._intent_in_context(c, text, u) is None
+
     # --- re-attempt ---
     def _today(self) -> dt.date:
         return self.clock.now().date()
@@ -239,6 +267,8 @@ class Agent:
         c.misses = c.misses + 1 if c.pending == action else 0
         if c.misses >= MAX_MISSES:
             return self._hand_off(c, "not_understood")
+        if action not in self.allowed_actions:
+            return self._hand_off(c, f"brand_does_not_allow:{action}")
         c.pending, c.expecting = action, None
         self._ask(c)
 
@@ -261,7 +291,7 @@ class Agent:
                 result = self.tms.return_to_origin(ndr.ndr_id, ndr.awb, c.rto_reason)
         except TmsOptedOut:
             c.written, c.state, c.outcome = None, OPTED_OUT, OPT_OUT
-            self.opted_out.add(ndr.awb)
+            self.opted_out.add(ndr.contact or ndr.awb)
             return None
         except TmsRejected as e:
             c.written = None
@@ -286,7 +316,7 @@ class Agent:
 
     def _opt_out(self, c: Conversation) -> None:
         c.state, c.outcome, c.pending = OPTED_OUT, OPT_OUT, None
-        self.opted_out.add(c.ndr.awb)
+        self.opted_out.add(c.ndr.contact or c.ndr.awb)
         self._save_opt_out(c)
         self._say(c, "opt_out")
 
@@ -299,6 +329,20 @@ class Agent:
             c.desk_reason = "opt_out_not_saved"  # tick() tries again; we stay silent either way
             return
         c.desk_reason = None
+
+    def settle(self, c: Conversation) -> list[str]:
+        """Finish a write whose outcome was unknown. Safe to repeat, because the key is the same."""
+        action = c.written
+        if c.desk_reason != "write_outcome_unknown" or action == REATTEMPT and not self._is_bookable(c.day, c.slot):
+            return []
+        before, sent = copy.deepcopy(c), len(c.messages)
+        c.state, c.desk_reason, c.pending = ACTIVE, None, action
+        self._commit(c)
+        if c.desk_reason == "write_outcome_unknown":  # still no answer: say nothing twice
+            c.__dict__.update(before.__dict__)
+            c.settle_tries += 1
+            return []
+        return [text for _, text in c.messages[sent:]]
 
     # --- talking ---
     def _ask(self, c: Conversation) -> None:
@@ -325,6 +369,7 @@ class Agent:
 
     def _hand_off(self, c: Conversation, reason: str, message: str = "handoff") -> None:
         c.state, c.desk_reason, c.pending = HANDED_OFF, reason, None
+        self.trace("handed_to_desk", reason=reason)
         self._say(c, message)
 
     def _set_outcome(self, c: Conversation, outcome: str) -> None:
@@ -332,6 +377,7 @@ class Agent:
             c.outcome = outcome
 
     def _say(self, c: Conversation, name: str, **values) -> None:
+        self.trace("said", template=name)
         c.messages.append(("agent", render(name, c.language, brand=c.ndr.brand, **values)))
         c.last_sent_at = self.clock.now()
 

@@ -1,0 +1,281 @@
+"""The web API. Start with: uvicorn ndr_agent.api:create_app --factory"""
+
+import datetime as dt
+import hashlib
+import hmac
+import json
+import logging
+import time
+from collections import defaultdict, deque
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+
+from . import db, lab, metrics
+from .config import ROOT, Settings
+from .privacy import HideNumbers
+from .service import NotAllowed, NotFound, Service
+from .tms import TmsError, TmsRejected
+from .worker import Worker
+
+REASONS = ["CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "FUTURE_DELIVERY_REQUESTED", "CUSTOMER_REFUSED", "COD_NOT_READY"]
+SESSION_HOURS = 12
+
+
+class StartEval(BaseModel):
+    awb: str = Field(max_length=64)
+    tms_api_key: str = Field(max_length=200)
+
+
+class Text(BaseModel):
+    text: str = Field(max_length=2000)
+    client_id: str | None = Field(None, max_length=64)
+
+
+class StartDemo(BaseModel):
+    reason_code: str
+    language: str
+
+
+class Login(BaseModel):
+    username: str
+    password: str
+
+
+class Correction(BaseModel):
+    date: dt.date
+    slot: str = Field(pattern="^(morning|afternoon|evening)$")
+    reason: str = Field(min_length=3, max_length=200)
+
+
+class LabRun(BaseModel):
+    failure_rate: float = Field(0.3, ge=0, le=0.6)
+
+
+class Limit:
+    """A small per-visitor limit for the public pages."""
+
+    def __init__(self, calls: int, seconds: int):
+        self.calls, self.seconds, self.seen = calls, seconds, defaultdict(deque)
+
+    def __call__(self, request: Request) -> None:
+        # Our own proxy adds the visitor's address last; earlier entries can be faked.
+        forwarded = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+        times, now = self.seen[forwarded or request.client.host], time.monotonic()
+        while times and now - times[0] > self.seconds:
+            times.popleft()
+        if len(times) >= self.calls:
+            raise HTTPException(429, "Too many tries. Please wait a few minutes.")
+        times.append(now)
+
+
+def messages(texts: list[str]) -> dict:
+    return {"messages": [{"text": text} for text in texts]}
+
+
+def create_app(service: Service | None = None, background: bool = True) -> FastAPI:
+    for handler in logging.getLogger().handlers or [logging.StreamHandler()]:
+        handler.addFilter(HideNumbers())
+        logging.getLogger().addHandler(handler)
+    for name in ("uvicorn.access", "uvicorn.error"):
+        logging.getLogger(name).addFilter(HideNumbers())
+    settings = service.settings if service else Settings.load()
+    service = service or Service(settings)
+    worker = Worker(service)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if background:
+            worker.start()
+        yield
+        worker.stop()
+
+    app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
+
+    @app.exception_handler(NotFound)
+    def not_found(request, e):
+        return JSONResponse({"detail": str(e)}, 404)
+
+    @app.exception_handler(NotAllowed)
+    def not_allowed(request, e):
+        return JSONResponse({"detail": str(e)}, 409)
+
+    @app.exception_handler(TmsError)
+    def tms_failed(request, e):
+        if isinstance(e, TmsRejected) and e.status in (401, 403):
+            return JSONResponse({"detail": "The TMS did not accept this key"}, 401)
+        return JSONResponse({"detail": "The TMS is not answering. Please try again."}, 503)
+
+    # --- judges' test hooks: paths and shapes are fixed by the brief ---
+    if settings.eval_hooks:
+        @app.post("/api/eval/conversations")
+        def eval_start(body: StartEval):
+            conversation_id, texts = service.start_by_awb(service.tenant_for(body.tms_api_key), body.awb, "eval")
+            return {"conversation_id": conversation_id, **messages(texts)}
+
+        @app.post("/api/eval/conversations/{conversation_id}/messages")
+        def eval_message(conversation_id: str, body: Text):
+            return messages(service.receive(conversation_id, body.text))
+
+    # --- customer chat ---
+    @app.post("/api/demo/start", dependencies=[Depends(Limit(12, 600))])
+    def demo_start(body: StartDemo):
+        if body.reason_code not in REASONS or body.language not in ("en", "hinglish", "hi", "ta"):
+            raise HTTPException(422, "Unknown reason or language")
+        item = service.tms(service.home_tenant).create_test_ndr(body.reason_code, body.language)
+        row, _ = service.save_ndr(service.home_tenant, item, "agent")
+        return {"chat": service.start(row, "web")[0]}
+
+    @app.get("/api/chat/{conversation_id}")
+    def chat(conversation_id: str):
+        with service.session() as s:
+            row = s.get(db.ConversationRow, conversation_id)
+            if not row:
+                raise NotFound("No such chat")
+            return {"brand": row.data["ndr"]["brand"], "state": row.state, "pending": bool(row.data["pending"]),
+                    "expecting": row.data["expecting"], "language": row.language, "with_person": row.mode == "human",
+                    "messages": _messages(s, conversation_id)}
+
+    @app.post("/api/chat/{conversation_id}", dependencies=[Depends(Limit(60, 300))])
+    def chat_message(conversation_id: str, body: Text):
+        return messages(service.receive(conversation_id, body.text, body.client_id))
+
+    # --- console ---
+    def signature(expires: str) -> str:
+        return hmac.new(settings.secret_key.encode(), f"console:{expires}".encode(), hashlib.sha256).hexdigest()
+
+    def desk(session: str = Cookie("")) -> None:
+        expires, _, given = session.partition(".")
+        if not hmac.compare_digest(given, signature(expires)) or int(expires) < time.time():
+            raise HTTPException(401, "Please sign in")
+
+    @app.post("/api/login", dependencies=[Depends(Limit(10, 300))])
+    def login(body: Login, response: Response):
+        right = hmac.compare_digest(body.username.encode(), settings.console_user.encode()) \
+            & hmac.compare_digest(body.password.encode(), settings.console_password.encode())
+        if not right:
+            raise HTTPException(401, "Wrong name or password")
+        expires = str(int(time.time()) + SESSION_HOURS * 3600)
+        response.set_cookie("session", f"{expires}.{signature(expires)}", httponly=True, samesite="strict",
+                            secure=settings.public_url.startswith("https"), max_age=SESSION_HOURS * 3600)
+        return {"ok": True}
+
+    @app.get("/api/conversations", dependencies=[Depends(desk)])
+    def conversations(state: str = "", reason: str = "", language: str = "", brand: str = "", search: str = ""):
+        query = select(db.ConversationRow, db.NdrRow).join(
+            db.NdrRow, (db.NdrRow.tenant_id == db.ConversationRow.tenant_id) & (db.NdrRow.ndr_id == db.ConversationRow.ndr_id))
+        if state == "desk":
+            query = query.where((db.ConversationRow.state == "handed_off") | (db.ConversationRow.mode == "human"))
+        elif state:
+            query = query.where(db.ConversationRow.state == state)
+        for column, value in ((db.NdrRow.reason_code, reason), (db.ConversationRow.language, language), (db.NdrRow.brand, brand)):
+            if value:
+                query = query.where(column == value)
+        if search:
+            query = query.where(db.NdrRow.awb.contains(search.strip().upper()))
+        with service.session() as s:
+            rows = s.execute(query.order_by(db.ConversationRow.updated_at.desc()).limit(300)).all()
+        result = [_summary(c, n, service.now()) for c, n in rows]
+        return sorted(result, key=lambda r: -r["at_risk"]) if state == "desk" else result
+
+    @app.get("/api/conversations/{conversation_id}", dependencies=[Depends(desk)])
+    def conversation(conversation_id: str):
+        with service.session() as s:
+            c = s.get(db.ConversationRow, conversation_id)
+            if not c:
+                raise NotFound("No such conversation")
+            n = s.get(db.NdrRow, (c.tenant_id, c.ndr_id))
+            steps = [{"at": e.at, "kind": e.kind, **{"data": e.data}} for e in s.scalars(
+                select(db.EventRow).where(db.EventRow.conversation_id == c.id).order_by(db.EventRow.id))]
+            writes = [{"key": w.key, "action": w.action, "status": w.status, "tries": w.tries} for w in s.scalars(
+                select(db.WriteRow).where(db.WriteRow.conversation_id == c.id).order_by(db.WriteRow.at))]
+            return {**_summary(c, n, service.now()), "messages": _messages(s, c.id), "steps": steps, "writes": writes,
+                    "booked": {"date": c.data["day"], "slot": c.data["slot"]} if c.outcome == "reattempt" else None}
+
+    @app.get("/api/conversations/{conversation_id}/tms", dependencies=[Depends(desk)])
+    def tms_timeline(conversation_id: str):
+        with service.session() as s:
+            c = s.get(db.ConversationRow, conversation_id)
+            if not c:
+                raise NotFound("No such conversation")
+            awb = c.data["ndr"]["awb"]
+        shipment = service.tms(c.tenant_id).shipment(awb)
+        return {"status": shipment["status"], "payment_mode": shipment["payment_mode"], "next_attempt": shipment["next_attempt"],
+                "opted_out": shipment["opted_out"], "timeline": shipment["timeline"]}
+
+    @app.post("/api/conversations/{conversation_id}/takeover", dependencies=[Depends(desk)])
+    def takeover(conversation_id: str):
+        service.set_mode(conversation_id, "human")
+
+    @app.post("/api/conversations/{conversation_id}/handback", dependencies=[Depends(desk)])
+    def handback(conversation_id: str):
+        service.set_mode(conversation_id, "agent")
+
+    @app.post("/api/conversations/{conversation_id}/reply", dependencies=[Depends(desk)])
+    def reply(conversation_id: str, body: Text):
+        service.desk_reply(conversation_id, body.text)
+
+    @app.post("/api/conversations/{conversation_id}/correct", dependencies=[Depends(desk)])
+    def correct(conversation_id: str, body: Correction):
+        service.correct_booking(conversation_id, body.date, body.slot, body.reason)
+
+    @app.get("/api/metrics", dependencies=[Depends(desk)])
+    def numbers():
+        return metrics.compute(service.session)
+
+    # --- proof, public on purpose ---
+    @app.get("/api/quality")
+    def quality():
+        path = Path(__file__).parent / "report.json"
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+    @app.post("/api/lab", dependencies=[Depends(Limit(10, 300))])
+    def lab_run(body: LabRun):
+        return lab.run(100, body.failure_rate)
+
+    # --- other ---
+    @app.post("/api/webhooks/tms", dependencies=[Depends(Limit(120, 60))])
+    def webhook():
+        """The payload is not documented, so we only take it as a hint to read the feed now."""
+        worker.poll_now.set()
+        return {"ok": True}
+
+    @app.get("/health")
+    def health():
+        with service.session() as s:
+            s.execute(select(1))
+        return {"ok": True}
+
+    pages = ROOT / "frontend" / "dist"
+    if pages.exists():
+        app.mount("/assets", StaticFiles(directory=pages / "assets"), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def page(path: str):
+            if path.startswith("api/"):
+                raise HTTPException(404, "Not found")
+            return FileResponse(pages / "index.html")
+    app.state.service = service
+    return app
+
+
+def _messages(s, conversation_id: str) -> list[dict]:
+    rows = s.scalars(select(db.MessageRow).where(db.MessageRow.conversation_id == conversation_id).order_by(db.MessageRow.id))
+    return [{"id": m.id, "from": m.sender, "text": m.text, "at": m.at} for m in rows]
+
+
+def _summary(c: db.ConversationRow, n: db.NdrRow, now: dt.datetime) -> dict:
+    return {"id": c.id, "awb": n.awb, "brand": n.brand, "reason": n.reason_code, "city": n.city, "language": c.language,
+            "attempt": n.attempt_no, "cod_amount": n.cod_amount, "phone": f"••••••••{n.phone_end}", "channel": c.channel,
+            "state": c.state, "mode": c.mode, "outcome": c.outcome, "desk_reason": c.desk_reason,
+            "failed_at": n.attempted_at, "updated_at": c.updated_at, "at_risk": _at_risk(n)}
+
+
+def _at_risk(n: db.NdrRow) -> int:
+    """Rupees at risk: the order value plus a return's freight, counted 1.5 times on a second failed attempt."""
+    return round((n.cod_amount + metrics.RUPEES_PER_RETURN) * (1.5 if n.attempt_no > 1 else 1))

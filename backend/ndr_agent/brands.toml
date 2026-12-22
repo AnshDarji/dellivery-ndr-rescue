@@ -1,0 +1,19 @@
+# Rules per brand. A brand only lists what differs from [default].
+# actions: what the agent may do on its own; anything else goes to the desk.
+# languages: reply languages; the first one is used when a customer writes in another.
+# tone: "warm" or "formal", used for the greeting.
+
+[default]
+tone = "warm"
+actions = ["reattempt", "address_update", "prepaid", "rto"]
+languages = ["en", "hinglish", "hi", "ta"]
+
+# The sandbox creates every test order as Wakefit, so it stays fully open.
+[Wakefit]
+
+["Bombay Shaving Co"]
+tone = "formal"
+
+# Examples of stricter rules: returns go to a person first.
+["Lenskart Lite"]
+actions = ["reattempt", "address_update", "prepaid"]

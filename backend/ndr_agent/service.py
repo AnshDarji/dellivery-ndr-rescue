@@ -1,0 +1,395 @@
+"""Connects the engine to the database and the TMS.
+
+How a message survives crashes and duplicates:
+1. It is saved first, marked "not handled".
+2. One worker takes a lease on the conversation, so two never work on it together.
+3. The engine runs, then the new state and "handled" are saved in one transaction.
+If the server dies in between, the worker runs the message again. That is safe, because every
+TMS write has a fixed idempotency key: repeating it cannot book twice.
+"""
+
+import base64
+import datetime as dt
+import hashlib
+import json
+import logging
+import secrets
+import threading
+import time
+from dataclasses import asdict
+
+from cryptography.fernet import Fernet
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
+
+from . import db
+from .clock import SystemClock
+from .config import Settings, brand_rules
+from .engine import ACTIVE, DONE, HANDED_OFF, OPTED_OUT, Address, Agent, Conversation, Ndr
+from .fake_tms import FakeTms
+from .messages import render
+from .privacy import fingerprint
+from .reader import Reader
+from .tms import RateLimiter, TmsClient, TmsError
+from .understand import REATTEMPT, clean, is_opt_out
+
+log = logging.getLogger("ndr_agent.service")
+
+LEASE_SECONDS = 300  # longer than the slowest message, which may wait for the TMS several times
+MAX_SETTLE_TRIES = 5
+POLLING_RESERVE = 10  # TMS calls per minute that polling leaves for customers
+
+
+class NotFound(Exception):
+    pass
+
+
+class NotAllowed(Exception):
+    pass
+
+
+def to_json(c: Conversation) -> dict:
+    data = asdict(c)
+    del data["messages"]  # they have their own table
+    return json.loads(json.dumps(data, default=lambda value: value.isoformat()))
+
+
+def from_json(data: dict) -> Conversation:
+    c = Conversation(**{**data, "ndr": Ndr(**data["ndr"]), "address": Address(**data["address"])})
+    c.day = dt.date.fromisoformat(c.day) if c.day else None
+    c.last_sent_at = dt.datetime.fromisoformat(c.last_sent_at) if c.last_sent_at else None
+    return c
+
+
+class Service:
+    def __init__(self, settings: Settings, *, clock=None, transport=None, reader: Reader | None = None):
+        self.settings, self.clock = settings, clock or SystemClock()
+        self.session = db.connect(settings.database_url)
+        self.fake = None
+        if settings.tms_base_url == "fake" and transport is None:
+            self.fake = FakeTms(self.clock)
+            transport = self.fake.transport
+        self._transport = transport
+        self.reader = reader or Reader(settings)
+        self._vault = Fernet(base64.urlsafe_b64encode(hashlib.sha256(settings.secret_key.encode()).digest()))
+        self._clients: dict[str, TmsClient] = {}
+        self._clients_lock = threading.Lock()
+        self.home_tenant = self.tenant_for(settings.tms_api_key)
+
+    def now(self) -> dt.datetime:
+        return self.clock.now()
+
+    # --- TMS access ---
+    def tenant_for(self, api_key: str) -> str:
+        tenant_id = fingerprint(self.settings.secret_key, api_key)
+        with self.session() as s:
+            if not s.get(db.Tenant, tenant_id):
+                s.add(db.Tenant(id=tenant_id, key=self._vault.encrypt(api_key.encode()).decode()))
+                try:
+                    s.commit()
+                except IntegrityError:
+                    pass  # another request added it at the same moment
+        return tenant_id
+
+    def tms(self, tenant_id: str) -> TmsClient:
+        """One client per key, so every caller shares that key's rate limit."""
+        with self._clients_lock:
+            if tenant_id not in self._clients:
+                with self.session() as s:
+                    key = self._vault.decrypt(s.get(db.Tenant, tenant_id).key.encode()).decode()
+                url = "https://fake" if self.settings.tms_base_url == "fake" else self.settings.tms_base_url
+                self._clients[tenant_id] = TmsClient(url, key, tenant_id, clock=self.clock, transport=self._transport,
+                                                     limiter=RateLimiter(self.clock))
+            return self._clients[tenant_id]
+
+    def save_ndr(self, tenant_id: str, item: dict, group: str) -> tuple[db.NdrRow, bool]:
+        """Store an NDR once. Returns the row and whether it is new."""
+        with self.session() as s:
+            row = s.get(db.NdrRow, (tenant_id, item["ndr_id"]))
+            if row:
+                return row, False
+            customer, address = item.get("customer") or {}, item.get("address") or {}
+            phone = customer.get("phone") or ""
+            by_phone = self.settings.optout_scope == "phone" and phone
+            row = db.NdrRow(
+                tenant_id=tenant_id, ndr_id=item["ndr_id"], awb=item["awb"], brand=item["brand"],
+                reason_code=item["reason_code"], city=address.get("city") or "", language=customer.get("preferred_language"),
+                attempt_no=item.get("attempt_no") or 1, cod_amount=item.get("cod_amount") or 0,
+                attempted_at=dt.datetime.fromisoformat(item["attempted_at"].replace("Z", "+00:00")),
+                contact=fingerprint(self.settings.secret_key, phone if by_phone else tenant_id + item["awb"]),
+                phone_end=phone[-2:], group=group,
+                private=self._vault.encrypt(json.dumps([customer.get("name"), address.get("line1")]).encode()).decode())
+            s.add(row)
+            try:
+                s.commit()
+            except IntegrityError:
+                s.rollback()
+                return s.get(db.NdrRow, (tenant_id, item["ndr_id"])), False
+            return row, True
+
+    # --- conversations ---
+    def start_by_awb(self, tenant_id: str, awb: str, channel: str) -> tuple[str, list[str]]:
+        item = self.tms(tenant_id).ndr(awb)
+        if item is None:
+            raise NotFound("No failed delivery with this AWB")
+        row, _ = self.save_ndr(tenant_id, item, "agent")
+        return self.start(row, channel)
+
+    def start(self, row: db.NdrRow, channel: str) -> tuple[str, list[str]]:
+        conversation_id, trace = secrets.token_hex(16), []
+        with self.session() as s:
+            agent = self._agent(s, row, conversation_id, trace)
+            c = agent.start(Ndr(row.ndr_id, row.awb, row.reason_code, row.brand, row.city, row.language, row.contact))
+            now = self.now()
+            conversation = db.ConversationRow(id=conversation_id, tenant_id=row.tenant_id, ndr_id=row.ndr_id,
+                                              channel=channel, created_at=now)
+            trace.insert(0, ("delivery_failed", {"reason": row.reason_code, "attempt": row.attempt_no}))
+            self._store(s, conversation, c, trace)
+            s.add(conversation)
+            s.flush()
+            for _, text in c.messages:
+                s.add(db.MessageRow(conversation_id=conversation_id, sender="agent", text=text, at=now))
+            s.commit()
+        return conversation_id, [text for _, text in c.messages]
+
+    def receive(self, conversation_id: str, text: str, client_id: str | None = None) -> list[str]:
+        """Save one customer message, act on it, and return the replies once everything is done."""
+        with self.session() as s:
+            if not s.get(db.ConversationRow, conversation_id):
+                raise NotFound("No such conversation")
+            message = db.MessageRow(conversation_id=conversation_id, sender="customer", text=text[:2000], at=self.now(),
+                                    handled=False, client_id=client_id)
+            s.add(message)
+            try:
+                s.commit()
+            except IntegrityError:
+                return []  # the browser sent the same message twice
+            message_id = message.id
+        self.work_on(conversation_id)
+        with self.session() as s:
+            return list(s.scalars(select(db.MessageRow.text).where(db.MessageRow.reply_to == message_id)
+                                  .order_by(db.MessageRow.id)))
+
+    def work_on(self, conversation_id: str, wait: bool = True) -> None:
+        """Handle every waiting message of one conversation, then anything that is due."""
+        lease = self._take_lease(conversation_id, wait)
+        if not lease:
+            return
+        try:
+            while True:
+                with self.session() as s:
+                    message = s.scalars(select(db.MessageRow).where(
+                        db.MessageRow.conversation_id == conversation_id, ~db.MessageRow.handled)
+                        .order_by(db.MessageRow.id).limit(1)).first()
+                if message is None:
+                    break
+                self._run(conversation_id, lease, lambda agent, c, m=message: agent.on_message(c, m.text), message.id,
+                          stop=is_opt_out(clean(message.text)))
+            self._run(conversation_id, lease, self._due_work)
+        finally:
+            with self.session() as s:
+                s.execute(update(db.ConversationRow).where(
+                    db.ConversationRow.id == conversation_id, db.ConversationRow.lease == lease)
+                    .values(lease=None, lease_until=None))
+                s.commit()
+
+    @staticmethod
+    def _due_work(agent: Agent, c: Conversation) -> list[str]:
+        return agent.settle(c) if c.settle_tries < MAX_SETTLE_TRIES and c.desk_reason == "write_outcome_unknown" \
+            and c.last_sent_at + dt.timedelta(minutes=1) <= agent.clock.now() else agent.tick(c)
+
+    def _take_lease(self, conversation_id: str, wait: bool) -> str | None:
+        lease, give_up = secrets.token_hex(8), time.monotonic() + LEASE_SECONDS
+        while True:
+            now = self.now()
+            with self.session() as s:
+                taken = s.execute(update(db.ConversationRow).where(
+                    db.ConversationRow.id == conversation_id,
+                    or_(db.ConversationRow.lease_until.is_(None), db.ConversationRow.lease_until < now))
+                    .values(lease=lease, lease_until=now + dt.timedelta(seconds=LEASE_SECONDS))).rowcount
+                s.commit()
+            if taken:
+                return lease
+            if not wait or time.monotonic() > give_up:
+                return None
+            time.sleep(0.1)
+
+    def _run(self, conversation_id: str, lease: str, step, message_id: int | None = None, stop: bool = False) -> None:
+        """Load the conversation, let the engine take one step, and save everything together."""
+        trace = []
+        with self.session() as s:
+            conversation = s.get(db.ConversationRow, conversation_id)
+            row = s.get(db.NdrRow, (conversation.tenant_id, conversation.ndr_id))
+            agent = self._agent(s, row, conversation_id, trace)
+        c, before = from_json(conversation.data), set(agent.opted_out)
+        # A person has the chat: stay silent, but STOP still counts.
+        if conversation.mode == "agent" or stop:
+            replies = step(agent, c)
+        else:
+            replies = []
+        with self.session() as s:
+            current = s.get(db.ConversationRow, conversation_id)
+            if current.lease != lease:
+                log.warning("Lost the lease on a conversation; its work will be repeated")
+                return
+            self._store(s, current, c, trace)
+            for contact in agent.opted_out - before:
+                s.merge(db.OptOutRow(contact=contact, at=self.now()))
+            for text in replies:
+                s.add(db.MessageRow(conversation_id=conversation_id, sender="agent", text=text, at=self.now(), reply_to=message_id))
+            if message_id:
+                s.get(db.MessageRow, message_id).handled = True
+            s.commit()
+
+    def _agent(self, s, row: db.NdrRow, conversation_id: str, trace: list) -> Agent:
+        rules = brand_rules(row.brand)
+        opted_out = {row.contact} if s.get(db.OptOutRow, row.contact) else set()
+        private = json.loads(self._vault.decrypt(row.private.encode()))
+
+        def read(text: str, today: dt.date):
+            if self._llm_calls_today() >= self.settings.llm_daily_limit:
+                return None
+            meaning, call = self.reader.read(text, today, private)
+            if call:
+                trace.append(("asked_ai", {"model": call.model, "saw": call.masked, "answer": call.answer, "ms": call.ms}))
+                with self.session() as own:
+                    own.add(db.LlmCallRow(conversation_id=conversation_id, model=call.model, tokens_in=call.tokens_in,
+                                          tokens_out=call.tokens_out, rupees=call.rupees, ms=call.ms, at=self.now()))
+                    own.commit()
+            return meaning
+
+        return Agent(self.tms(row.tenant_id).with_log(lambda **w: self._log_write(conversation_id, trace, **w)), self.clock,
+                     remind_after_minutes=self.settings.remind_after, handoff_after_minutes=self.settings.handoff_after,
+                     opted_out=opted_out, reader=read if self.reader.ready else None,
+                     trace=lambda kind, **data: trace.append((kind, data)),
+                     allowed_actions=rules["actions"], languages=rules["languages"])
+
+    def _llm_calls_today(self) -> int:
+        with self.session() as s:
+            since = self.now() - dt.timedelta(days=1)
+            return s.scalar(select(func.count()).select_from(db.LlmCallRow).where(db.LlmCallRow.at > since))
+
+    def _log_write(self, conversation_id: str, trace: list, key: str, action: str, status: str, code: str | None = None) -> None:
+        """Saved at once, in its own transaction: this record must survive a crash."""
+        with self.session() as s:
+            row = s.get(db.WriteRow, key)
+            if row is None:
+                row = db.WriteRow(key=key, conversation_id=conversation_id, action=action, tries=0, status=status, at=self.now())
+                s.add(row)
+            row.status, row.tries = status, row.tries + (status == "sending")
+            s.commit()
+        trace.append(("tms_write", {"action": action, "status": status, "key": key[:12], "code": code}))
+
+    def _store(self, s, row: db.ConversationRow, c: Conversation, trace: list) -> None:
+        now = self.now()
+        row.data, row.state, row.outcome = to_json(c), c.state, c.outcome
+        row.desk_reason, row.language, row.updated_at = c.desk_reason, c.language, now
+        if row.resolved_at is None and c.state in (DONE, OPTED_OUT):
+            row.resolved_at = now
+        row.next_check = self._next_check(c)
+        for kind, data in trace:
+            data = {k: v.isoformat() if isinstance(v, dt.date) else v for k, v in data.items() if v is not None}
+            s.add(db.EventRow(conversation_id=row.id, kind=kind, data=data, at=now))
+
+    def _next_check(self, c: Conversation) -> dt.datetime | None:
+        if c.state == ACTIVE and c.last_sent_at:
+            minutes = self.settings.handoff_after if c.reminded else self.settings.remind_after
+            # Overdue at night: look again every few minutes until morning.
+            return max(c.last_sent_at + dt.timedelta(minutes=minutes), self.now() + dt.timedelta(seconds=30))
+        if c.desk_reason == "opt_out_not_saved" or c.desk_reason == "write_outcome_unknown" and c.settle_tries < MAX_SETTLE_TRIES:
+            return self.now() + dt.timedelta(minutes=2)
+        return None
+
+    # --- background work ---
+    def run_due(self) -> int:
+        """Reminders, handovers, unfinished messages and unknown writes."""
+        now = self.now()
+        with self.session() as s:
+            due = set(s.scalars(select(db.ConversationRow.id).where(
+                db.ConversationRow.next_check <= now, db.ConversationRow.mode == "agent")))
+            due |= set(s.scalars(select(db.MessageRow.conversation_id).where(
+                ~db.MessageRow.handled, db.MessageRow.at < now - dt.timedelta(minutes=1))))
+        for conversation_id in due:
+            self.work_on(conversation_id, wait=False)
+        return len(due)
+
+    def poll(self) -> int:
+        """Read every open NDR and contact the new ones. Returns how many were contacted.
+
+        The webhook can lose events and rows move between pages while we read, so every sweep reads
+        everything and our own table decides what is new.
+        """
+        client = self.tms(self.home_tenant).with_log(lambda **w: None)
+        client.reserve = POLLING_RESERVE
+        return sum(self.intake(item) for item in client.list_ndrs())
+
+    def intake(self, item: dict) -> bool:
+        """Store one NDR and message the customer if it is new and recent.
+
+        Every fifth one stays with the desk (the holdout), so the agent can be compared fairly.
+        """
+        age = self.now() - dt.datetime.fromisoformat(item["attempted_at"].replace("Z", "+00:00"))
+        backlog = age > dt.timedelta(hours=self.settings.auto_contact_hours)
+        holdout = int(hashlib.sha256(item["ndr_id"].encode()).hexdigest(), 16) % 5 == 0
+        row, new = self.save_ndr(self.home_tenant, item, "backlog" if backlog else "holdout" if holdout else "agent")
+        if not new or row.group != "agent":
+            return False
+        self.start(row, "auto")
+        return True
+
+    # --- the desk ---
+    def set_mode(self, conversation_id: str, mode: str) -> None:
+        def step(row, c, s):
+            row.mode = mode
+            if mode == "agent" and c.state == HANDED_OFF:
+                c.state, c.desk_reason, c.misses, c.last_sent_at = ACTIVE, None, 0, self.now()
+                c.expecting = c.expecting or "want"
+            return ("taken_over" if mode == "human" else "handed_back"), {}
+        self._desk_step(conversation_id, step)
+
+    def desk_reply(self, conversation_id: str, text: str) -> None:
+        def step(row, c, s):
+            if c.state == OPTED_OUT:
+                raise NotAllowed("This customer said STOP. No more messages.")
+            if row.mode != "human":
+                raise NotAllowed("Take over the chat first.")
+            s.add(db.MessageRow(conversation_id=row.id, sender="ops", text=text[:2000], at=self.now()))
+            return "desk_replied", {}
+        self._desk_step(conversation_id, step)
+
+    def correct_booking(self, conversation_id: str, date: dt.date, slot: str, reason: str) -> None:
+        """Replace a wrong booking on purpose. The only second booking that can ever happen."""
+        def step(row, c, s):
+            if c.outcome != REATTEMPT or c.state != DONE:
+                raise NotAllowed("There is no booking to correct.")
+            n = s.scalar(select(func.count()).select_from(db.EventRow).where(
+                db.EventRow.conversation_id == row.id, db.EventRow.kind == "booking_corrected")) + 1
+            trace = []
+            client = self.tms(row.tenant_id).with_log(lambda **w: self._log_write(row.id, trace, **w))
+            old = {"old_day": c.day.isoformat(), "old_slot": c.slot}
+            try:
+                client.reattempt(c.ndr.ndr_id, c.ndr.awb, date.isoformat(), slot, correction=n)
+            except TmsError as e:
+                raise NotAllowed(f"The TMS did not confirm this ({e.code}). The old booking may still stand.") from e
+            c.day, c.slot = date, slot
+            s.add(db.MessageRow(conversation_id=row.id, sender="agent", at=self.now(),
+                                text=render("done_reattempt", c.language, day=date, slot=slot)))
+            return "booking_corrected", {**old, "day": date.isoformat(), "slot": slot, "why": reason[:200]}
+        self._desk_step(conversation_id, step)
+
+    def _desk_step(self, conversation_id: str, step) -> None:
+        with self.session() as s:
+            if not s.get(db.ConversationRow, conversation_id):
+                raise NotFound("No such conversation")
+        lease = self._take_lease(conversation_id, wait=True)
+        try:
+            with self.session() as s:
+                row = s.get(db.ConversationRow, conversation_id)
+                c = from_json(row.data)
+                event = step(row, c, s)
+                self._store(s, row, c, [event])
+                s.commit()
+        finally:
+            with self.session() as s:
+                s.execute(update(db.ConversationRow).where(db.ConversationRow.lease == lease).values(lease=None, lease_until=None))
+                s.commit()

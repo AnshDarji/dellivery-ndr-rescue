@@ -34,6 +34,15 @@ class FakeTms:
         }
         return self.shipments[awb]
 
+    def add_ndr(self, awb: str, reason: str = "CUSTOMER_NOT_REACHABLE", language: str | None = "en", **values) -> dict:
+        s = self.add(awb, values.pop("brand", "Wakefit"), values.pop("city", "Pune"))
+        s["ndr"] = {"ndr_id": f"NDR-{awb}", "awb": awb, "brand": s["brand"], "reason_code": reason,
+                    "courier_remark": "Phone switched off, no answer at door", "attempt_no": 1,
+                    "attempted_at": self.clock.now().isoformat(), "payment_mode": "COD", "cod_amount": 999,
+                    "customer": {"name": "Test Customer", "phone": "+919876543210", "preferred_language": language},
+                    "address": s["address"], "items": [], **values}
+        return s["ndr"]
+
     def events(self, awb: str) -> list[str]:
         """Timeline without the initial failure: exactly what was written."""
         return [e["event"] for e in self.shipments[awb]["timeline"][1:]]
@@ -65,11 +74,19 @@ class FakeTms:
         parts = req.url.path.strip("/").split("/")[1:]
         if parts[0] == "ndr":
             page, size = int(req.url.params.get("page", 1)), int(req.url.params.get("per_page", 50))
-            rows = [{"awb": a} for a in self.shipments]
+            rows = [s.get("ndr", {"awb": a}) for a, s in self.shipments.items()]
+            if awb := req.url.params.get("awb"):
+                rows = [r for r in rows if r["awb"] == awb]
             more = page * size < len(rows)
             return httpx.Response(200, json={"data": rows[(page - 1) * size:page * size], "page": page,
                                              "per_page": size, "total": len(rows),
                                              "next_page": page + 1 if more else None})
+        if parts[0] == "webhooks":
+            return httpx.Response(200, json={"ok": True})
+        if parts[0] == "sandbox":
+            body = json.loads(req.content)
+            row = self.add_ndr(f"TEST{len(self.shipments) + 1}", body["reason_code"], body["language"])
+            return httpx.Response(201, json=row)
         if parts[0] == "pincodes":
             valid = bool(re.fullmatch(r"\d{6}", parts[1]))
             return httpx.Response(200, json={"pincode": parts[1], "valid": valid,

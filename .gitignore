@@ -34,3 +34,6 @@ eval/reports/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local database
+*.db
