@@ -2,6 +2,31 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 22 Dec — TMS client, conversation logic and first eval
+**What we did:** built the TMS client, a fake TMS that copies the measured sandbox behaviour, rule-based understanding in four languages, the conversation engine, and an eval that checks what ended up in the TMS. No LLM, database or live TMS calls yet.
+
+Run from the repo root:
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e 'backend[dev]'
+(cd backend && ../.venv/bin/pytest)
+.venv/bin/python eval/run_eval.py                     # 300 sample chats
+.venv/bin/python eval/run_eval.py --file paraphrases  # 40 reworded chats
+```
+
+**Scores** (with 8% of TMS calls failing): first run 290/300, after one fix 300/300; reworded set 40/40.
+**Read these with care.** The sample chats come from a small set of templates, and the rules were written after seeing them. The reworded set was written by the same author as the rules. Neither number predicts accuracy on real customers. "Redirect" is also easy to pass, because it is what the agent does with anything it does not understand.
+
+**Findings and decisions:**
+1. **"Full address:" was saved as part of the address** in all 10 first-run failures.
+2. **"I will not be home tomorrow" was read as "deliver tomorrow".** Found by a hand-written edge case, not by the sample chats.
+3. **An address fix or prepaid switch does not book a delivery in the TMS.** With one write per NDR, someone still has to book it. We flag these for the desk (`book_delivery`) and tell the customer the team will arrange it. *Open question for Ritu and Karan: may the agent also book the re-attempt after an address fix?*
+4. **Same-day slots have a cutoff we chose ourselves** (08:00, 11:00 and 15:00 IST for morning, afternoon and evening), because the TMS doesn't define slot hours. To confirm with Karan.
+5. **If a write's outcome is unknown after retries,** the client re-reads the shipment. If it still can't tell, the customer hears "not confirmed yet" and the desk takes over.
+
+**Assumed in the fake TMS, to check against the sandbox:** a 500 can arrive after the write was applied, Sundays return `BAD_DATE`, the error body's shape, and `next_attempt` containing the date and slot.
+
+**Still to do:** native-speaker review of the Hindi and Tamil messages; per-brand tone and allowed actions.
+
 ## 21 Dec — Probing the TMS sandbox before writing the client
 **What we did:** wrote `scripts/probe_tms.py` (standard library only) and ran ~80 real calls against our own sandbox tenant, writing only to NDRs we created. Raw results live in `scripts/probe_output/` (gitignored); the summary is in `docs/tms-notes.md`.
 

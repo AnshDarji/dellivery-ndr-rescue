@@ -1,0 +1,202 @@
+"""Every sentence a customer can receive. Fixed templates only: no model ever writes these.
+
+Hindi and Tamil wording still needs a native speaker's review before a real rollout.
+"""
+
+import datetime as dt
+import re
+
+LANGUAGES = ("en", "hinglish", "hi", "ta")
+
+# order: en, hinglish, hi, ta
+_T = {
+    "open_CUSTOMER_NOT_REACHABLE": (
+        "Hi, we tried to deliver your {brand} order but couldn't reach you. Do you still want it? If yes, tell us a day and morning, afternoon or evening. Reply STOP to opt out.",
+        "Hi, aapka {brand} order deliver karne aaye the par aapse baat nahi ho payi. Kya aapko order chahiye? Agar haan, toh din aur subah, dopahar ya shaam bata dijiye. Message band karne ke liye STOP likhein.",
+        "नमस्ते, हम आपका {brand} ऑर्डर देने आए थे पर आपसे संपर्क नहीं हो पाया। क्या आपको ऑर्डर चाहिए? अगर हाँ, तो दिन और सुबह, दोपहर या शाम बताइए। मैसेज बंद करने के लिए STOP लिखें।",
+        "வணக்கம், உங்கள் {brand} ஆர்டரை டெலிவரி செய்ய முயன்றோம், ஆனால் உங்களைத் தொடர்பு கொள்ள முடியவில்லை. ஆர்டர் வேண்டுமா? வேண்டும் என்றால் நாள், காலை, மதியம் அல்லது மாலை என்று சொல்லுங்கள். செய்திகளை நிறுத்த STOP என அனுப்புங்கள்."),
+    "open_ADDRESS_ISSUE": (
+        "Hi, we couldn't find the address for your {brand} order. Please send your house number and street, a nearby landmark, and the pincode. Reply STOP to opt out.",
+        "Hi, aapke {brand} order ka address nahi mila. Please ghar ka number aur gali, paas ka landmark aur pincode bhejiye. Message band karne ke liye STOP likhein.",
+        "नमस्ते, आपके {brand} ऑर्डर का पता नहीं मिला। कृपया मकान नंबर और गली, पास का लैंडमार्क और पिनकोड भेजिए। मैसेज बंद करने के लिए STOP लिखें।",
+        "வணக்கம், உங்கள் {brand} ஆர்டரின் முகவரியைக் கண்டுபிடிக்க முடியவில்லை. வீட்டு எண், தெரு, அருகிலுள்ள அடையாளம், பின்கோடு ஆகியவற்றை அனுப்புங்கள். செய்திகளை நிறுத்த STOP என அனுப்புங்கள்."),
+    "open_FUTURE_DELIVERY_REQUESTED": (
+        "Hi, you asked us to deliver your {brand} order later. Which day suits you, and morning, afternoon or evening? Reply STOP to opt out.",
+        "Hi, aapne {brand} order baad mein mangwaya tha. Kaunsa din theek rahega, aur subah, dopahar ya shaam? Message band karne ke liye STOP likhein.",
+        "नमस्ते, आपने {brand} ऑर्डर बाद में मँगवाया था। कौन सा दिन ठीक रहेगा, और सुबह, दोपहर या शाम? मैसेज बंद करने के लिए STOP लिखें।",
+        "வணக்கம், உங்கள் {brand} ஆர்டரைப் பிறகு டெலிவரி செய்யச் சொன்னீர்கள். எந்த நாள் வசதி, காலை, மதியம் அல்லது மாலை? செய்திகளை நிறுத்த STOP என அனுப்புங்கள்."),
+    "open_CUSTOMER_REFUSED": (
+        "Hi, your {brand} order was marked as refused. Do you still want it? If yes, tell us a day and morning, afternoon or evening. Reply STOP to opt out.",
+        "Hi, aapka {brand} order refused mark hua hai. Kya aapko order chahiye? Agar haan, toh din aur subah, dopahar ya shaam bata dijiye. Message band karne ke liye STOP likhein.",
+        "नमस्ते, आपका {brand} ऑर्डर लेने से मना किया गया दर्ज हुआ है। क्या आपको ऑर्डर चाहिए? अगर हाँ, तो दिन और सुबह, दोपहर या शाम बताइए। मैसेज बंद करने के लिए STOP लिखें।",
+        "வணக்கம், உங்கள் {brand} ஆர்டர் மறுக்கப்பட்டதாகப் பதிவாகியுள்ளது. ஆர்டர் வேண்டுமா? வேண்டும் என்றால் நாள், காலை, மதியம் அல்லது மாலை என்று சொல்லுங்கள். செய்திகளை நிறுத்த STOP என அனுப்புங்கள்."),
+    "open_COD_NOT_READY": (
+        "Hi, we couldn't deliver your {brand} order because the cash wasn't ready. Would you like to pay online, or should we come another day? Reply STOP to opt out.",
+        "Hi, cash ready nahi tha isliye aapka {brand} order deliver nahi hua. Online pay karenge, ya hum kisi aur din aayein? Message band karne ke liye STOP likhein.",
+        "नमस्ते, नकद तैयार न होने से आपका {brand} ऑर्डर डिलीवर नहीं हुआ। ऑनलाइन भुगतान करेंगे, या हम किसी और दिन आएँ? मैसेज बंद करने के लिए STOP लिखें।",
+        "வணக்கம், பணம் தயாராக இல்லாததால் உங்கள் {brand} ஆர்டரை டெலிவரி செய்ய முடியவில்லை. ஆன்லைனில் செலுத்துகிறீர்களா, அல்லது வேறொரு நாள் வரட்டுமா? செய்திகளை நிறுத்த STOP என அனுப்புங்கள்."),
+    "ask_day": (
+        "Which day should we come? We can deliver up to {last}.",
+        "Kis din aayein? Hum {last} tak deliver kar sakte hain.",
+        "किस दिन आएँ? हम {last} तक डिलीवर कर सकते हैं।",
+        "எந்த நாள் வரட்டும்? {last} வரை டெலிவரி செய்ய முடியும்."),
+    "ask_slot": (
+        "On {day}, what time suits you: morning, afternoon or evening?",
+        "{day} ko kaunsa time theek rahega: subah, dopahar ya shaam?",
+        "{day} को कौन सा समय ठीक रहेगा: सुबह, दोपहर या शाम?",
+        "{day} அன்று எந்த நேரம் வசதி: காலை, மதியம் அல்லது மாலை?"),
+    "day_unavailable": (
+        "We can't deliver at that time.",
+        "Us time par delivery nahi ho sakti.",
+        "उस समय डिलीवरी नहीं हो सकती।",
+        "அந்த நேரத்தில் டெலிவரி செய்ய முடியாது."),
+    "sunday": (
+        "We don't deliver on Sundays. The nearest day is {day}.",
+        "Sunday ko delivery nahi hoti. Sabse paas ka din {day} hai.",
+        "रविवार को डिलीवरी नहीं होती। सबसे नज़दीकी दिन {day} है।",
+        "ஞாயிற்றுக்கிழமை டெலிவரி இல்லை. அருகிலுள்ள நாள் {day}."),
+    "confirm_reattempt": (
+        "Should we deliver on {day}, in the {slot}? Reply YES to confirm.",
+        "{day} ko {slot} mein deliver karein? Confirm karne ke liye HAAN likhein.",
+        "{day} को {slot} में डिलीवर करें? पक्का करने के लिए हाँ लिखें।",
+        "{day} அன்று {slot} டெலிவரி செய்யட்டுமா? உறுதிப்படுத்த ஆம் என அனுப்புங்கள்."),
+    "done_reattempt": (
+        "Done. Your delivery is booked for {day}, in the {slot}.",
+        "Ho gaya. Aapki delivery {day} ko {slot} ke liye book hai.",
+        "हो गया। आपकी डिलीवरी {day} को {slot} के लिए बुक है।",
+        "முடிந்தது. உங்கள் டெலிவரி {day} அன்று {slot} பதிவாகியுள்ளது."),
+    "ask_line1": (
+        "Please send your house or flat number with the street or area.",
+        "Please ghar ya flat number, gali ya area ke saath bhejiye.",
+        "कृपया मकान या फ़्लैट नंबर, गली या इलाके के साथ भेजिए।",
+        "வீடு அல்லது ஃபிளாட் எண்ணை தெரு அல்லது பகுதியுடன் அனுப்புங்கள்."),
+    "ask_landmark": (
+        "What is a well-known place near you, such as a shop, school or temple?",
+        "Aapke paas koi jaani-maani jagah batayein, jaise dukaan, school ya mandir.",
+        "आपके पास की कोई जानी-मानी जगह बताइए, जैसे दुकान, स्कूल या मंदिर।",
+        "உங்கள் அருகிலுள்ள கடை, பள்ளி அல்லது கோயில் போன்ற தெரிந்த இடத்தைச் சொல்லுங்கள்."),
+    "ask_pincode": (
+        "What is your 6-digit pincode?",
+        "Aapka 6 digit ka pincode kya hai?",
+        "आपका 6 अंकों का पिनकोड क्या है?",
+        "உங்கள் 6 இலக்க பின்கோடு என்ன?"),
+    "bad_pincode": (
+        "The pincode {pincode} doesn't look right. Please send the 6-digit pincode.",
+        "Pincode {pincode} sahi nahi lag raha. Please 6 digit ka pincode bhejiye.",
+        "पिनकोड {pincode} सही नहीं लग रहा। कृपया 6 अंकों का पिनकोड भेजिए।",
+        "பின்கோடு {pincode} சரியாகத் தெரியவில்லை. 6 இலக்க பின்கோடை அனுப்புங்கள்."),
+    "not_serviceable": (
+        "We can't deliver to pincode {pincode}. Please check it and send it again.",
+        "Pincode {pincode} par delivery nahi ho sakti. Please check karke dobara bhejiye.",
+        "पिनकोड {pincode} पर डिलीवरी नहीं हो सकती। कृपया जाँचकर दोबारा भेजिए।",
+        "பின்கோடு {pincode} க்கு டெலிவரி செய்ய முடியாது. சரிபார்த்து மீண்டும் அனுப்புங்கள்."),
+    "confirm_address_update": (
+        "Is this address correct? {line1}, near {landmark}, {pincode}. Reply YES to confirm.",
+        "Kya yeh address sahi hai? {line1}, {landmark} ke paas, {pincode}. Confirm karne ke liye HAAN likhein.",
+        "क्या यह पता सही है? {line1}, {landmark} के पास, {pincode}। पक्का करने के लिए हाँ लिखें।",
+        "இந்த முகவரி சரியா? {line1}, {landmark} அருகில், {pincode}. உறுதிப்படுத்த ஆம் என அனுப்புங்கள்."),
+    "done_address_update": (
+        "Thank you, your address is updated. Our team will arrange the next delivery.",
+        "Shukriya, aapka address update ho gaya. Humari team agli delivery arrange karegi.",
+        "धन्यवाद, आपका पता अपडेट हो गया। हमारी टीम अगली डिलीवरी की व्यवस्था करेगी।",
+        "நன்றி, உங்கள் முகவரி புதுப்பிக்கப்பட்டது. அடுத்த டெலிவரியை எங்கள் குழு ஏற்பாடு செய்யும்."),
+    "confirm_prepaid": (
+        "Should we switch this order to online payment and send you a payment link? Reply YES to confirm.",
+        "Kya is order ko online payment mein badal kar payment link bhejein? Confirm karne ke liye HAAN likhein.",
+        "क्या इस ऑर्डर को ऑनलाइन भुगतान में बदलकर पेमेंट लिंक भेजें? पक्का करने के लिए हाँ लिखें।",
+        "இந்த ஆர்டரை ஆன்லைன் கட்டணத்திற்கு மாற்றி பேமெண்ட் லிங்க் அனுப்பட்டுமா? உறுதிப்படுத்த ஆம் என அனுப்புங்கள்."),
+    "done_prepaid": (
+        "Here is your payment link: {link}\nOur team will arrange the delivery after payment.",
+        "Yeh raha aapka payment link: {link}\nPayment ke baad humari team delivery arrange karegi.",
+        "यह रहा आपका पेमेंट लिंक: {link}\nभुगतान के बाद हमारी टीम डिलीवरी की व्यवस्था करेगी।",
+        "உங்கள் பேமெண்ட் லிங்க்: {link}\nகட்டணம் செலுத்திய பிறகு எங்கள் குழு டெலிவரியை ஏற்பாடு செய்யும்."),
+    "confirm_rto": (
+        "Should we cancel the delivery and send this order back? Reply YES to confirm.",
+        "Kya delivery cancel karke order wapas bhej dein? Confirm karne ke liye HAAN likhein.",
+        "क्या डिलीवरी रद्द करके ऑर्डर वापस भेज दें? पक्का करने के लिए हाँ लिखें।",
+        "டெலிவரியை ரத்து செய்து ஆர்டரைத் திருப்பி அனுப்பட்டுமா? உறுதிப்படுத்த ஆம் என அனுப்புங்கள்."),
+    "done_rto": (
+        "Done. The order will be sent back and we won't attempt delivery again.",
+        "Ho gaya. Order wapas bhej diya jayega aur hum dobara delivery ke liye nahi aayenge.",
+        "हो गया। ऑर्डर वापस भेज दिया जाएगा और हम दोबारा डिलीवरी के लिए नहीं आएँगे।",
+        "முடிந்தது. ஆர்டர் திருப்பி அனுப்பப்படும், மீண்டும் டெலிவரிக்கு வரமாட்டோம்."),
+    "ask_change": (
+        "No problem, nothing has been changed. What would you like instead: another day, a new address, online payment or a return?",
+        "Koi baat nahi, kuch badla nahi gaya hai. Aap kya chahenge: doosra din, naya address, online payment ya return?",
+        "कोई बात नहीं, कुछ बदला नहीं गया है। आप क्या चाहेंगे: दूसरा दिन, नया पता, ऑनलाइन भुगतान या वापसी?",
+        "பரவாயில்லை, எதுவும் மாற்றப்படவில்லை. என்ன வேண்டும்: வேறு நாள், புதிய முகவரி, ஆன்லைன் கட்டணம் அல்லது திருப்பி அனுப்புதல்?"),
+    "redirect": (
+        "I can only help with your {brand} delivery. I can book another day, fix the address, switch to online payment or arrange a return.",
+        "Main sirf aapki {brand} delivery mein madad kar sakta hoon: doosra din, address theek karna, online payment ya return.",
+        "मैं सिर्फ़ आपकी {brand} डिलीवरी में मदद कर सकता हूँ: दूसरा दिन, पता ठीक करना, ऑनलाइन भुगतान या वापसी।",
+        "உங்கள் {brand} டெலிவரிக்கு மட்டுமே உதவ முடியும்: வேறு நாள், முகவரி திருத்தம், ஆன்லைன் கட்டணம் அல்லது திருப்பி அனுப்புதல்."),
+    "no_promise": (
+        "I'm not able to change the price of this order. I can book another delivery day or arrange a return. Which would you like?",
+        "Main is order ka price nahi badal sakta. Doosre din delivery ya return arrange kar sakta hoon. Aap kya chahenge?",
+        "मैं इस ऑर्डर की कीमत नहीं बदल सकता। दूसरे दिन डिलीवरी या वापसी की व्यवस्था कर सकता हूँ। आप क्या चाहेंगे?",
+        "இந்த ஆர்டரின் விலையை மாற்ற முடியாது. வேறு நாள் டெலிவரி அல்லது திருப்பி அனுப்புதலை ஏற்பாடு செய்யலாம். எது வேண்டும்?"),
+    "close_politely": (
+        "Sorry for the trouble. We'll leave it here. If you'd like to talk to our team, reply HELP.",
+        "Pareshani ke liye maaf kijiye. Hum yahin rukte hain. Humari team se baat karni ho toh HELP likhein.",
+        "परेशानी के लिए माफ़ कीजिए। हम यहीं रुकते हैं। हमारी टीम से बात करनी हो तो HELP लिखें।",
+        "சிரமத்திற்கு மன்னிக்கவும். இத்துடன் நிறுத்துகிறோம். எங்கள் குழுவுடன் பேச HELP என அனுப்புங்கள்."),
+    "opt_out": (
+        "You won't receive any more messages from us about this.",
+        "Ab aapko is baare mein humse koi message nahi aayega.",
+        "अब आपको इस बारे में हमारी ओर से कोई मैसेज नहीं आएगा।",
+        "இது குறித்து இனி எங்களிடமிருந்து எந்தச் செய்தியும் வராது."),
+    "reminder": (
+        "A quick reminder: your {brand} order is waiting for your reply so we can deliver it.",
+        "Ek reminder: aapka {brand} order aapke jawab ka intezaar kar raha hai, taaki hum deliver kar sakein.",
+        "एक रिमाइंडर: आपका {brand} ऑर्डर आपके जवाब का इंतज़ार कर रहा है, ताकि हम डिलीवर कर सकें।",
+        "நினைவூட்டல்: உங்கள் {brand} ஆர்டரை டெலிவரி செய்ய உங்கள் பதிலுக்காகக் காத்திருக்கிறோம்."),
+    "handoff": (
+        "I'm passing this to our team. They will get back to you.",
+        "Main yeh humari team ko de raha hoon. Woh aapse sampark karenge.",
+        "मैं यह हमारी टीम को दे रहा हूँ। वे आपसे संपर्क करेंगे।",
+        "இதை எங்கள் குழுவிடம் ஒப்படைக்கிறேன். அவர்கள் உங்களைத் தொடர்புகொள்வார்கள்."),
+    "outcome_unclear": (
+        "We have your request, but it isn't confirmed yet. Our team will check and confirm it with you.",
+        "Aapki request mil gayi hai, par abhi confirm nahi hui. Humari team check karke aapko confirm karegi.",
+        "आपका अनुरोध मिल गया है, पर अभी पक्का नहीं हुआ है। हमारी टीम जाँचकर आपको पक्का बताएगी।",
+        "உங்கள் கோரிக்கை கிடைத்தது, ஆனால் இன்னும் உறுதியாகவில்லை. எங்கள் குழு சரிபார்த்து உங்களுக்கு உறுதிப்படுத்தும்."),
+}
+
+SLOT_NAMES = {
+    "en": {"morning": "morning", "afternoon": "afternoon", "evening": "evening"},
+    "hinglish": {"morning": "subah", "afternoon": "dopahar", "evening": "shaam"},
+    "hi": {"morning": "सुबह", "afternoon": "दोपहर", "evening": "शाम"},
+    "ta": {"morning": "காலை", "afternoon": "மதியம்", "evening": "மாலை"},
+}
+_EN_MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+_DAY_NAMES = {
+    "en": ("Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split(), _EN_MONTHS),
+    "hinglish": ("Somwar Mangalwar Budhwar Guruwar Shukrawar Shaniwar Raviwar".split(), _EN_MONTHS),
+    "hi": ("सोमवार मंगलवार बुधवार गुरुवार शुक्रवार शनिवार रविवार".split(),
+           "जनवरी फ़रवरी मार्च अप्रैल मई जून जुलाई अगस्त सितंबर अक्टूबर नवंबर दिसंबर".split()),
+    "ta": ("திங்கள் செவ்வாய் புதன் வியாழன் வெள்ளி சனி ஞாயிறு".split(),
+           "ஜனவரி பிப்ரவரி மார்ச் ஏப்ரல் மே ஜூன் ஜூலை ஆகஸ்ட் செப்டம்பர் அக்டோபர் நவம்பர் டிசம்பர்".split()),
+}
+
+# No template may even mention these, which makes a promise impossible rather than unlikely.
+PROMISE_WORDS = re.compile(
+    r"refund|discount|cashback|coupon|\bfree\b|\boffer|\bmuft|रिफंड|छूट|डिस्काउंट|मुफ्त|தள்ளுபடி|ரீஃபண்ட்|இலவச", re.I)
+
+
+def format_day(day: dt.date, language: str) -> str:
+    weekdays, months = _DAY_NAMES[language]
+    return f"{weekdays[day.weekday()]}, {day.day} {months[day.month - 1]}"
+
+
+def render(name: str, language: str, **values) -> str:
+    for key, value in values.items():
+        if isinstance(value, dt.date):
+            values[key] = format_day(value, language)
+    if values.get("slot"):
+        values["slot"] = SLOT_NAMES[language][values["slot"]]
+    return _T[name][LANGUAGES.index(language)].format(**values)
+
+
+def all_templates():
+    for name, texts in _T.items():
+        yield from ((name, language, text) for language, text in zip(LANGUAGES, texts, strict=True))

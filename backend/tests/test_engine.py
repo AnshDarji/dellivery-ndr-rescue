@@ -1,0 +1,170 @@
+import datetime as dt
+
+import pytest
+
+from ndr_agent.clock import IST
+from ndr_agent.engine import CLOSED, DONE, HANDED_OFF, OPTED_OUT, Agent, Ndr
+
+ADDRESS_TEXT = "Flat 302, Shanti Apartments, near SBI ATM, pincode 411021"
+
+
+@pytest.fixture
+def chat(tms, clock):
+    agent = Agent(tms, clock)
+
+    def start(*turns, reason="CUSTOMER_NOT_REACHABLE"):
+        c = agent.start(Ndr("N1", "AWB1", reason, "Wakefit", "Pune", "en"))
+        for turn in turns:
+            agent.on_message(c, turn)
+        return c
+    start.agent = agent
+    return start
+
+
+def test_nothing_is_written_until_the_customer_says_yes(chat, fake):
+    c = chat("tomorrow morning")
+    assert fake.events("AWB1") == [] and "Tuesday, 22 Dec" in c.messages[-1][1]
+    chat.agent.on_message(c, "yes")
+    assert fake.events("AWB1") == ["REATTEMPT_SCHEDULED"] and c.state == DONE
+
+
+@pytest.mark.parametrize("reply", ["ok wait", "yes but evening", "no", "hmm", "who is this?"])
+def test_anything_but_a_clear_yes_does_not_write(chat, fake, reply):
+    chat("tomorrow morning", reply)
+    assert fake.events("AWB1") == []
+
+
+def test_repeated_yes_writes_once(chat, fake):
+    chat("tomorrow morning", "yes", "yes", "Yes, correct")
+    assert fake.events("AWB1") == ["REATTEMPT_SCHEDULED"]
+
+
+def test_change_after_booking_goes_to_the_desk(chat, fake):
+    c = chat("tomorrow morning", "yes", "actually make it wednesday evening", "yes")
+    assert fake.events("AWB1") == ["REATTEMPT_SCHEDULED"]
+    assert (c.state, c.desk_reason) == (HANDED_OFF, "change_after_done")
+
+
+def test_thanks_after_booking_is_not_escalated(chat):
+    assert chat("tomorrow morning", "yes", "thank you!").state == DONE
+
+
+def test_proposed_day_that_does_not_suit_is_dropped(chat):
+    c = chat("tomorrow morning", "I won't be home tomorrow")
+    assert (c.pending, c.day, c.expecting) == (None, None, "day")
+
+
+def test_change_of_mind_before_confirming(chat, fake):
+    chat("tomorrow morning", "cancel it", "yes")
+    assert fake.events("AWB1") == ["RTO_CONFIRMED"]
+
+
+def test_stop_is_confirmed_once_then_silence(chat, fake, clock):
+    c = chat("tomorrow morning", "STOP")
+    count = len(c.messages)
+    assert c.state == OPTED_OUT
+    assert chat.agent.on_message(c, "yes") == [] and chat.agent.on_message(c, "HELP") == []
+    clock.advance(86400)
+    assert chat.agent.tick(c) == [] and len(c.messages) == count + 2
+    assert fake.events("AWB1") == ["CUSTOMER_OPTED_OUT"]
+
+
+def test_stop_holds_even_when_the_tms_is_down(chat, fake):
+    c = chat()
+    fake.script = ["500"] * 10
+    chat.agent.on_message(c, "STOP")
+    assert (c.state, c.desk_reason) == (OPTED_OUT, "opt_out_not_saved")
+
+
+def test_customer_opted_out_elsewhere_gets_no_reply(chat, tms):
+    c = chat("tomorrow morning")
+    tms.opt_out("other", "AWB1")
+    assert chat.agent.on_message(c, "yes") == [] and c.state == OPTED_OUT
+
+
+def test_unknown_outcome_is_not_reported_as_booked(chat, fake):
+    c = chat("tomorrow morning")
+    fake.script = ["500"] * 5
+    reply = chat.agent.on_message(c, "yes")
+    assert "isn't confirmed yet" in reply[0] and c.desk_reason == "write_outcome_unknown"
+
+
+def test_late_yes_is_not_booked_for_a_slot_that_has_gone(chat, fake, clock):
+    c = chat("today evening")
+    clock.advance(20 * 3600)
+    chat.agent.on_message(c, "yes")
+    assert fake.events("AWB1") == [] and c.expecting == "day"
+
+
+def test_kal_just_after_midnight_uses_indian_time(chat, clock):
+    clock.advance((dt.datetime(2026, 12, 22, 0, 30, tzinfo=IST) - clock.now()).total_seconds())
+    assert chat("kal subah").day == dt.date(2026, 12, 23)
+
+
+def test_sunday_moves_to_the_nearest_day(chat, clock, fake):
+    clock.advance(4 * 86400)  # Friday 25 Dec
+    c = chat("sunday morning")
+    assert c.day == dt.date(2026, 12, 28) and "Sundays" in c.messages[-2][1]
+    chat.agent.on_message(c, "yes")
+    assert fake.shipments["AWB1"]["next_attempt"]["date"] == "2026-12-28"
+
+
+def test_day_outside_the_window_is_asked_again(chat):
+    c = chat("saturday morning")
+    assert c.pending is None and "Thursday, 24 Dec" in c.messages[-1][1]
+
+
+def test_address_collected_in_pieces(chat, fake):
+    chat("wrong address", "22 Lake View Road", "near bus stop", "411021", "yes", reason="ADDRESS_ISSUE")
+    got = fake.shipments["AWB1"]["address"]
+    assert (got["line1"], got["landmark"], got["pincode"]) == ("22 Lake View Road", "bus stop", "411021")
+
+
+def test_address_correction_while_confirming(chat, fake):
+    c = chat(ADDRESS_TEXT, "no, pincode is 411004", reason="ADDRESS_ISSUE")
+    assert "411004" in c.messages[-1][1] and "Flat 302" in c.messages[-1][1]
+    chat.agent.on_message(c, "yes")
+    assert fake.shipments["AWB1"]["address"]["pincode"] == "411004"
+
+
+def test_two_bad_pincodes_go_to_the_desk(chat, fake):
+    c = chat(ADDRESS_TEXT.replace("411021", "999999"), "41102", reason="ADDRESS_ISSUE")
+    assert (c.state, c.desk_reason) == (HANDED_OFF, "pincode") and fake.events("AWB1") == []
+
+
+def test_address_fix_tells_the_desk_a_delivery_is_still_needed(chat):
+    assert chat(ADDRESS_TEXT, "yes", reason="ADDRESS_ISSUE").desk_reason == "book_delivery"
+
+
+def test_abuse_gets_one_reply_and_the_customer_can_return(chat, fake):
+    c = chat("you idiots")
+    assert c.state == CLOSED and chat.agent.on_message(c, "useless") == []
+    chat.agent.on_message(c, "fine, deliver tomorrow morning")
+    chat.agent.on_message(c, "yes")
+    assert fake.events("AWB1") == ["REATTEMPT_SCHEDULED"]
+
+
+def test_three_misses_go_to_the_desk(chat):
+    assert chat("blah", "lorem", "ipsum").desk_reason == "not_understood"
+
+
+def test_silence_while_confirming_gets_one_reminder_then_the_desk(chat, clock, fake):
+    c = chat("tomorrow morning")
+    sent = 0
+    for _ in range(20):
+        clock.advance(600)
+        sent += len(chat.agent.tick(c))
+    assert (sent, c.state) == (1, HANDED_OFF) and fake.events("AWB1") == []
+
+
+def test_heavy_tms_failures_never_double_book(chat, fake):
+    for i in range(300):
+        awb = f"T{i}"
+        fake.add(awb)
+        fake.error_rate = 0.6
+        c = chat.agent.start(Ndr(awb, awb, "CUSTOMER_NOT_REACHABLE", "Wakefit", "Pune", "en"))
+        chat.agent.on_message(c, "tomorrow morning")
+        chat.agent.on_message(c, "yes")
+        chat.agent.on_message(c, "yes")
+        assert len(fake.events(awb)) <= 1
+        assert c.state != DONE or fake.events(awb) == ["REATTEMPT_SCHEDULED"]

@@ -1,0 +1,73 @@
+import datetime as dt
+
+import pytest
+
+from ndr_agent.understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO,
+                                  detect_language, understand)
+
+MONDAY = dt.date(2026, 12, 21)
+
+
+@pytest.mark.parametrize("text", [
+    "STOP", "stop.", "Pls stop", "Stop messaging me", "don't message me", "मैसेज मत भेजो", "स्टॉप", "ஸ்டாப்",
+    "STOP STOP STOP", "Stop sending these messages, deliver tomorrow or not I don't care", "message mat bhejo"])
+def test_opt_out(text):
+    assert understand(text, MONDAY).intent == OPT_OUT
+
+
+@pytest.mark.parametrize("text", ["near bus stop", "Sorry phone band tha", "don't stop delivery", "one stop shop ke paas"])
+def test_not_opt_out(text):
+    assert understand(text, MONDAY).intent != OPT_OUT
+
+
+@pytest.mark.parametrize("text,yes", [
+    ("Yes", True), ("yes, that's correct", True), ("haan ji", True), ("ok 👍", True), ("जी हाँ", True), ("ஆம், சரி", True),
+    ("yes but evening", False), ("not correct", False), ("sahi nahi hai", False), ("ok wait", False), ("haan par kal", False),
+    ("yes?? who is this", False), ("सही नहीं है", False), ("", False)])
+def test_yes(text, yes):
+    assert understand(text, MONDAY).yes is yes
+
+
+@pytest.mark.parametrize("text,offset", [
+    ("day after tomorrow morning", 2), ("not tomorrow, day after morning", 2), ("kal nahi parso subah", 2),
+    ("tomorrow or wednesday morning", None), ("thursday evening", 3), ("sunday morning", 6), ("24 Dec evening", 3),
+    ("24 tarikh shaam", 3), ("इन २४ तारीख शाम", 3), ("morning please", None)])
+def test_day(text, offset):
+    day = understand(text, MONDAY).day
+    assert (day and (day - MONDAY).days) == offset
+
+
+@pytest.mark.parametrize("text,intent", [
+    ("Don't cancel, deliver tomorrow morning", REATTEMPT),
+    ("cancel nahi karna, kal subah bhejo", REATTEMPT),
+    ("I already paid online", HUMAN),
+    ("Give refund and deliver tomorrow morning", PRICE),
+    ("cancel it, or bring it tomorrow morning", None),
+    ("Aaj match kaun jeeta?", None),
+    ("You useless people", ABUSE),
+    ("Flat 3, Shyam Nagar, near Shiv Mandir, 411001", ADDRESS),
+    ("cancel", RTO), ("upi", PREPAID)])
+def test_intent(text, intent):
+    assert understand(text, MONDAY).intent == intent
+
+
+@pytest.mark.parametrize("text,line1,landmark,pincode,bad", [
+    ("House no is missing. Full address: B-17, Green Park, landmark SBI ATM, 400021", "B-17, Green Park", "SBI ATM", "400021", None),
+    ("Flat 2, Rose Villa, near City Mall, pin 40002", "Flat 2, Rose Villa", "City Mall", None, "40002"),
+    ("Flat 2, Rose Villa, call 9876543210", "Flat 2, Rose Villa, call 9876543210", None, None, None),
+    ("400 021", None, None, "400021", None), ("4000211", None, None, None, "4000211"), ("012345", None, None, None, "012345")])
+def test_address(text, line1, landmark, pincode, bad):
+    a = understand(text, MONDAY).address
+    assert (a.line1, a.landmark, a.pincode, a.bad_pincode) == (line1, landmark, pincode, bad)
+
+
+@pytest.mark.parametrize("text,lang", [
+    ("STOP", "ta"), ("411021", "ta"), ("kal subah bhej do", "hinglish"), ("कल सुबह", "hi"), ("நாளை", "ta"), ("please deliver it", "en")])
+def test_language(text, lang):
+    assert detect_language(text, "ta") == lang
+
+
+@pytest.mark.parametrize("text", ["I will not be home tomorrow", "kal ghar pe nahi rahunga", "कल घर पर नहीं रहूँगा"])
+def test_a_day_that_does_not_suit_is_not_booked(text):
+    u = understand(text, MONDAY)
+    assert (u.intent, u.day) == (REATTEMPT, None)
