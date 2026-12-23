@@ -7,6 +7,7 @@
 import datetime as dt
 import json
 import sys
+import time
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -51,6 +52,11 @@ def single_messages(reader: Reader | None, name: str) -> dict:
         if got.intent is None and not (got.yes or got.address.landmark or got.address.pincode):
             use_ai = reader and not got.address.line1
             read, call = reader.read(row["text"], TODAY) if use_ai else (None, None)
+            for _ in range(4 if use_ai else 0):  # free plans allow a few calls a minute; we measure understanding, not the plan
+                if call and call.answer:
+                    break
+                time.sleep(20)
+                read, call = reader.read(row["text"], TODAY)
             asked, cost = asked + bool(use_ai), cost + (call.rupees if call else 0)
             if not (call and call.answer):
                 read, _ = similar.read(row["text"], TODAY)

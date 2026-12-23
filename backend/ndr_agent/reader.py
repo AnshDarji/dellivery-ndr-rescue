@@ -1,7 +1,8 @@
 """The LLM step: reads a message the rules could not, and picks a meaning from a fixed list.
 
 It never writes to customers, never confirms anything and never works out a date.
-Groq reads English, Hindi and Hinglish; Gemini reads Tamil. Both speak the same API format.
+Groq reads English, Hindi and Hinglish; Gemini reads Tamil. If one gives no answer, the other is asked.
+Both speak the same API format.
 """
 
 import datetime as dt
@@ -94,10 +95,15 @@ class Reader:
     def read(self, text: str, today: dt.date, private: list[str] = ()) -> tuple[Understanding | None, Call | None]:
         """Returns the meaning, or None when unsure or unavailable, plus a record of the call."""
         tamil = detect_language(text, None) == "ta" or _TANGLISH.search(text)
-        provider = (self.gemini or self.groq) if tamil else (self.groq or self.gemini)
-        if provider is None:
-            return None, None
-        call = Call(provider.model, mask(text, private)[:500])
+        masked, meaning, call = mask(text, private)[:500], None, None
+        for provider in filter(None, (self.gemini, self.groq) if tamil else (self.groq, self.gemini)):
+            meaning, call = self._ask(provider, masked, today)
+            if call.answer:
+                break  # otherwise it refused or failed, for example too many calls a minute: ask the other company
+        return meaning, call
+
+    def _ask(self, provider: Provider, masked: str, today: dt.date) -> tuple[Understanding | None, Call]:
+        call = Call(provider.model, masked)
         started = time.monotonic()
         try:
             response = self._http.post(provider.url, headers={"Authorization": f"Bearer {provider.key}"}, json={
@@ -113,8 +119,9 @@ class Reader:
             call.answer = json.loads(body["choices"][0]["message"]["content"])
             meaning = to_understanding(call.answer, today)
         except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as e:
-            log.warning("LLM call failed: %s", type(e).__name__)  # the customer is simply asked again
-            meaning = None
+            status = e.response.status_code if isinstance(e, httpx.HTTPStatusError) else ""
+            log.warning("LLM call failed: %s %s", type(e).__name__, status)
+            meaning = call.answer = None
         call.ms = round((time.monotonic() - started) * 1000)
         return meaning, call
 
