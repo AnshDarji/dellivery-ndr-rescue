@@ -223,15 +223,9 @@ class Agent:
             return self._ask(c)
         if u.requests and c.pending in (PREPAID, RTO):  # "yes, call me first" to a return: they want to talk before that
             return self._hand_off(c, "customer_asked")
-        asked = c.requests
-        c.requests = [code for code in asked if code not in u.refused] + [code for code in u.requests if code not in asked]
-        if c.pending == REATTEMPT and (c.requests != asked or u.refused and u.no):
-            u.yes = False  # the question has changed, so their yes does not cover it yet
-            if intent in (None, REATTEMPT) and not (u.no and not u.refused or u.day or u.slot):
-                c.pending = None
-                return self._ask_confirmation(c, REATTEMPT)
-        if u.no and c.pending == REATTEMPT and intent is None:
-            c.requests = []  # a plain "no" to a question that names them takes them back; "no, on Thursday" is about the day
+        if self._requests_change_the_question(c, u, intent):
+            c.pending = None
+            return self._ask_confirmation(c, REATTEMPT)
         if c.pending and u.yes:
             if c.pending == ADDRESS:  # "yes, and come tomorrow evening"
                 c.day, c.slot = u.day or c.day, u.slot or c.slot
@@ -251,36 +245,26 @@ class Agent:
             c.address.line1 = line
             return self._ask_confirmation(c, ADDRESS)
         c.away = c.away or u.away
+        return self._act_on(c, text, u, intent)
+
+    def _requests_change_the_question(self, c: Conversation, u: Understanding, intent: str | None) -> bool:
+        """"Call me first", "not with the guard": what the rider is told is part of what they say yes to."""
+        asked = c.requests
+        c.requests = [code for code in asked if code not in u.refused] + [code for code in u.requests if code not in asked]
+        if c.pending == REATTEMPT and (c.requests != asked or u.refused and u.no):
+            u.yes = False  # the question has changed, so their yes does not cover it yet
+            if intent in (None, REATTEMPT) and not (u.no and not u.refused or u.day or u.slot):
+                return True
+        if u.no and c.pending == REATTEMPT and intent is None:
+            c.requests = []  # a plain "no" to a question that names them takes them back; "no, on Thursday" is about the day
+        return False
+
+    def _act_on(self, c: Conversation, text: str, u: Understanding, intent: str | None) -> None:
+        """The next step for the one thing they want."""
         if intent == REATTEMPT:
-            if u.somebody_there and not (u.day or u.slot or u.requests or u.nobody_came):
-                self._say(c, "thats_fine")
-            if c.away and u.by_name and u.day == self._today():  # "back on Sunday", "Monday then" is not today
-                u.day += dt.timedelta(days=7)
-            if u.not_then:  # "not tomorrow", "not in the morning"
-                c.day, c.slot = (None if one in u.not_then else one for one in (c.day, c.slot))
-            elif u.no and not (u.day or u.slot or u.nobody_came):  # "I won't be home then" rules out what was proposed
-                c.day = c.slot = None
-            c.day, c.slot = u.day or c.day, u.slot or c.slot
-            if c.pending == ADDRESS and u.no and not ADDRESS_FINE.search(usual(clean(text))):  # "no, it's wrong, come tomorrow"
-                c.address, c.pending, c.expecting = Address(), None, "line1"
-                return self._miss(c, None, repeat_question=True)
-            if u.too_far and self._cannot_come(c):
-                return None
-            if u.any_time and not (c.day and c.slot):
-                self._first_free(c, u.not_then)
-            if not ADDRESS_FINE.search(usual(clean(text))) and (c.pending == ADDRESS and not u.no
-                    or c.expecting in ("landmark", "pincode") and c.address or c.expecting == "line1" and not c.misses):
-                known = c.day and self._is_bookable(c.day, c.slot)  # first the address, or the parcel goes to the old one. The day is remembered
-                return self._miss(c, "first_address" if known else None, repeat_question=True)
-            return self._continue_reattempt(c)
-        if intent == ADDRESS and c.address_saved:
-            return self._hand_off(c, "change_after_done")
+            return self._deliver_again(c, text, u)
         if intent == ADDRESS:
-            if u.day:  # "tomorrow evening, and my address is now ...": remember it for the booking that follows
-                c.day, c.slot = u.day, u.slot or c.slot
-            if c.pending == ADDRESS and u.no and u.address.line1 and len(text.split()) <= 6:
-                u.address.line1 = c.address.line1 = None  # "no, the flat is 5" is not a whole address line: ask for it
-            return self._continue_address(c, u.address)
+            return self._new_address(c, text, u)
         if intent == PREPAID:
             return self._ask_confirmation(c, PREPAID)
         if intent == RTO:
@@ -298,6 +282,44 @@ class Agent:
             c.pending = None
             self._set_outcome(c, "no_promise")
             return self._miss(c, "no_promise")
+        return self._nothing_clear(c, text, u)
+
+    def _deliver_again(self, c: Conversation, text: str, u: Understanding) -> None:
+        """Put together the day and the time from what we knew and what they say now. Then the address, if it is not settled."""
+        address_fine = ADDRESS_FINE.search(usual(clean(text)))
+        if u.somebody_there and not (u.day or u.slot or u.requests or u.nobody_came):
+            self._say(c, "thats_fine")
+        if c.away and u.by_name and u.day == self._today():  # "back on Sunday", "Monday then" is not today
+            u.day += dt.timedelta(days=7)
+        if u.not_then:  # "not tomorrow", "not in the morning"
+            c.day, c.slot = (None if one in u.not_then else one for one in (c.day, c.slot))
+        elif u.no and not (u.day or u.slot or u.nobody_came):  # "I won't be home then" rules out what was proposed
+            c.day = c.slot = None
+        c.day, c.slot = u.day or c.day, u.slot or c.slot
+        if c.pending == ADDRESS and u.no and not address_fine:  # "no, it's wrong, come tomorrow"
+            c.address, c.pending, c.expecting = Address(), None, "line1"
+            return self._miss(c, None, repeat_question=True)
+        if u.too_far and self._cannot_come(c):
+            return None
+        if u.any_time and not (c.day and c.slot):
+            self._first_free(c, u.not_then)
+        if not address_fine and (c.pending == ADDRESS and not u.no
+                or c.expecting in ("landmark", "pincode") and c.address or c.expecting == "line1" and not c.misses):
+            known = c.day and self._is_bookable(c.day, c.slot)  # first the address, or the parcel goes to the old one. The day is remembered
+            return self._miss(c, "first_address" if known else None, repeat_question=True)
+        return self._continue_reattempt(c)
+
+    def _new_address(self, c: Conversation, text: str, u: Understanding) -> None:
+        if c.address_saved:  # it is in the courier system already, and we write it only once
+            return self._hand_off(c, "change_after_done")
+        if u.day:  # "tomorrow evening, and my address is now ...": remember it for the booking that follows
+            c.day, c.slot = u.day, u.slot or c.slot
+        if c.pending == ADDRESS and u.no and u.address.line1 and len(text.split()) <= 6:
+            u.address.line1 = c.address.line1 = None  # "no, the flat is 5" is not a whole address line: ask for it
+        return self._continue_address(c, u.address)
+
+    def _nothing_clear(self, c: Conversation, text: str, u: Understanding) -> None:
+        """A plain "no", a hello, thanks, or something we do not understand. Our open question comes again."""
         if (c.pending or c.expecting == "pay") and u.no:
             c.pending = c.day = c.slot = None
             c.expecting = "change"

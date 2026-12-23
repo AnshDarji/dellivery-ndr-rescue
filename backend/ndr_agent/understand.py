@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 
 from .address import PLACE, Address, parse_address
 from .spelling import LETTER, clean, rx, usual
-from .when import read_when
+from .when import When, read_when
 from .yes import ADDRESS, FRIENDLY, PREPAID, REATTEMPT, RTO, YES_FILLER, YES_WORDS, is_yes
 
 OPT_OUT, ABUSE, PRICE, HUMAN, WHO = "opt_out", "abuse", "price", "human", "who"
@@ -380,67 +380,123 @@ def understand(raw: str, today: dt.date, question: str | None = None) -> Underst
     return then
 
 
+@dataclass
+class Notes:
+    """What one step of the reading finds and a later step needs. Nobody outside sees it."""
+    said: str  # in our usual words. After the first step, without requests for the rider
+    written: str  # as typed, for an address
+    text: str = ""  # `said` without "I never cancelled it", "or else ..." and "I will be back home"
+    left: str = ""  # `text` without days and times: what they say about the parcel itself
+    when: When | None = None
+    asks_otp: bool = False
+    told: bool = False  # "the boy did not call me": a story, not a request
+    keeps: bool = False  # "I never cancelled it"
+    comes_home: bool = False
+    away: bool = False  # not there now
+    who: bool = False  # "who are you?"
+    has_it: bool = False  # "I already got it"
+    person: bool = False  # "let me talk to somebody"
+
+
 def _understand(raw: str, today: dt.date, question: str | None) -> Understanding:
-    written = clean(raw)  # as typed, for an address
+    """Step by step: a STOP, requests for the rider, day and time, small signs, and at the end the one thing they want."""
+    written = clean(raw)
     text = POLITE.sub(" ", usual(written))
     if is_opt_out(written, question):
-        rest = NO_MESSAGES.sub(" ", IN_PEACE.sub(" ", CALL_TIMES.sub(" ", text)))
-        also = read_when(rest, today)
-        asks = also.wish or CALL_ME.search(rest) or WANTS_IT.search(rest) or JUST_BRING_IT.search(rest)
-        return Understanding(intent=OPT_OUT, day=also.day, slot=also.slot, also_wants=bool(asks) and not NOT_WANTED.search(rest))
+        return _read_stop(text, today)
+    u, n = Understanding(sent_otp=bool(OTP_SENT.search(text))), Notes(IN_PEACE.sub(" ", text), written)
+    _take_out_requests(u, n)
+    u.yes = is_yes(n.said, question)
+    _take_out_denials(n)
+    _read_time(u, n, today)
+    _note_signs(u, n)
+    u.intent = _one_intent(n, _wishes(u, n, question))
+    if u.intent == RTO:
+        u.day = u.slot = None
+    return u
 
-    u, text = Understanding(sent_otp=bool(OTP_SENT.search(text))), IN_PEACE.sub(" ", text)
-    asks_otp, told = bool(OTP_TALK.search(text)), False
+
+def _read_stop(text: str, today: dt.date) -> Understanding:
+    """"No messages, just bring it tomorrow": we fall silent, and the team sees the wish."""
+    rest = NO_MESSAGES.sub(" ", IN_PEACE.sub(" ", CALL_TIMES.sub(" ", text)))
+    when = read_when(rest, today)
+    asks = when.wish or CALL_ME.search(rest) or WANTS_IT.search(rest) or JUST_BRING_IT.search(rest)
+    return Understanding(intent=OPT_OUT, day=when.day, slot=when.slot, also_wants=bool(asks) and not NOT_WANTED.search(rest))
+
+
+def _take_out_requests(u: Understanding, n: Notes) -> None:
+    """"Yes, call me first" is a yes with a request for the rider. We note the request and read on without it."""
+    text, written = n.said, n.written
+    n.asks_otp = bool(OTP_TALK.search(text))
     for code, pattern in REQUESTS.items():
         if m := pattern.search(text):
             before, after = text[:m.start()], text[m.end():].strip()
             if _A_STORY.search(before):
-                told, text = True, before + " " + _REFUSED_AFTER.sub(" ", after, count=1)
+                n.told, text = True, before + " " + _REFUSED_AFTER.sub(" ", after, count=1)
             elif _DO_NOT.search(before) or _REFUSED_INSIDE.search(m[0]) and not WITHOUT.match(m[0]) or _REFUSED_AFTER.match(after):
                 u.refused.append(code)
                 text = _DO_NOT.sub(" ", before) + " " + _REFUSED_AFTER.sub(" ", after, count=1)
-            else:  # "yes, call me first" is a yes with a request
+            else:
                 u.requests.append(code)
                 text = before + " " + text[m.end():]
             written = pattern.sub(" ", written, count=1)
     if NO_CALLS.search(text):
         u.refused.append(CALL_FIRST)
     text = CALL_TIMES.sub(" ", text)
-    text, written = (re.sub(r"\s+", " ", OTP_TALK.sub(" ", OTP_SENT.sub(" ", t))).strip() for t in (text, written))
-    u.yes = is_yes(text, question)
-    u.nobody_came = bool(NOBODY_CAME.search(text))
-    said = text  # everything except requests, for the questions that need every word
-    text = NOT_THE_PARCEL.sub(" ", text)
+    n.said, n.written = (re.sub(r"\s+", " ", OTP_TALK.sub(" ", OTP_SENT.sub(" ", t))).strip() for t in (text, written))
 
-    # Did they deny or complain about a cancel? What is left may still ask for one: "I never refused it, cancel it now".
+
+def _take_out_denials(n: Notes) -> None:
+    """"I never refused it, cancel it now": the first half denies a cancel, and only the second asks for one."""
+    text = NOT_THE_PARCEL.sub(" ", n.said)
     m = NOT_CANCELLED.search(text)
-    keeps = bool(m) and not STILL_OPEN.search(text) and not OTHERS.search(text[:m.start()]) or bool(WHO_CANCELLED.search(text))
+    n.keeps = bool(m) and not STILL_OPEN.search(text) and not OTHERS.search(text[:m.start()]) or bool(WHO_CANCELLED.search(text))
     if (rest := OR_ELSE.sub(" ", text)).strip(" ,.!"):
         text = rest
-    comes_home = COMES_HOME.search(text)
-    text = AGAIN.sub(" again ", COMES_HOME.sub(" ", WHO_CANCELLED.sub(" ", NOT_CANCELLED.sub(" ", text))))
+    n.comes_home = bool(COMES_HOME.search(text))
+    n.text = AGAIN.sub(" again ", COMES_HOME.sub(" ", WHO_CANCELLED.sub(" ", NOT_CANCELLED.sub(" ", text))))
 
-    when = read_when(WHO_CANCELLED.sub(" ", NOT_CANCELLED.sub(" ", said)), today)
-    u.day, u.slot, u.not_then, u.days, u.any_time = when.day, when.slot, when.refused, when.days, bool(ANY_TIME.search(said))
-    left = NOT_NOW.sub(" ", NOT_GOT.sub(" ", NOBODY_CAME.sub(" ", read_when(text, today).rest)))  # without the days they turned down: "not needed today"
-    left = re.sub(r"\s+", " ", left)
-    u.refuses = bool(REFUSAL.search(left))
-    away = not (u.day or u.slot) and bool(AWAY.search(said))
-    u.away, u.by_name, u.somebody_there, u.complains = away or when.back, when.by_name, bool(SOMEBODY_THERE.search(said)), bool(COMPLAINS.search(said))
-    u.too_far, u.asks_when, u.not_ready = not u.day and bool(TOO_FAR.search(said)), bool(ASKS_WHEN.search(said)), bool(NOT_READY.search(said) or DONT_KNOW.fullmatch(said))
+
+def _read_time(u: Understanding, n: Notes, today: dt.date) -> None:
+    """The day and the part of the day, and those that do not suit."""
+    n.when = when = read_when(WHO_CANCELLED.sub(" ", NOT_CANCELLED.sub(" ", n.said)), today)
+    u.day, u.slot, u.not_then, u.days, u.by_name = when.day, when.slot, when.refused, when.days, when.by_name
+    u.any_time = bool(ANY_TIME.search(n.said))
+    u.too_far = not u.day and bool(TOO_FAR.search(n.said))
+    left = NOT_NOW.sub(" ", NOT_GOT.sub(" ", NOBODY_CAME.sub(" ", read_when(n.text, today).rest)))  # without the days they turned down: "not needed today"
+    n.left = re.sub(r"\s+", " ", left)
+
+
+def _note_signs(u: Understanding, n: Notes) -> None:
+    """Small signs that change what we answer, whatever they want."""
+    said = n.said
+    u.nobody_came, u.somebody_there = bool(NOBODY_CAME.search(said)), bool(SOMEBODY_THERE.search(said))
+    u.complains, u.asks_when = bool(COMPLAINS.search(said)), bool(ASKS_WHEN.search(said))
+    u.not_ready = bool(NOT_READY.search(said) or DONT_KNOW.fullmatch(said))
     u.asks = [name for name, pattern in QUESTIONS.items() if pattern.search(said) and not (name == "exact_time" and u.any_time)]
-    words = re.sub(r"[.,!?।]", " ", usual(written).lower()).split()
+    words = re.sub(r"[.,!?।]", " ", usual(n.written).lower()).split()
     u.greets = bool(words) and set(words) <= GREETING and bool(set(words) & SAYS_HELLO or "good" in words)
-    u.no = away or bool(when.refused) and not (u.day or u.slot) or bool(NEGATE.search(NOT_THE_PARCEL.sub(" ", NOT_GOT.sub(" ", NOBODY_CAME.sub(" ", said)))))
 
+    n.away = not (u.day or u.slot) and bool(AWAY.search(said))
+    u.away = n.away or n.when.back
+    u.no = n.away or bool(n.when.refused) and not (u.day or u.slot) or bool(NEGATE.search(NOT_THE_PARCEL.sub(" ", NOT_GOT.sub(" ", NOBODY_CAME.sub(" ", said)))))
+    u.refuses = bool(REFUSAL.search(n.left))
+
+    n.who = bool(n.asks_otp or KEEPS_ADDRESS.search(said) or WHO_RX.search(said) and not u.nobody_came or WHICH_ORDER.search(said) or JUST_WHO.fullmatch(said))
+    n.has_it = bool(RECEIVED_RX.search(said)) and not (NOT_YET.search(said) or n.who)
+    n.person = n.has_it or any(sign.search(said) for sign in (AUTO_REPLIES, CALL_ME, HUMAN_RX, EXCHANGE, NO_MACHINE))
+
+
+def _wishes(u: Understanding, n: Notes, question: str | None) -> set[str]:
+    """Everything they may want. Mostly that is one thing. "Send it back, I want it" is two, and then we ask."""
+    said, left, when, wants = n.said, n.left, n.when, set()
     asks_address = ASKS_ADDRESS.search(said)
-    u.address = Address() if asks_address else parse_address(written)
-    wants = set()
+    u.address = Address() if asks_address else parse_address(n.written)
     if ADDRESS_FINE.search(said) and not u.address:
         wants.add(REATTEMPT)
     elif not asks_address and ADDRESS_CUE.search(KEEPS_ADDRESS.sub(" ", KNOWS.sub(" ", said))) or (u.address.line1 and (u.address.pincode or u.address.landmark)):
         wants.add(ADDRESS)
-    elif when.wish or when.limit or u.too_far or when.days > 1 or u.day and u.slot or (u.day or u.slot) and (when.refused or DELIVERY_CUE.search(said) or comes_home or when.other_words <= 1):
+    elif when.wish or when.limit or u.too_far or when.days > 1 or u.day and u.slot or (u.day or u.slot) and (when.refused or DELIVERY_CUE.search(said) or n.comes_home or when.other_words <= 1):
         wants.add(REATTEMPT)
 
     if NOT_ORDERED.search(said):
@@ -449,7 +505,7 @@ def _understand(raw: str, today: dt.date, question: str | None) -> Understanding
     elif NOT_WANTED.search(left):
         wants_it = WANTS_IT.search(NOT_WANTED.sub(" ", left))
         if not (wants_it and WEAK_NO.search(left)):  # "changed my mind, I want it"
-            wants |= {RTO, REATTEMPT} if wants_it else {RTO}  # "send it back, I want it": we ask
+            wants |= {RTO, REATTEMPT} if wants_it else {RTO}
             u.rto_reason = "customer does not want it"
     if REATTEMPT in wants and (u.nobody_came or when.wish and u.day and u.slot and not CANCELS.search(left)):
         wants.discard(RTO)  # "he cancelled it without coming, send it on Wednesday", "nahi chahiye... accha bhej do kal subah"
@@ -457,36 +513,38 @@ def _understand(raw: str, today: dt.date, question: str | None) -> Understanding
         wants = {REATTEMPT}  # "vendam, day after tomorrow" to "tomorrow morning?": no to that day
     if RTO in wants and CANCELS.search(left) and not (when.wish or u.nobody_came or when.refused):
         wants.discard(REATTEMPT)  # "I thought Saturday, but now cancel it"
+
     if "amount" not in u.asks and (PAYS_CASH.search(said) or JUST_CASH.fullmatch(said) or NO_ONLINE.search(said) or AT_THE_DOOR.search(said)):  # "no UPI, I will give cash": another delivery
         wants = wants or {REATTEMPT}
-    elif PREPAID_RX.search(text) or NO_CASH.search(said) and not (wants or keeps or when.refused):  # "no cash": offer to pay online
+    elif PREPAID_RX.search(n.text) or NO_CASH.search(said) and not (wants or n.keeps or when.refused):  # "no cash": offer to pay online
         wants.add(PREPAID)
-    who = asks_otp or KEEPS_ADDRESS.search(said) or WHO_RX.search(said) and not u.nobody_came or WHICH_ORDER.search(said) or JUST_WHO.fullmatch(said)
-    has_it_already = RECEIVED_RX.search(said) and not (NOT_YET.search(said) or who)
-    needs_person = AUTO_REPLIES.search(said) or CALL_ME.search(said) or HUMAN_RX.search(said) or EXCHANGE.search(said) or NO_MACHINE.search(said) or has_it_already
     if not wants and (u.address.landmark or len(PLACE.findall(said)) > 1):  # "near the metro station", "village ..., post ..., district ..."
         wants.add(ADDRESS)
-    if not wants and not (needs_person or who) and (
-            away or keeps or comes_home or when.refused or u.requests or u.refused or told or u.nobody_came or u.any_time or NOT_GOT.search(said) or NOT_NOW.search(said) or u.asks_when or u.somebody_there or ANOTHER_DAY.search(said) or AGAIN.search(said)
-            or WANTS_IT.search(left)
-            or JUST_BRING_IT.search(left) and not NEGATE.search(left) or not u.no and WANT.search(said)):
+    if not wants and not (n.person or n.who) and _means_bring_it(u, n):
         wants.add(REATTEMPT)
+    return wants
 
-    if WRONG_PERSON.search(said) or has_it_already or ALREADY_PAID.search(said) and not NOT_PAID.search(said):
-        u.intent = HUMAN  # a payment dispute, or somebody else's order, is not ours to settle
-    elif PRICE_RX.search(text) and ADDRESS not in wants:
-        u.intent = PRICE
-    elif len(wants) == 1:
-        u.intent = wants.pop()
-    elif ABUSE_RX.search(said):
-        u.intent = ABUSE
-    elif needs_person:
-        u.intent = HUMAN
-    elif not wants and who:
-        u.intent = WHO
-    if u.intent == RTO:
-        u.day = u.slot = None
-    return u
+
+def _means_bring_it(u: Understanding, n: Notes) -> bool:
+    """No clear wish, but "nobody came", "call me first" or "I never cancelled it" all mean: bring it."""
+    signs = (n.away, n.keeps, n.comes_home, n.told, n.when.refused, u.requests, u.refused, u.nobody_came, u.any_time, u.asks_when, u.somebody_there)
+    return bool(any(signs) or any(sign.search(n.said) for sign in (NOT_GOT, NOT_NOW, ANOTHER_DAY, AGAIN)) or WANTS_IT.search(n.left)
+                or JUST_BRING_IT.search(n.left) and not NEGATE.search(n.left) or not u.no and WANT.search(n.said))
+
+
+def _one_intent(n: Notes, wants: set[str]) -> str | None:
+    """What we act on. None when nothing is clear, or when two things are."""
+    if WRONG_PERSON.search(n.said) or n.has_it or ALREADY_PAID.search(n.said) and not NOT_PAID.search(n.said):
+        return HUMAN  # a payment dispute, or somebody else's order, is not ours to settle
+    if PRICE_RX.search(n.text) and ADDRESS not in wants:
+        return PRICE
+    if len(wants) == 1:
+        return wants.pop()
+    if ABUSE_RX.search(n.said):
+        return ABUSE
+    if n.person:
+        return HUMAN
+    return WHO if n.who and not wants else None
 
 
 CAME, NOBODY, NOT_RECEIVED = "came", "nobody", "not_received"  # did the promised parcel come?
