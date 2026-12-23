@@ -3,13 +3,13 @@
 What broke or surprised us, why, and what we changed. Newest first.
 
 ## 23 Dec — Random rounds found four bugs that 2,500 tests had missed
-The twelve bugs below all needed two things to go wrong together. So we let a program mix them: random messages, our server dies, the courier system loses answers, the team pauses the agent, takes over or hands back, and a second chat about the same order is open. After each step it checks our promises. In the first 400 rounds it found what nobody had thought of:
+Seven of the twelve bugs below needed two things to go wrong together. So we let a program mix them: random messages, our server dies, the courier system loses answers, the team pauses the agent, takes over or hands back, and a second chat about the same order is open. After each step it checks our promises. In the first 400 rounds it found what nobody had thought of:
 - The team hands a chat back after a booking, and we ask "Do you still want your order?".
 - An answer got lost and we are still checking if the booking was saved. The team hands the chat back, and we stop checking.
 - Our server dies in the middle of a booking, and a person takes over before it is back. Nobody learns that the parcel is booked.
 - An empty "ok" to "do you deliver to this pincode?" counted as a no.
 
-Now 4,000 rounds hold every promise. The code of the same morning broke one in 25 of 400. A short version runs with every change (`test_random_rounds.py`).
+Now 4,000 rounds hold every promise. The version before them broke one in 25 of 400. A short version runs with every change (`test_random_rounds.py`).
 
 We also asked the real courier system what it does with a booking after a return. It accepts it: the last write wins.
 
@@ -23,7 +23,7 @@ We gave it the server code and asked for bugs that it could trace line by line. 
 
 Playing these chats showed three more. "Leave it with a neighbour" was ignored, because we only knew "my" and "the". "Padosi ko mat dena" (not to the neighbour) was not understood. "No need to call" counted as a STOP.
 
-We had more than 2,400 tests, and they missed all of it. They broke one thing at a time. These bugs need two: a crash at noon, a pause in the middle, a second message in the same moment.
+We had more than 2,400 tests, and they missed all of it. They broke one thing at a time. Most of these bugs need two: a crash at noon, a pause in the middle, a second message in the same moment.
 
 ## 23 Dec — "Back on Sunday, so Monday" was booked for today
 An outside AI read our transcripts as the customer. On a Monday, somebody wrote "I am back on Sunday" and then "Monday morning", and we booked that same Monday. Now Monday is only today if nobody told us that they are away. After three days that do not work, a person looks for one.
