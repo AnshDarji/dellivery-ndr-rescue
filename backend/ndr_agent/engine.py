@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from .messages import LANGUAGES, render
 from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
 from .understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, WHO, YES_FILLER, NO_NUMBER, PLACE, QUESTION, agrees, begins_with_yes,
-                         Address, Understanding, clean, detect_language, understand)
+                         Address, Understanding, clean, detect_language, fix_number, understand)
 
 ACTIVE, DONE, HANDED_OFF, CLOSED, OPTED_OUT = "active", "done", "handed_off", "closed", "opted_out"
 
@@ -167,6 +167,9 @@ class Agent:
         if u.nobody_came and not c.nobody_came:
             c.nobody_came = True
             self._say(c, "nobody_came")
+        if c.pending == ADDRESS and u.no and intent in (None, ADDRESS) and (line := fix_number(c.address.line1, text)):
+            c.address.line1 = line
+            return self._ask_confirmation(c, ADDRESS)
         if intent == REATTEMPT:
             if u.no and not (u.day or u.slot or u.nobody_came):  # "I won't be home then" rules out what was proposed
                 c.day = c.slot = None

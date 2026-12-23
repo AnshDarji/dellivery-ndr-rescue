@@ -8,7 +8,14 @@ When a cash-on-delivery order fails, this agent messages the customer in English
 |---|---|
 | Live link | *not deployed yet* |
 | Console login | *added when the link is live* |
-| Try it | Open the link, press "Try the chat" and reply any way you like. Then break the courier system with the switch, or stay silent and press "Skip the wait". It is the live agent on a new test order. "See every decision" shows what it did and why. |
+
+## A two-minute tour
+Each chat is the live agent on a new test order.
+1. **Break it.** On the first page, switch on "Break the courier system", start a chat, write "kal subah bhej do", then "haan". The courier system's answer gets lost twice, and its own record still shows one booking.
+2. **Say nothing.** Start again and press "Skip the wait" twice: first a reminder, then the phone rings. Press 1, then 1.
+3. **Complain.** Write "koi aaya hi nahi, main ghar pe tha". It books again, and the courier gets a note that nobody came.
+4. **See why.** "See every decision" shows what it understood and which rule decided.
+5. **Be the desk.** Sign in to the console, take over a chat, give it back. "Results" has the Friday report.
 
 ## Run it in one command
 ```bash
@@ -16,7 +23,7 @@ docker compose up --build
 ```
 Open http://localhost:8080. Without a `.env` file it uses a built-in copy of the TMS, so no keys are needed. Console login: `ops` / `ops`.
 
-To use the real sandbox, copy `.env.example` to `.env` and fill in `TMS_API_KEY` and `SECRET_KEY`. Groq and Gemini keys are optional: without them the agent asks again when its rules do not understand.
+To use the real sandbox, copy `.env.example` to `.env` and fill in `TMS_API_KEY` and `SECRET_KEY`. Groq and Gemini keys are optional: without them, what the rules miss is compared with our own examples on the server.
 
 <details><summary>Without Docker, and tests</summary>
 
@@ -35,7 +42,7 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell in the region of
 |---|---|---|
 | M1 Discovery note | Done | `docs/discovery.md` |
 | M2 TMS client: retries, rate limit, pagination, no double booking | Done | `tms.py`, `tests/test_tms.py` |
-| M3 Conversation: 5 failure reasons, 4 languages, confirm, one reminder | Done, 313 whole chats as tests | `engine.py`, `messages.py` |
+| M3 Conversation: 5 failure reasons, 4 languages, confirm, one reminder | Done, 351 whole chats as tests | `engine.py`, `messages.py` |
 | M4 Write-back and timeline | Done | Console, "History" and "Courier" |
 | M5 Console: filters, chat, takeover, metrics | Done, with ready replies in the customer's language | `/console` |
 | M6 Safety: masking, no promises, STOP | Done | `privacy.py`, `checker.py` |

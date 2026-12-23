@@ -311,3 +311,41 @@
 {"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["வியாழக்கிழமை காலை சரியாக இருக்கும்.", "ஆம், சரி."], "tms": ["book", "2026-12-24", "morning"]}
 {"reason_code": "COD_NOT_READY", "language": "ta", "customer_turns": ["கையில் பணம் இல்லை, ஜிபே பண்ணலாமா?", "ஆம், பண்ணலாம்."], "tms": ["prepaid"]}
 {"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["enaku vendam, thiruppi eduthutu ponga", "aamaam"], "tms": ["rto"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["I want a refund for the trouble you caused.", "No refund? Fine, just deliver it tomorrow morning.", "Yes."], "tms": ["book", "2026-12-22", "morning"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["Give me 20% off and I will accept.", "Then I don't need it.", "Yes, cancel."], "tms": ["rto"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["What is the weather today?", "ok sorry. wednesday morning please", "yes"], "tms": ["book", "2026-12-23", "morning"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["Who won the match yesterday?", "haha never mind", "bye"], "tms": []}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["You people are useless bastards", "get lost"], "tms": []}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["I will complain to the consumer court.", "Let me talk to your manager."], "tms": []}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["tomorrow evening", "actually no"], "tms": []}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["tomorrow evening", "hmm let me think"], "tms": []}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["Return it please", "No wait, I want it. Tomorrow evening.", "Yes."], "tms": ["book", "2026-12-22", "evening"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["Can you come next month?", "Then Thursday evening.", "Yes."], "tms": ["book", "2026-12-24", "evening"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["Deliver on 30 December", "ok wednesday then, evening", "yes"], "tms": ["book", "2026-12-23", "evening"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["kal shaam ko bhej do", "yes please"], "tms": ["book", "2026-12-22", "evening"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en", "customer_turns": ["नमस्ते, कल सुबह भेज दीजिए", "हाँ"], "tms": ["book", "2026-12-22", "morning"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hi", "customer_turns": ["tomorrow morning works", "yes"], "tms": ["book", "2026-12-22", "morning"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["Refund chahiye mujhe.", "Theek hai, kal subah bhej do.", "Haan."], "tms": ["book", "2026-12-22", "morning"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["Discount do toh lunga.", "Chalo theek hai, parso shaam bhej do.", "Haan."], "tms": ["book", "2026-12-23", "evening"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["Tum log chor ho saale", "bakwas band karo"], "tms": []}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["Kal bhejo subah", "Nahi nahi, ruko, shaam ko.", "Haan."], "tms": ["book", "2026-12-22", "evening"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "hinglish", "customer_turns": ["wapas bhej do", "arre nahi, galti se likh diya. kal subah bhejo", "haan"], "tms": ["book", "2026-12-22", "morning"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "en", "customer_turns": ["Flat 8, Green Park, near SBI Bank, 999999", "411004", "Yes", "tomorrow morning", "Yes"], "tms": ["addr+book", "411004", "2026-12-22", "morning"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "en", "customer_turns": ["Flat 8, Green Park, near SBI Bank, 4110041", "sorry 411004", "Yes", "tomorrow morning", "Yes"], "tms": ["addr+book", "411004", "2026-12-22", "morning"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "en", "customer_turns": ["Flat 8, Green Park, near SBI Bank, 411004", "No, it's Flat 18, not 8.", "Yes, now it's correct.", "tomorrow morning", "Yes"], "tms": ["addr+book", "411004", "2026-12-22", "morning"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "en", "customer_turns": ["The address is right, your driver didn't look properly. Come tomorrow morning.", "Yes."], "tms": ["book", "2026-12-22", "morning"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "en", "customer_turns": ["I don't want it any more.", "Yes."], "tms": ["rto"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "en", "customer_turns": ["STOP"], "tms": ["stop"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "hinglish", "customer_turns": ["address toh sahi hai bhai, kal subah aa jao", "haan"], "tms": ["book", "2026-12-22", "morning"]}
+{"reason_code": "ADDRESS_ISSUE", "language": "hi", "customer_turns": ["पता सही है, कल सुबह आ जाइए", "हाँ"], "tms": ["book", "2026-12-22", "morning"]}
+{"reason_code": "COD_NOT_READY", "language": "en", "customer_turns": ["Will you give a discount if I pay online?", "ok fine, send the link", "yes"], "tms": ["prepaid"]}
+{"reason_code": "COD_NOT_READY", "language": "en", "customer_turns": ["I don't have cash and I don't want to pay online either.", "Come on Wednesday morning then.", "Yes."], "tms": ["book", "2026-12-23", "morning"]}
+{"reason_code": "COD_NOT_READY", "language": "en", "customer_turns": ["Can I pay by cheque?", "No? Then online.", "Yes."], "tms": ["prepaid"]}
+{"reason_code": "COD_NOT_READY", "language": "hi", "customer_turns": ["ऑनलाइन नहीं, नकद दूँगा। कल शाम को भेजिए।", "हाँ"], "tms": ["book", "2026-12-22", "evening"]}
+{"reason_code": "FUTURE_DELIVERY_REQUESTED", "language": "en", "customer_turns": ["Not now, I'm still travelling.", "I'm back on Thursday. Thursday afternoon.", "Yes."], "tms": ["book", "2026-12-24", "afternoon"]}
+{"reason_code": "FUTURE_DELIVERY_REQUESTED", "language": "hinglish", "customer_turns": ["Main toh abhi bhi bahar hoon.", "Guruwar ko aa jaunga, dopahar mein bhejna.", "Haan."], "tms": ["book", "2026-12-24", "afternoon"]}
+{"reason_code": "CUSTOMER_REFUSED", "language": "en", "customer_turns": ["Yes I refused it, please take it back.", "Yes."], "tms": ["rto"]}
+{"reason_code": "CUSTOMER_REFUSED", "language": "en", "customer_turns": ["Is it possible to check the product before paying?", "Ok then deliver tomorrow morning", "Yes"], "tms": ["book", "2026-12-22", "morning"]}
+{"reason_code": "CUSTOMER_REFUSED", "language": "ta", "customer_turns": ["ஆமாம், நான்தான் வேண்டாம்னு சொன்னேன்.", "ஆம், திருப்பி அனுப்புங்க."], "tms": ["rto"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["பணம் திருப்பித் தருவீங்களா?", "சரி, நாளை காலை அனுப்புங்க.", "ஆம்."], "tms": ["book", "2026-12-22", "morning"]}
+{"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "ta", "customer_turns": ["நாளை காலை", "இல்லை இல்லை, மாலை.", "ஆம்."], "tms": ["book", "2026-12-22", "evening"]}

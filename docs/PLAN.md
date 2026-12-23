@@ -9,24 +9,20 @@ Half is the project: automated tests on our live link, 100 points plus up to 30 
 
 | Area | Points | Where we are |
 |---|---|---|
-| Discovery note (max 2 pages) | 10 | Draft done, needs the changes below |
+| Discovery note (max 2 pages) | 10 | Done, two pages |
 | TMS integration | 15 | Done, run on the live sandbox |
-| Conversation agent, hidden chats | 20 | Rules done; LLM step built, not yet run with real keys |
+| Conversation agent, hidden chats | 20 | Rules, examples and AI step built; AI not yet run with real keys |
 | Write-back and timeline | 15 | Done |
 | Ops console | 15 | Done |
 | Safety | 10 | Done |
 | Engineering: deployment, docs, tests | 15 | Tests, Docker and documents done, **no live link** |
-| Bonus | +30 | Hindi and Tamil script and pincode check work offline |
+| Bonus | +30 | Hindi and Tamil script, pincode check and phone call built; they count only on the live link |
 
 **Test hooks, exact shapes, switched on by `EVAL_HOOKS_ENABLED`:**
 - `POST /api/eval/conversations` `{"awb","tms_api_key"}` returns `{"conversation_id","messages":[{"text"}]}`
 - `POST /api/eval/conversations/{id}/messages` `{"text"}` returns `{"messages":[{"text"}]}` only after any TMS write has finished
 
-## Where we are (night of 22 December)
-Done: discovery, TMS client, fake TMS, understanding in four languages, conversation engine, eval, automatic checks.
-Not started: LLM step, backend, database, customer chat, ops console, deployment, README, architecture document, demo.
-
-### Problems found in review
+## Problems found in review
 Fixed on 22 December, each with a test in `backend/tests/test_review_fixes.py`: a "yes" to a reminder returning the order, no answer to late replies, STOP lost when the TMS is down, reminders at night, refusing same-day slots too early, an old booking confirmed as a new one, pincodes in HTTP logs, wrong dates. The agent now also books the delivery after an address fix.
 
 ## Status on 23 December, morning

@@ -90,6 +90,7 @@ ABUSE_RX = _rx(
     "|bekaar|bekar|pagal|bewakoof|bewkoof|dimaag mat khao|dimag mat|chutiya|kamine|saale"
     "|बेकार|पागल|बेवकूफ|परेशान मत|दिमाग मत",
     "பயனற்ற|தொல்லை|முட்டாள்|வேஸ்ட்")
+NO_PRICE = _rx("no (?:refund|discount|offer)|(?:refund|discount) (?:nahi|nahin|nhi)|(?:without|bina|forget)(?: the| about the)? (?:refund|discount)|(?:रिफंड|डिस्काउंट|छूट) नहीं")
 PRICE_RX = _rx(
     r"(?:return|give back|give) my money|money back|(?:rupees|rs\.?|₹ ?\d+) (?:off|less|kam)|(?:paise|paisa) (?:wapas|vapas)|discount|refund|cashback|coupon|offer|less price|reduce the price|(?:price|daam|rate) (?:thoda |kuch )?kam|(?:thoda|kuch) kam|kam (?:ho|hoga|kijiye)|kam karo|kam kar do|free delivery|\d+ ?% off"
     "|पैसे (?:वापस|वापिस)|छूट|डिस्काउंट|रिफंड|(?:दाम|कीमत) (?:थोड़ा |थोड़े |कुछ )?कम|कम (?:करो|कर दो|कीजिए|करिए|हो सकता|होगा)", "தள்ளுபடி|டிஸ்கவுண்ட்|ரீஃபண்ட்|விலை.? ?(?:[^ ]+ )?குறை|பணம் திரும்ப")
@@ -259,7 +260,7 @@ def understand(raw: str, today: dt.date) -> Understanding:
 
     if ALREADY_PAID.search(text):
         u.intent = HUMAN  # a payment dispute is not ours to settle
-    elif PRICE_RX.search(text) and ADDRESS not in wants:
+    elif PRICE_RX.search(NO_PRICE.sub(" ", text) if wants else text) and ADDRESS not in wants:
         u.intent = PRICE
     elif len(wants) == 1:
         u.intent = wants.pop()
@@ -447,6 +448,21 @@ def parse_address(text: str) -> Address:
     elif line and not NO_NUMBER.search(rest):
         a.area = ", ".join(line)
     return a
+
+
+_NUMBER = r"\d+[a-z]?(?:/\d+)?"
+_HOME = r"flat|house|door|plot|makan|makaan|ghar|फ्लैट|फ़्लैट|मकान|घर|பிளாட்|வீட்டு"
+HOME_NUMBER = re.compile(rf"(?:{_HOME})(?: ka| का)? ?(?:number|no\.?|nambar|नंबर|எண்)?(?: is| hai| है)? ({_NUMBER})", re.I)
+NOT_NUMBER = re.compile(rf"\bnot (?:{_HOME})? ?{_NUMBER}|{_NUMBER} (?:nahi|nahin|nhi|नहीं|இல்லை)", re.I)
+
+
+def fix_number(line: str | None, text: str) -> str | None:
+    """"No, it's flat 18, not 8": the saved line with only that number changed. The customer is asked again."""
+    said = NOT_NUMBER.sub("", clean(text))
+    new, old = HOME_NUMBER.search(said), list(HOME_NUMBER.finditer(line or "")) or list(re.finditer(rf"({_NUMBER})", line or ""))
+    if not new or len(re.findall(r"\d+", said)) != 1 or len(old) != 1 or len(said.split()) > 9:
+        return None
+    return line[:old[0].start(1)] + new[1] + line[old[0].end(1):]
 
 
 # --- language ---

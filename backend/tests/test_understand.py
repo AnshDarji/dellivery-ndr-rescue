@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ndr_agent.understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO,
+from ndr_agent.understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, fix_number,
                                   detect_language, understand)
 
 MONDAY = dt.date(2026, 12, 21)
@@ -130,3 +130,14 @@ def test_a_four_digit_flat_is_not_a_pincode():
 def test_busy_until_an_hour_leaves_the_rest_of_that_day():
     u = understand("I'll be in a meeting till 3 tomorrow, so come after 4.", MONDAY)
     assert (u.day, u.slot) == (dt.date(2026, 12, 22), "evening")
+
+
+@pytest.mark.parametrize(("line", "text", "new"), [
+    ("Flat 8, Green Park", "No, it's Flat 18, not 8.", "Flat 18, Green Park"),
+    ("Flat 8, Tower 3, Green Park", "nahi, flat 18 hai", "Flat 18, Tower 3, Green Park"),
+    ("8, Green Park", "no the house number is 18", "18, Green Park"),
+    ("8, Tower 3", "no, flat 18", None),  # which of the two? ask for the whole line
+    ("Flat 8, Green Park", "no, evening", None),
+    ("Flat 8, Green Park", "no, flat 18 at 5 pm", None)])
+def test_only_the_house_number_is_corrected(line, text, new):
+    assert fix_number(line, text) == new

@@ -258,3 +258,12 @@ def test_no_phone_call_at_night_or_when_the_brand_says_no(tms, clock):
         clock.advance(3700)
         agent.tick(c)
         assert c.state == HANDED_OFF and "phoned" not in trace
+
+
+def test_a_corrected_flat_number_is_read_back_before_it_is_saved(chat, tms):
+    c = chat(reason="ADDRESS_ISSUE")
+    chat.agent.on_message(c, "Flat 8, Green Park, near SBI Bank, 411004")
+    assert "Flat 18, Green Park" in chat.agent.on_message(c, "No, it's Flat 18, not 8.")[-1]
+    assert not c.address_saved
+    chat.agent.on_message(c, "Yes, now it's correct.")
+    assert c.address_saved
