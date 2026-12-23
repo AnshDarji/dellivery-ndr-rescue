@@ -94,7 +94,8 @@ export function ChatBox({ live, chat }: { live: ReturnType<typeof useChat>; chat
   const [locating, setLocating] = useState(false)
   const words = WORDS[chat.language] ?? WORDS.en
   const booked = chat.state === 'done' && chat.outcome === 'reattempt' && chat.day && chat.slot
-  const shown = waiting ? [...chat.messages, { id: -1, from: 'customer' as const, text: waiting, at: new Date().toISOString() }] : chat.messages
+  const saved = chat.messages.findLast(m => m.from === 'customer')?.text === waiting  // a refresh may bring it back before the reply
+  const shown = waiting && !saved ? [...chat.messages, { id: -1, from: 'customer' as const, text: waiting, at: new Date().toISOString() }] : chat.messages
   async function submit(value: string) {
     const message = value.trim()
     if (!message || waiting) return
