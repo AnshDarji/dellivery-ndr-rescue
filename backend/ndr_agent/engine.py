@@ -209,6 +209,8 @@ class Agent:
         if c.state == DONE:
             if _is_thanks(text, u):
                 return None
+            if c.outcome == REATTEMPT and (u.asks_when or u.greets) and not (u.nobody_came or u.no or u.day or u.slot) and self._is_bookable(c.day, c.slot):
+                return self._say(c, "booked_for", day=c.day, slot=c.slot)  # "where is my parcel?", before the promised time is over
             return self._hand_off(c, "change_after_done")
 
         intent = self._intent_in_context(c, text, u)
@@ -219,6 +221,10 @@ class Agent:
 
         if u.sent_otp:
             self._say(c, "no_otp")
+        if u.asks_amount and c.ndr.cod_amount and intent != PRICE:
+            self._say(c, "amount")
+            if intent is None and not (u.yes or u.no):  # a fair question, not a miss
+                return self._ask(c)
         if u.requests and c.pending in (PREPAID, RTO):  # "yes, call me first" to a return: they want to talk before that
             return self._hand_off(c, "customer_asked")
         if u.refused or u.no and c.pending == REATTEMPT:
@@ -247,6 +253,9 @@ class Agent:
             elif u.no and not (u.day or u.slot or u.nobody_came):  # "I won't be home then" rules out what was proposed
                 c.day = c.slot = None
             c.day, c.slot = u.day or c.day, u.slot or c.slot
+            if u.too_far:
+                c.day = None
+                self._say(c, "day_unavailable")
             if u.any_time and not (c.day and c.slot):
                 self._first_free(c, u.not_then)
             if not ADDRESS_FINE.search(usual(clean(text))) and (
@@ -284,8 +293,11 @@ class Agent:
             return self._miss(c, "ask_change")
         if c.expecting in ("day", "slot") and _is_thanks(text, u):
             return self._miss(c, None, repeat_question=True)
+        if u.greets:
+            return self._miss(c, "hello", repeat_question=True)
         self._set_outcome(c, "redirect")
-        return self._miss(c, "redirect", repeat_question=True)
+        said_it_already = c.misses > 0 and (c.pending or c.expecting)  # the same sentence twice in a row sounds like a wall
+        return self._miss(c, None if said_it_already else "redirect", repeat_question=True)
 
     def _intent_in_context(self, c: Conversation, text: str, u: Understanding) -> str | None:
         """A bare "evening" or "SBI ATM" only means something next to the question just asked."""
@@ -296,6 +308,8 @@ class Agent:
             return ADDRESS
         if c.expecting == "landmark" and u.intent is None and not begins_with_yes(text) and not (u.yes or u.no or QUESTION.search(clean(text)) or TALKING.search(usual(clean(text)))) and len(text.split()) <= 8:
             u.address.landmark = clean(text).strip(" .।")
+            return ADDRESS
+        if u.intent is None and u.address.pincode and not c.address_saved:  # nobody sends a pincode for another reason
             return ADDRESS
         if c.address_saved and u.intent == ADDRESS and not u.address:  # "same address, tomorrow morning"
             return REATTEMPT if u.day or u.slot else None
@@ -315,7 +329,7 @@ class Agent:
         """Worth a second look?"""
         if not self._may_ask(c, text, u):
             return False
-        if _is_thanks(text, u) or is_no(text) and (c.pending or c.expecting == "want"):
+        if u.greets or u.asks_amount or _is_thanks(text, u) or is_no(text) and (c.pending or c.expecting == "want"):
             return False
         return self._intent_in_context(c, text, u) is None
 
@@ -499,6 +513,10 @@ class Agent:
             self._say(c, "ask_day", last=[d for d in days if d.weekday() != 6][-1])
         elif c.expecting in ("line1", "landmark", "pincode"):
             self._say(c, f"ask_{c.expecting}")
+        elif c.expecting == "want":
+            self._say(c, "ask_want")
+        elif c.ndr.reason_code == "COD_NOT_READY" and not c.address_saved:
+            self._say(c, "ask_cod")
 
     def _miss(self, c: Conversation, message: str | None, repeat_question: bool = False) -> None:
         c.misses += 1
@@ -520,7 +538,8 @@ class Agent:
 
     def _say(self, c: Conversation, name: str, **values) -> None:
         self.trace("said", template=name)
-        c.messages.append(("agent", render(name, c.language, self.tone, brand=c.ndr.brand, amount=c.ndr.cod_amount, **values)))
+        today = self._today() if name in ("ask_slot", "confirm_reattempt", "confirm_reattempt_with") else None  # "(tomorrow)" next to the date
+        c.messages.append(("agent", render(name, c.language, self.tone, today, brand=c.ndr.brand, amount=c.ndr.cod_amount, **values)))
         c.last_sent_at = self.clock.now()
 
 

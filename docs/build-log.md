@@ -2,6 +2,13 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — Always right, and it sounded like a wall
+We read ten ordinary chats as the customer. Nothing was booked wrongly, and still we would have been annoyed. "Hello" got "I can only help with your delivery" and no question. "How much do I have to pay?" was not answered, although we know the amount. "Next week" was off topic. "Where is my parcel?" after a booking went to a person. Somebody who said the address is right and then sent a landmark and a pincode was ignored three times. None of our 1,500 tests had noticed, because they only looked at what the courier system holds at the end.
+
+Now each of these moments is a test (`test_manners.py`). The question also says "Tuesday, 22 Dec (tomorrow)": people notice a wrong "tomorrow" sooner than a wrong date. A torn box or a wrong colour goes to a person instead of a return.
+
+The team's pages had their own contradiction: "Today" said 39 orders, "Orders" said 78, because one of them also counted the judges' test chats. Those have their own list now.
+
 ## 23 Dec — "Stop the return" became a STOP
 We froze a copy and let four AI reviewers attack it, one for each language group and one for safety. They wrote 435 messages before they saw our rules, and 322 were read right. The misses looked like 94 bugs and had about nine causes. The worst: 15 customers would have been silenced or offered a return nobody asked for, and 15 wishes for silence were not heard. Nearly always we had found a word and not asked what it belongs to: "stop the return", "no need to call", "not received".
 

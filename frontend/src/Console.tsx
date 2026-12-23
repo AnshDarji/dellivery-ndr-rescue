@@ -82,7 +82,7 @@ function SignIn({ done }: { done: () => void }) {
   )
 }
 
-const VIEWS = [['desk', 'Needs you'], ['active', 'In progress'], ['done', 'Finished'], ['', 'All']] as const
+const VIEWS = [['desk', 'Needs you'], ['active', 'In progress'], ['done', 'Finished'], ['tests', 'Test chats'], ['', 'All']] as const  // tests: chats through the judges' hooks
 const needsYou = (r: Row) => r.state === 'handed_off' || r.mode === 'human' || r.state === 'done' && r.desk_reason !== null || r.desk_reason === 'wish_after_stop'
 const booking = (b: Booking) => `${day(b.date)}, ${b.slot}`
 
@@ -130,7 +130,7 @@ export function Desk() {
           <h1>{n === undefined ? 'Orders' : n === 0 ? 'No orders need you' : n === 1 ? '1 order needs you' : `${n} orders need you`}</h1>
           {counts.rupees_waiting > 0 && <p className="lead">Worth {rupees(counts.rupees_waiting)}. The most urgent is on top.</p>}
         </div>
-        <div className="views">{VIEWS.map(([code, label]) => <button key={code} aria-pressed={view === code} onClick={() => { setView(code); setRows(null); open(null) }}>{label}{code && <small>{counts[code]}</small>}</button>)}</div>
+        <div className="views">{VIEWS.filter(([code]) => code !== 'tests' || counts.tests > 0).map(([code, label]) => <button key={code} aria-pressed={view === code} onClick={() => { setView(code); setRows(null); open(null) }}>{label}{code && <small>{counts[code]}</small>}</button>)}</div>
       </div>
       <div className="filters">
         <input type="search" aria-label="Find by order number, city or shop" placeholder="Order number, city or shop" value={filters.search} onChange={e => setFilters({ ...filters, search: e.target.value })} />

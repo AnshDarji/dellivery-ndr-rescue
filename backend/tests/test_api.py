@@ -1,4 +1,5 @@
 import threading
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -82,7 +83,7 @@ def test_conversation_view_explains_each_step_without_personal_data(desk):
     assert [e["event"] for e in desk.get(f"/api/conversations/{chat}/tms").json()["timeline"]] == ["DELIVERY_FAILED", "REATTEMPT_SCHEDULED"]
     public = desk.get(f"/api/chat/{chat}").json()
     assert (public["outcome"], public["slot"]) == ("reattempt", "morning") and len(public["steps"]) == len(kinds)
-    assert desk.get("/api/counts").json() == {"": 1, "desk": 0, "active": 0, "done": 1, "rupees_waiting": 0}
+    assert desk.get("/api/counts").json() == {"desk": 0, "active": 0, "done": 1, "tests": 0, "rupees_waiting": 0}
     numbers = desk.get("/api/metrics").json()
     assert (numbers["contacted"], numbers["rescued"], numbers["double_bookings"]) == (1, 1, 0)
     assert numbers["where"] == {"rescued": 1, "returned": 0, "waiting": 0, "stopped": 0, "desk": 0, "other": 0}
@@ -116,6 +117,28 @@ def test_an_order_that_still_needs_a_delivery_waits_for_the_team_until_finished(
     assert (counts["desk"], counts["done"]) == (1, 0)
     assert desk.post(f"/api/conversations/{chat}/finish").status_code == 200
     assert (ids("desk"), ids("done")) == ([], [chat])
+
+
+def test_chats_of_the_judges_have_their_own_list_and_today_and_orders_agree(desk, app):
+    service = app.state.service
+    mine = desk.post("/api/demo/start", json={"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en"}).json()["chat"]
+    test, _ = service.start_by_awb(service.home_tenant, "AWB9", "eval")
+    for chat in (mine, test):
+        service.receive(chat, "HELP")
+    ids = lambda **q: [r["id"] for r in desk.get("/api/conversations", params=q).json()]  # noqa: E731
+    counts = desk.get("/api/counts").json()
+    assert (counts["desk"], counts["tests"]) == (1, 1) == (sum(c["need"] for c in desk.get("/api/overview").json()["cities"]), 1)
+    assert (ids(state="desk"), ids(state="tests"), ids(state="")) == ([mine], [test], [mine])
+    assert ids(search="AWB9") == [test]  # somebody who looks for their own order finds it
+
+
+def test_a_link_checker_gets_an_answer_and_pages_travel_small(web):
+    assert web.head("/health").status_code == 200
+    if (Path(__file__).parents[2] / "frontend/dist").exists():
+        assert web.head("/").status_code == 200 and web.head("/proof").status_code == 200
+    answer = web.get("/api/quality", headers={"Accept-Encoding": "gzip"})
+    assert answer.headers.get("content-encoding") == "gzip"
+    assert "no-store" in answer.headers["Cache-Control"]
 
 
 def test_search_finds_an_order_by_number_city_or_shop(desk):

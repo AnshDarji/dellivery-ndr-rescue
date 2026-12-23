@@ -60,6 +60,26 @@ _T = {
         "Kis din aayein? Hum {last} tak deliver kar sakte hain.",
         "किस दिन आएँ? हम {last} तक डिलीवर कर सकते हैं।",
         "எந்த நாள் வரலாம்? {last} வரை டெலிவரி செய்ய முடியும்."),
+    "hello": (
+        "Hello! This is about your {brand} delivery.",
+        "Namaste! Yeh aapki {brand} delivery ke baare mein hai.",
+        "नमस्ते! यह आपकी {brand} डिलीवरी के बारे में है।",
+        "வணக்கம்! இது உங்கள் {brand} டெலிவரி பற்றியது."),
+    "amount": (
+        "Your order is for ₹{amount}, to be paid when you get the parcel.",
+        "Aapka order ₹{amount} ka hai. Paise parcel milne par dene hain.",
+        "आपका ऑर्डर ₹{amount} का है। पैसे पार्सल मिलने पर देने हैं।",
+        "உங்கள் ஆர்டர் ₹{amount}. பார்சல் கிடைக்கும்போது பணம் கொடுத்தால் போதும்."),
+    "ask_want": (
+        "Do you still want your order? If yes, which day should we come?",
+        "Kya aapko apna order chahiye? Agar haan, toh kis din aayein?",
+        "क्या आपको अपना ऑर्डर चाहिए? अगर हाँ, तो हम किस दिन आएँ?",
+        "உங்களுக்கு ஆர்டர் வேண்டுமா? வேண்டும் என்றால், எந்த நாள் வரலாம்?"),
+    "ask_cod": (
+        "Would you like to pay online, or should we come another day?",
+        "Online pay karenge, ya hum kisi aur din aayein?",
+        "क्या आप ऑनलाइन पेमेंट करेंगे, या हम किसी और दिन आएँ?",
+        "ஆன்லைனில் பணம் செலுத்துகிறீர்களா, அல்லது வேறொரு நாள் வரலாமா?"),
     "ask_slot": (
         "On {day}, what time suits you: morning, afternoon or evening?",
         "{day} ko kaunsa time theek rahega: subah, dopahar ya shaam?",
@@ -90,6 +110,11 @@ _T = {
         "Ho gaya. Aapki delivery {day} ko {slot} ke liye book hai.",
         "जी, बुक हो गया। आपकी डिलीवरी {day} की {slot} के लिए बुक है।",
         "சரி, உறுதி செய்யப்பட்டது. உங்கள் டெலிவரி {day}, {slot} நேரத்திற்குப் பதிவாகியுள்ளது."),
+    "booked_for": (
+        "Your delivery is booked for {day}, in the {slot}.",
+        "Aapki delivery {day} ko {slot} ke liye book hai.",
+        "आपकी डिलीवरी {day} की {slot} के लिए बुक है।",
+        "உங்கள் டெலிவரி {day}, {slot} நேரத்திற்குப் பதிவாகியுள்ளது."),
     "visit_question": (
         "Your {brand} parcel was planned for {day}, in the {slot}. Did you get it?",
         "Aapka {brand} parcel {day} ko {slot} mein aana tha. Kya aapko mil gaya?",
@@ -341,19 +366,33 @@ def promises_money(text: str, amount: float | None = None) -> bool:
     return any(NOTHING_TO_PAY.search(part) or not _REFUSES.search(part) and not only_sends_them_on(part) and (MONEY_PROMISE.search(part) or another_amount(part)) for part in parts)
 
 
-def format_day(day: dt.date, language: str) -> str:
+# Next to the date in a question: people notice a wrong "tomorrow" sooner than a wrong date.
+_NEAR_DAYS = {"en": ("today", "tomorrow"), "hinglish": ("aaj", "kal", "parso"), "hi": ("आज", "कल", "परसों"), "ta": ("இன்று", "நாளை", "நாளை மறுநாள்")}
+
+_NEAR_NOTE = re.compile(rf" \((?:{'|'.join(word for words in _NEAR_DAYS.values() for word in words)})\)")
+
+
+def only_dates(text: str) -> str:
+    """The same sentence without "(tomorrow)", to compare it with one from another day."""
+    return _NEAR_NOTE.sub("", text)
+
+
+def format_day(day: dt.date, language: str, today: dt.date | None = None) -> str:
     weekdays, months = _DAY_NAMES[language]
-    return f"{weekdays[day.weekday()]}, {day.day} {months[day.month - 1]}"
+    ahead = (day - today).days if today else -1
+    near = f" ({_NEAR_DAYS[language][ahead]})" if 0 <= ahead < len(_NEAR_DAYS[language]) else ""
+    return f"{weekdays[day.weekday()]}, {day.day} {months[day.month - 1]}{near}"
 
 
 # A brand can ask for a formal first message. Hindi and Tamil openings are already formal.
 FORMAL_GREETING = {"en": "Dear customer, ", "hinglish": "Namaste, "}
 
 
-def render(name: str, language: str, tone: str = "warm", **values) -> str:
+def render(name: str, language: str, tone: str = "warm", today: dt.date | None = None, **values) -> str:
+    """`today` adds "(tomorrow)" to a date. Only for questions that are answered now, not for what is read again later."""
     for key, value in values.items():
         if isinstance(value, dt.date):
-            values[key] = format_day(value, language)
+            values[key] = format_day(value, language, today)
     if values.get("slot"):
         values["slot"] = SLOT_NAMES[language][values["slot"]]
     if "requests" in values:

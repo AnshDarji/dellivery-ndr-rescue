@@ -30,7 +30,7 @@ def test_a_new_address_is_not_forgotten_when_a_day_comes_first(chat, fake):  # n
     say = chat.agent.on_message
     assert "shop, school or temple" in say(c, "tomorrow evening")[-1]  # the day waits until the address is right
     assert "12 Gandhi Street" in say(c, "near City Mall")[-1]
-    assert "Tuesday, 22 Dec, in the evening" in say(c, "yes")[-1]
+    assert "Tuesday, 22 Dec (tomorrow), in the evening" in say(c, "yes")[-1]
     say(c, "yes")
     assert fake.events("AWB1") == ["ADDRESS_UPDATED", "REATTEMPT_SCHEDULED"]
 

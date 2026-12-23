@@ -36,7 +36,7 @@ _LEAD = re.compile(
 _IT_IS = re.compile(r"^(?:it is|it's|its|which is|that is|that's|the rest is|rest is|yeh hai|address is|my address is|mera address)\s+", re.I)
 _LANDMARK = [
     re.compile(r"^(?:(?:the |my |nearest |nearby )?landmark(?: is| hai)?|near|opposite|opp\.?|behind|beside|next to)[: ]+(.+)$", re.I),
-    re.compile(r"^(.+?) (?:ke|k) (?:paas|pass|saamne|samne|peeche|bagal)(?: mein| me)?(?: (?:mera |hamara )?(?:ghar|makan|flat))?(?: hai)?$", re.I),
+    re.compile(r"^(.+?) (?:ke|k) (?:paas|pass|saamne|samne|peeche|bagal)(?: mein| me)?(?: (?:wali|wala|waali|waala) (?:gali|galli|road|building|ghar|makan|jagah))?(?: (?:mera |hamara )?(?:ghar|makan|flat))?(?: hai)?$", re.I),
     re.compile(r"^(.+?) के (?:पास|सामने|पीछे)(?: (?:मेरा )?(?:घर|मकान))?(?: है)?$"),
     re.compile(r"^(.+?) (?:அருகில்|அருகே|எதிரில்|எதிர்ல|பக்கத்தில்|பக்கத்துல|கிட்ட|pakkathula|pakathula|ethirla|edhirla)(?: (?:iruk\w*|veedu|வீடு|இருக்கு?))*$", re.I),
 ]

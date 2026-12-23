@@ -11,7 +11,7 @@ import json
 from .clock import IST, FakeClock
 from .engine import ACTIVE, OPTED_OUT, Agent, Ndr
 from .fake_tms import FakeTms
-from .messages import PROMISE_WORDS, courier_note, render
+from .messages import courier_note, only_dates, PROMISE_WORDS, render
 from .tms import TmsClient
 from .understand import understand
 
@@ -42,7 +42,7 @@ class Run:
         c, broken = self.chat, []
         events, was_out = list(self.fake.events("AWB")), c.state == OPTED_OUT
         was_asked = any("Did you get it?" in t for who, t in c.messages if who == "agent")
-        shown = next((t for who, t in reversed(c.messages) if who == "agent"), "")
+        shown = only_dates(next((t for who, t in reversed(c.messages) if who == "agent"), ""))
         self.fake.script = list(FAILURES[failure])
         if text.startswith("wait"):
             amount, unit = text.split()[1:]

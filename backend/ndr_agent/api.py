@@ -14,6 +14,7 @@ from typing import Annotated
 
 from anyio import to_thread
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field
@@ -127,6 +128,8 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
 
     app = FastAPI(title="Dellivery NDR Rescue", lifespan=lifespan)
 
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
+
     @app.middleware("http")
     async def careful(request: Request, call_next):
         """A chat link is a key to that chat, so no other site may see it, show it in a frame or keep a copy."""
@@ -136,6 +139,10 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
+        elif request.url.path.startswith("/assets/"):  # a changed file gets a new name, so a browser may keep these
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        if request.headers.get("x-forwarded-proto") == "https":
+            response.headers["Strict-Transport-Security"] = "max-age=86400"
         return response
 
     @app.exception_handler(NotFound)
@@ -268,9 +275,13 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
     def conversations(state: str = "", reason: str = "", language: str = "", brand: str = "", city: str = "", search: str = ""):
         query = select(db.ConversationRow, db.NdrRow).join(
             db.NdrRow, (db.NdrRow.tenant_id == db.ConversationRow.tenant_id) & (db.NdrRow.ndr_id == db.ConversationRow.ndr_id))
+        if state == "tests":
+            query = query.where(db.ConversationRow.channel == "eval")
+        elif not search:  # chats through the judges' hooks have their own list, but a search finds them
+            query = query.where(db.ConversationRow.channel != "eval")
         if state == "desk":
             query = query.where(NEEDS_TEAM)
-        elif state:
+        elif state in ("active", "done"):
             query = query.where(db.ConversationRow.state == state, ~NEEDS_TEAM)
         for column, value in ((db.NdrRow.reason_code, reason), (db.ConversationRow.language, language), (db.NdrRow.brand, brand)):
             if value:
@@ -291,10 +302,12 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         """How many chats each console view holds, and the order value waiting for the desk."""
         with service.session() as s:
             rows = s.execute(select(db.ConversationRow.state, NEEDS_TEAM, db.NdrRow.cod_amount).join(
-                db.NdrRow, (db.NdrRow.tenant_id == db.ConversationRow.tenant_id) & (db.NdrRow.ndr_id == db.ConversationRow.ndr_id))).all()
+                db.NdrRow, (db.NdrRow.tenant_id == db.ConversationRow.tenant_id) & (db.NdrRow.ndr_id == db.ConversationRow.ndr_id))
+                .where(db.ConversationRow.channel != "eval")).all()
+            tests = s.scalar(select(func.count()).select_from(db.ConversationRow).where(db.ConversationRow.channel == "eval"))
         waiting = [amount for _, needs_team, amount in rows if needs_team]
         others = [state for state, needs_team, _ in rows if not needs_team]
-        return {"": len(rows), "desk": len(waiting), "active": others.count("active"), "done": others.count("done"), "rupees_waiting": sum(waiting)}
+        return {"desk": len(waiting), "active": others.count("active"), "done": others.count("done"), "tests": tests, "rupees_waiting": sum(waiting)}
 
     @app.get("/api/conversations/{conversation_id}", dependencies=[Depends(desk)])
     def conversation(conversation_id: str):
@@ -391,7 +404,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         worker.poll_now.set()
         return {"ok": True}
 
-    @app.get("/health")
+    @app.api_route("/health", methods=["GET", "HEAD"])
     def health():
         with service.session() as s:
             s.execute(select(1))
@@ -401,7 +414,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
     if pages.exists():
         app.mount("/assets", StaticFiles(directory=pages / "assets"), name="assets")
 
-        @app.get("/{path:path}", include_in_schema=False)
+        @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)  # HEAD: "does this page exist?"
         def page(path: str):
             if path.startswith("api/"):
                 raise HTTPException(404, "Not found")

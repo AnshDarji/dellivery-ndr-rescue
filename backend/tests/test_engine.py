@@ -209,7 +209,7 @@ def test_a_formal_brand_greets_formally(tms, clock):
 
 def test_a_day_given_with_a_new_address_is_not_forgotten(chat, fake):
     c = chat("tomorrow evening please, my address changed to 45 MG Road, near City Mall, 411001", "perfect")
-    assert c.address.line1 == "45 MG Road" and "Tuesday, 22 Dec, in the evening" in c.messages[-1][1]
+    assert c.address.line1 == "45 MG Road" and "Tuesday, 22 Dec (tomorrow), in the evening" in c.messages[-1][1]
     chat.agent.on_message(c, "done 👍")
     assert fake.events("AWB1") == ["ADDRESS_UPDATED", "REATTEMPT_SCHEDULED"]
 
