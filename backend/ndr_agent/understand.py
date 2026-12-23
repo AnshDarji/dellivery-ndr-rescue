@@ -145,25 +145,38 @@ NOT_WANTED = _rx(
 CANCELS = _rx("cancel|return|wapas|vapas|रद्द|कैंसल|कैंसिल|वापस", "ரத்து|திருப்பி|கேன்சல்")
 KEEP_ORDER = _rx("cod nahi chahiye|cash on delivery nahi chahiye")
 # "I didn't cancel", "I never refused it", "cancel mat karo": the opposite of a cancel. Reading this wrong returns a parcel.
+# Only what the customer did or orders us not to do. "Cancel nahi hua" (it was not cancelled) is a complaint, not a denial.
 NOT_CANCELLED = _rx(
     r"(?:don't|dont|do not|not|never|didn't|didnt|haven't|havent) (?:ever |even |want to )?(?:cancel(?:led|ed)?|return(?:ed)?|refused?|reject(?:ed)?)"
-    r"|(?:cancel|return|wapas|vapas|refuse|reject|mana) (?:mat|nahi|nahin|nhi|na)(?: \w+)?|(?:रद्द|कैंसल|कैंसिल|वापस|मना|रिफ्यूज) (?:मत|नहीं)",
+    r"|(?:cancel|return|wapas|vapas|refuse|reject|mana) (?:mat|nahi|nahin|nhi|na) (?:kar|kiya|kro|karo|karna|karein|kijiye|chahiye|bhej)\w*|(?:cancel|return|wapas|vapas) (?:mat|na|(?:nahi|nahin|nhi)(?= *(?:[.,!]|$)))"
+    r"|(?:रद्द|कैंसल|कैंसिल|वापस|मना|रिफ्यूज) (?:मत|नहीं) (?:कर|किया|कीजिए|भेज|चाहिए)[^ ]*",
     "ரத்து செய்ய(?: வேண்டாம்|வில்லை|ல)|திருப்பி அனுப்ப(?: வேண்டாம்|வில்லை|ல|ச் சொல்லவில்லை)|(?:கேன்சல்|ரிட்டர்ன்) (?:வேண்டாம்|பண்ணல|பண்ணவில்லை|செய்யவில்லை|பண்ண வேண்டாம்)|மறுக்க(?:வில்லை|ல)|(?:cancel|return) (?:pannala|pannave|panna ?(?:vendam|vendaam))")
-OTP_SENT = re.compile(r"(?:otp|one time password|ओटीपी|ஓடிபி)\W*(?:(?:is|hai|no|number|code|है)\W+)?\d[\d ]{2,7}\d?|(?<!\d)\d{4,8} (?:is |hai |ye |है |mera |मेरा |my |the )*(?:otp|ओटीपी|ஓடிபி)", re.I)
+STILL_OPEN = _rx("yet|still|abhi tak|abhi bhi|अभी तक|अभी भी", "இன்னும்|innum")  # "you have not cancelled it yet"
+OTHERS = re.compile(r"\b(?:you|u|they|he|she|courier|rider|boy|guy|aap|aapne|usne|unhone|tumne)\b[^.,?!]{0,14}$", re.I)
+_OTP = r"(?:otp|one time password|ओटीपी|ஓடிபி)"
+OTP_SENT = re.compile(rf"(?<!no ){_OTP}[ :,-]*(?:(?:is|hai|number|code|है)[ :,-]+)?\d[\d ]{{2,11}}\d(?!\d)|(?<!\d)\d{{4,8}} (?:(?:is|hai|ye|है) (?:mera |मेरा |my |the )*{_OTP}|{_OTP}[ .!]*$)", re.I)
+OTP_TALK = re.compile(rf"(?:no |what is (?:the |an )?)?{_OTP}(?: (?:nahi|nahin|nhi|not|didn't|did not|never|नहीं)(?: \w+)?)?", re.I)  # about an OTP, so never part of an address
 # Only these three, and only as codes: the courier never gets the customer's own words, which could hold a name or a number.
+_NOT_BEFORE = re.compile(r"\b(?:don't|dont|do not|does not|never|not|didn't|didnt|did not|without|no need(?: to)?|need not|he|she|they|rider|boy|guy)\b[^.,?!]{0,14}$", re.I)
+_NOT_INSIDE = _rx("nahi|nahin|nhi|mat|na|not|diya|diye|kiya|gaya|tha|नहीं|मत|दिया|किया|था", "வேண்டாம்|வில்லை")  # refused, or already past
+_DO = r"(?: (?:ek baar )?(?:kar|kr|karna|karke|karo|kijiye|karein|dena|do|dijiye|dijiyega|dein|jaana|jana)(?: (?:lena|dena|do|dijiye|dijiyega|jaana|jana))?)?"
+_DO_HI = r"(?: (?:कर|करना|करके|करो|कीजिए|करें|देना|दो|दीजिए|दें|जाना)(?: (?:लेना|देना|दो|दीजिए|जाना))?)?"
+_ONCE = r"(?:ek baar |ek |zaroor )?"
 REQUESTS = {
     CALL_FIRST: _rx(
-        r"(?:call|phone|ring|contact)(?: me| us)?(?: once| up)? (?:first|before|when you (?:reach|arrive|come|are)|on (?:arrival|reaching)|after reaching)|call \S+ before (?:coming|delivery|you come|reaching)"
-        r"|(?:aane|aney|ane|nikalne|delivery) (?:se|k|ke) (?:pehle|pahle|phle) (?:ek baar )?(?:call|phone|fon)(?: \w+)?|(?:pahunch|pohoch|pahuch)\w* (?:kar |ke |par )?(?:call|phone|fon)(?: \w+)?|(?:pehle|pahle) (?:call|phone|fon)(?: \w+)?"
-        r"|(?:आने|निकलने|डिलीवरी) से पहले (?:एक बार )?(?:कॉल|फोन)(?: \w+)?|पहुँ?ं?च ?कर (?:कॉल|फोन)(?: \w+)?|पहले (?:कॉल|फोन)(?: \w+)?",
+        r"(?:call|phone|ring|contact)(?: me| us)?(?: once| up)? (?:first|before(?: coming| you come| you reach| reaching| delivery| delivering| arriving)?|when you (?:reach|arrive|come|are)(?: here| there)?|on (?:arrival|reaching)|after reaching)|call \S+ before (?:coming|delivery|you come|reaching)"
+        r"|(?:aane|aney|ane|nikalne|delivery) (?:se|k|ke) (?:pehle|pahle|phle) " + _ONCE + r"(?:call|phone|fon)" + _DO + r"|(?:pahunch|pohoch|pahuch)\w* (?:kar |ke |par )?" + _ONCE + r"(?:call|phone|fon)" + _DO + r"|(?:pehle|pahle) " + _ONCE + r"(?:call|phone|fon)" + _DO +
+        r"|(?:आने|निकलने|डिलीवरी) से पहले (?:एक बार |एक )?(?:कॉल|फोन)" + _DO_HI + r"|पहुँ?ं?च ?कर (?:कॉल|फोन)" + _DO_HI + r"|पहले (?:एक बार |एक )?(?:कॉल|फोन)" + _DO_HI,
         "(?:வருவதற்கு|வரதுக்கு|வரும்) ?(?:முன்|முன்னாடி|முன்பு)[^ ]* (?:கால்|போன்|அழை)[^ ]*(?: பண்ணு[^ ]*)?|வந்ததும் (?:கால்|போன்)(?: பண்ணு[^ ]*)?"),
     NEIGHBOUR: _rx(
-        r"(?:leave|give|drop|hand|keep|deliver)(?: it| this| the parcel| the order| parcel)?(?: over)? (?:with|to|at)(?: my| the| our)? (?:next door )?neighbou?r(?:s|'s)?"
-        r"|(?:padosi|pados|padosan|padoshi)(?: ke| ki| mein| me| wale)*(?: ghar)? ?(?:ko|ke paas|ke yahan|mein|me)? ?(?:de|chhod|chod|rakh|dedo)\w*(?: \w+)?|(?:पड़ोसी|पडोसी|पड़ोस|पडोस)(?: को| के पास| के यहाँ| में)? (?:दे|छोड़|छोड|रख)\S*(?: \S+)?",
+        r"(?:leave|give|drop|hand|keep|deliver)(?: it| this| the parcel| the order| parcel)?(?: over)? (?:with|to|at)(?: my| the| our)? (?:next door )?neighbou?r(?:s|'s)?(?: place| house)?"
+        r"|(?:padosi|pados|padosan|padoshi)(?: ke| ki| mein| me| wale)*(?: ghar)? ?(?:ko|ke paas|ke yahan|mein|me)? ?(?:de|chhod|chod|rakh|dedo|dena|dijiye)" + _DO +
+        r"|(?:पड़ोसी|पडोसी|पड़ोस|पडोस)(?: को| के पास| के यहाँ| में)? (?:दे|छोड़|छोड|रख|दीजिए|देना)" + _DO_HI,
         "பக்கத்து வீட்ட[^ ]* (?:கொடு|குடு)[^ ]*|அண்டை வீட்ட[^ ]* (?:கொடு|குடு)[^ ]*"),
     GUARD: _rx(
         r"(?:leave|give|drop|hand|keep|deliver)(?: it| this| the parcel| the order| parcel)?(?: over)? (?:with|to|at)(?: my| the| our)? (?:security(?: guard| desk)?|guard|watchman)"
-        r"|(?:security|guard|watchman|chowkidar)(?: wale| guard)? (?:ko|ke paas|par|pe) (?:de|chhod|chod|rakh|dedo)\w*(?: \w+)?|(?:गार्ड|सिक्योरिटी|चौकीदार|वॉचमैन)(?: वाले)? (?:को|के पास|पर) (?:दे|छोड़|छोड|रख)\S*(?: \S+)?",
+        r"|(?:security|guard|watchman|chowkidar)(?: wale| guard)? (?:ko|ke paas|par|pe) (?:de|chhod|chod|rakh|dedo|dena|dijiye)" + _DO +
+        r"|(?:गार्ड|सिक्योरिटी|चौकीदार|वॉचमैन)(?: वाले)? (?:को|के पास|पर) (?:दे|छोड़|छोड|रख|दीजिए|देना)" + _DO_HI,
         "(?:செக்யூரிட்டி|வாட்ச்மேன்|காவலாளி)[^ ]* (?:கொடு|குடு)[^ ]*"),
 }
 
@@ -231,18 +244,23 @@ class Understanding:
     by: str = "rules"  # who read it: rules, examples or llm
     nobody_came: bool = False  # they say the courier never came or called
     requests: list[str] = field(default_factory=list)  # what the rider should know, only as our own codes
+    refused: bool = False  # "don't leave it with the guard"
     sent_otp: bool = False  # they typed a one-time password. We never ask for one
 
 
 def understand(raw: str, today: dt.date) -> Understanding:
     text = clean(raw)
-    requests = [code for code, rx in REQUESTS.items() if rx.search(text)]
-    for code in requests:  # read once, then out of the way: "yes, call me first" is a yes with a request
-        text = REQUESTS[code].sub(" ", text)
-    sent_otp, text = bool(OTP_SENT.search(text)), OTP_SENT.sub(" otp ", text)
-    denies = bool(NOT_CANCELLED.search(text))
-    text = re.sub(r"\s+", " ", text).strip()
-    u = Understanding(yes=is_yes(text), no=bool(NEGATE_RX.search(text)), requests=requests, sent_otp=sent_otp)
+    requests, refused = [], False
+    for code, rx in REQUESTS.items():
+        if m := rx.search(text):
+            if _NOT_BEFORE.search(text[:m.start()]) or _NOT_INSIDE.search(m[0]) or _NOT_INSIDE.match(text[m.end():].strip()):
+                refused = True
+            else:  # read once, then out of the way: "yes, call me first" is a yes with a request
+                requests.append(code)
+                text = text[:m.start()] + " " + text[m.end():]
+    asks_otp, sent_otp = bool(OTP_TALK.search(text)), bool(OTP_SENT.search(text))
+    text = re.sub(r"\s+", " ", OTP_TALK.sub(" ", OTP_SENT.sub(" ", text))).strip()
+    u = Understanding(yes=is_yes(text), no=bool(NEGATE_RX.search(text)), requests=requests, refused=refused, sent_otp=sent_otp)
     u.nobody_came = bool(NOBODY_CAME.search(text))
     u.day, u.slot = find_day(YESTERDAY.sub("", text), today), find_slot(text)
     if is_opt_out(text):
@@ -270,7 +288,11 @@ def understand(raw: str, today: dt.date) -> Understanding:
     elif several or u.day and u.slot or ((u.day or u.slot) and (cue or words <= 2)):
         wants.add(REATTEMPT)
     text = NOT_ONLINE.sub(" ", text)  # "no online payment, I will pay cash" is about cash, not about the order
-    keep = denies or KEEP_ORDER.search(text)
+    m = NOT_CANCELLED.search(text)
+    denies = bool(m) and not STILL_OPEN.search(text) and not OTHERS.search(text[:m.start()])
+    text = NOT_CANCELLED.sub(" ", text)  # what is left may still be a cancel: "I never refused it, cancel it now"
+    denies = denies and not NOT_WANTED.search(text)
+    keep = KEEP_ORDER.search(text)
     if not keep and NOT_ORDERED.search(text):
         wants.add(RTO)
         u.rto_reason = "customer says not ordered"
@@ -284,7 +306,7 @@ def understand(raw: str, today: dt.date) -> Understanding:
     if PREPAID_RX.search(text):
         wants.add(PREPAID)
     needs_person = HUMAN_RX.search(text) or RECEIVED_RX.search(text) and not NOT_YET.search(text)
-    who = WHO_RX.search(text)
+    who = asks_otp or WHO_RX.search(text)
     if not wants and not (needs_person or who) and (
             away or denies or u.requests or u.nobody_came or ASKS_WHEN.search(text) or not u.no and WANT_RX.search(text)):
         wants.add(REATTEMPT)
@@ -305,24 +327,35 @@ def understand(raw: str, today: dt.date) -> Understanding:
 
 
 CAME, NOBODY, NOT_RECEIVED = "came", "nobody", "not_received"  # did the promised parcel come?
-HAVE_IT = _rx("(?:i )?(?:have|got|received) (?:it|them|the parcel|my parcel|the order|my order)(?: today| already| yesterday)?|mil (?:gaya|gya|gayi|chuka)|delivered|मिल (?:गया|गयी|गई|चुका)",
-              "கிடைத்து|கிடைச்ச|வந்துடுச்சு|வந்துவிட்டது|வாங்கி|kedachi|kidaichi|vandhuduchu")
+HAVE_IT = _rx("(?:have|got|received) (?:it|them|the parcel|my parcel|the order|my order|the package)|received|delivered|(?:mil|aa) (?:gaya|gya|gayi|chuka)(?: hai| tha)?|(?:मिल|आ) (?:गया|गयी|गई|चुका)(?: है| था)?",
+              "கிடைத்துவிட்டது|கிடைத்தது|கிடைச்சிடுச்சு|கிடைச்சது|வந்துடுச்சு|வந்துவிட்டது|வாங்கிட்டேன்|வாங்கிவிட்டேன்|kedachiduchu|kidaichiduchu|vandhuduchu")
+# With these words around it, "I have it" is still a plain yes. Any other word, and a person reads it.
+AROUND = YES_WORDS | YES_FILLER | set("i we my the a parcel package order it today yesterday already now just morning afternoon evening safely well time on in this so much very "
+                                      "mera meri mujhe humko hume hamein maine humne ko aaj kal subah shaam dopahar parcel wala shukriya dhanyavaad dhanyavad dhanyawad ab abhi "
+                                      "मुझे हमें मेरा मैंने पार्सल ऑर्डर आज कल सुबह शाम को शुक्रिया भाई எனக்கு பார்சல் ஆர்டர் இன்று நேற்று".split())
 NOT_GOT = _rx(
-    r"(?:not|never|didn't|didnt|haven't|havent) (?:yet |even )?(?:get|got|gotten|receive|received|delivered|come|came|reached|arrived)|not yet|(?:nahi|nahin|nhi) (?:mila|mili|aaya|aya|pahuncha)|(?:mila|mili|aaya|aya) (?:hi )?(?:nahi|nahin|nhi)"
+    r"(?:not|never|didn't|didnt|haven't|havent|don't|dont|nobody|no one) (?:yet |even )?(?:have|get|got|gotten|receive|received|delivered|come|came|reached|arrived)|not yet|(?:nahi|nahin|nhi) (?:mila|mili|aaya|aya|pahuncha)|(?:mila|mili|aaya|aya) (?:hi )?(?:nahi|nahin|nhi)"
     "|नहीं (?:मिला|मिली|आया|पहुँचा|पहुंचा)|(?:मिला|आया) (?:ही )?नहीं", "கிடைக்க(?:வில்லை|ல|வே)|வர(?:வில்லை|ல|வே இல்லை)|kidaikkala|varala")
-MORE_TO_SAY = _rx("not|no|never|yet|but|nahi|nahin|nhi|par|lekin|broken|damaged|wrong|open|opened|empty|नहीं|पर|लेकिन|टूटा|गलत", "இல்லை|ஆனா|உடைந்|illa")
+
+
+def has_it(raw: str) -> bool:
+    """"I have it", "haan bhai mil gaya": says plainly that the parcel is there, and nothing else."""
+    text = re.sub(r"[.,!।]", " ", SMILE.sub(" ", clean(raw).lower()))
+    return bool(HAVE_IT.search(text)) and all(word in AROUND for word in HAVE_IT.sub(" ", text).split())
 
 
 def read_visit(raw: str, u: Understanding) -> str | None:
     """The answer to "Did you get it?". None when it is not clear: then a person looks at it."""
     text = clean(raw)
+    if NOT_GOT.search(text):
+        return NOBODY if u.nobody_came and not HAVE_IT.search(text) else NOT_RECEIVED
     if u.nobody_came:
         return NOBODY
-    if NOT_GOT.search(text) or u.no and len(text.split()) <= 3 or u.intent == REATTEMPT:
-        return NOT_RECEIVED
-    if (u.yes or HAVE_IT.search(text)) and "?" not in text and not MORE_TO_SAY.search(text):
+    if u.yes or has_it(raw):
         return CAME
-    return None
+    if HAVE_IT.search(text):  # "it shows delivered, I have nothing"
+        return None
+    return NOT_RECEIVED if u.no and len(text.split()) <= 3 or u.intent == REATTEMPT else None
 
 
 def is_opt_out(text: str) -> bool:

@@ -178,7 +178,7 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
           <Path data={data} />
           <h2>{title}</h2>
           <p className="lead">{detail}</p>
-          {data.visit && data.booked && <BothSides data={data} />}
+          {data.visit && data.visit !== 'closed' && data.booked && <BothSides data={data} />}
           {data.requests.length > 0 && <p className="flag calm"><Icon name="phone" /><span><b>For the rider:</b> {data.requests.map(r => REQUESTS[r]).join(', ')}.{data.booked ? ' This is in the courier’s note.' : ''}</span></p>}
           {data.nobody_came && <p className="flag"><Icon name="bell" /><span><b>The customer says nobody came.</b> The courier wrote “{REASONS[data.reason].toLowerCase()}”.{data.booked && ' The courier system has a note about it.'}</span></p>}
           <div className="actions">

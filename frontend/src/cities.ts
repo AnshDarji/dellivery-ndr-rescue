@@ -9,7 +9,7 @@ export interface CityStat {
   reasons: Record<string, number>; slots: Record<Slot, Answers>
 }
 export interface Overview {
-  orders: number; contacted: number; hours: number[]; reasons: Record<string, number>; flow: Record<string, Record<string, number>>; cities: CityStat[]
+  orders: number; contacted: number; hours: number[]; reasons: Record<string, number>; flow: Record<string, Record<string, number>>; booked: { came: number; missed: number; open: number }; cities: CityStat[]
   visits: { came: number; nobody: number; not_received: number; unclear: number; no_answer: number }; demo_answers: number
 }
 
@@ -28,8 +28,9 @@ export function total(cities: CityStat[], slot?: Slot): Answers {
 }
 
 /** The first digit of a pincode is one of eight postal zones, so any number of cities falls into eight groups. */
-export const ZONES = ['Delhi, Punjab', 'UP, Uttarakhand', 'Rajasthan, Gujarat', 'Maharashtra, MP', 'Karnataka, Andhra', 'Tamil Nadu, Kerala', 'Bengal, Assam', 'Bihar, Jharkhand']
-export const zoneOf = (c: CityStat) => c.pincode ? Number(c.pincode[0]) - 1 : -1
+export const ZONES = ['Delhi, Punjab', 'UP, Uttarakhand', 'Rajasthan, Gujarat', 'Maharashtra, MP', 'Karnataka, Andhra', 'Tamil Nadu, Kerala', 'Bengal, Assam', 'Bihar, Jharkhand', 'Pincode not known']
+/** 0 to 7, or 8 when there is no pincode we know. */
+export const zoneOf = (c: CityStat) => stateOf(c.pincode) ? Number(c.pincode![0]) - 1 : ZONES.length - 1
 
 const NAMES = 'Patna 800,Sasaram 821,Gaya 823,Muzaffarpur 842,Ranchi 834,Dhanbad 826,Jamshedpur 831,Deoghar 814,Kolkata 700,Siliguri 734,Durgapur 713,Bhubaneswar 751,Puri 752,Cuttack 753,Guwahati 781,Shillong 793,Imphal 795,Aizawl 796,Kohima 797,Gangtok 737,Agartala 799,Itanagar 791,Delhi 110,Gurugram 122,Faridabad 121,Chandigarh 160,Ludhiana 141,Amritsar 143,Jalandhar 144,Shimla 171,Manali 175,Dharamshala 176,Jammu 180,Srinagar 190,Leh 194,Lucknow 226,Kanpur 208,Varanasi 221,Prayagraj 211,Agra 282,Meerut 250,Noida 201,Bareilly 243,Gorakhpur 273,Dehradun 248,Haridwar 249,Nainital 263,Jaipur 302,Jodhpur 342,Udaipur 313,Jaisalmer 345,Bikaner 334,Kota 324,Ajmer 305,Ahmedabad 380,Surat 395,Vadodara 390,Rajkot 360,Bhuj 370,Jamnagar 361,Mumbai 400,Pune 411,Nagpur 440,Nashik 422,Kolhapur 416,Solapur 413,Panaji 403,Indore 452,Bhopal 462,Gwalior 474,Jabalpur 482,Ujjain 456,Raipur 492,Bilaspur 495,Hyderabad 500,Warangal 506,Vijayawada 520,Visakhapatnam 530,Tirupati 517,Kurnool 518,Bengaluru 560,Mysuru 570,Mangaluru 575,Hubballi 580,Belagavi 590,Kalaburagi 585,Chennai 600,Puducherry 605,Madurai 625,Coimbatore 641,Tiruchirappalli 620,Salem 636,Ooty 643,Kochi 682,Kozhikode 673,Thiruvananthapuram 695,Thrissur 680,Kannur 670,Alappuzha 688'
 const LARGE = ['110', '122', '201', '380', '400', '411', '500', '560', '600', '700'], HARD: Record<string, [Slot, number]> = {
@@ -58,7 +59,7 @@ export function sampleWeek(): Overview {
   })
   const orders = cities.reduce((n, c) => n + c.orders, 0), [asked, missed] = total(cities), weight = HOURS.reduce((a, b) => a + b)
   return {
-    orders, contacted: orders, flow: {}, demo_answers: 0, visits: { came: asked - missed, nobody: missed, not_received: 0, unclear: 0, no_answer: 0 },
+    orders, contacted: orders, flow: {}, booked: { came: 0, missed: 0, open: 0 }, demo_answers: 0, visits: { came: asked - missed, nobody: missed, not_received: 0, unclear: 0, no_answer: 0 },
     hours: Array.from({ length: 24 }, (_, h) => Math.round(orders * (HOURS[h - 9] ?? 0) / weight)), reasons: Object.fromEntries(REASONS.map(([r, share]) => [r, Math.round(orders * share)])),
     cities: cities.sort((a, b) => b.broken - a.broken || b.orders - a.orders),
   }

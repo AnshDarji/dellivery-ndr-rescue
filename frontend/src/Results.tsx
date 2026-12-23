@@ -16,13 +16,13 @@ const length = (m: number | null) => m === null ? 'none yet' : m < 1 ? '< 1 min'
 
 export function Results() {
   const [n, setN] = useState<Numbers | null>(null)
-  const [flow, setFlow] = useState<Overview['flow'] | null>(null)
+  const [river, setRiver] = useState<Overview | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
     call<Numbers>('/metrics').then(setN, e => setError(why(e)))
-    call<Overview>('/overview').then(o => setFlow(o.flow), e => setError(why(e)))
+    call<Overview>('/overview').then(setRiver, e => setError(why(e)))
   }, [])
-  if (!n || !flow) return <p className="empty">{error || 'Counting…'}</p>
+  if (!n || !river) return <p className="empty">{error || 'Counting…'}</p>
   if (!n.contacted) return <main className="wrap"><div className="pagehead"><h1>No results yet</h1></div><section className="box"><p>Numbers appear here after the first failed delivery.</p></section></main>
   const perReturn = n.rescued ? n.return_cost_avoided_at_most / n.rescued : 0
   const card = (icon: IconName, value: string, label: string, days: (number | null)[] = []) => {
@@ -41,7 +41,7 @@ export function Results() {
       <div className="pagehead"><h1>{n.rescued} of {n.contacted} failed deliveries rescued</h1>{n.rescued_percent !== null && <Ring percent={n.rescued_percent} />}</div>
       <section className="box results">
         <p className="lead">Rescued means the customer agreed to a new delivery, a fixed address or online payment, and did not tell us later that the parcel never came.</p>
-        {Object.keys(flow).length > 0 && <River flow={flow} visits={n.visits} />}
+        {Object.keys(river.flow).length > 0 && <River flow={river.flow} booked={river.booked} />}
         <div className="cards">
           {card('clock', length(n.minutes_to_resolve_median), 'usual time to fix an order', n.days.map(d => d.minutes))}
           {card('once', String(n.double_bookings), 'orders booked twice by the agent')}
@@ -113,13 +113,13 @@ function column(parts: Part[], top: number, unit: number) {
 }
 
 /** Why it failed, what the agent did, and whether the parcel then came. The wider the stream, the more orders. */
-function River({ flow, visits }: { flow: Overview['flow']; visits: Overview['visits'] }) {
+function River({ flow, booked: visits }: Pick<Overview, 'flow' | 'booked'>) {
   const all = Object.values(flow).reduce((n, led) => n + Object.values(led).reduce((a, b) => a + b, 0), 0), unit = 300 / all
   const sum = (key: string) => Object.values(flow).reduce((n, led) => n + (led[key] ?? 0), 0)
   const why = column(Object.entries(flow).map(([key, led]) => ({ key, name: REASONS[key] ?? key, n: Object.values(led).reduce((a, b) => a + b, 0) })).sort((a, b) => b.n - a.n), 40, unit)
   const led = column(LED.map(([key, name]) => ({ key, name, n: sum(key) })), 40, unit)
-  const missed = visits.nobody + visits.not_received, booked = led.find(l => l.key === 'booked')
-  const came = booked ? column([{ key: 'came', name: 'It came', n: visits.came }, { key: 'missed', name: 'It did not come', n: missed }, { key: 'open', name: 'Not known yet', n: Math.max(0, booked.n - visits.came - missed) }], 40, unit) : []
+  const booked = led.find(l => l.key === 'booked')
+  const came = booked ? column([{ key: 'came', name: 'It came', n: visits.came }, { key: 'missed', name: 'It did not come', n: visits.missed }, { key: 'open', name: 'Not known yet', n: visits.open }], 40, unit) : []
   const height = Math.max(...[why, led, came].map(c => c.length ? c.at(-1)!.y + Math.max(c.at(-1)!.height, 34) : 0)) + 14
   const band = (x: number, a: number, to: number, b: number, h: number) => { const m = (x + to) / 2; return `M${x} ${a}C${m} ${a} ${m} ${b} ${to} ${b}v${h}C${m} ${b + h} ${m} ${a + h} ${x} ${a + h}z` }
   const from = Object.fromEntries(why.map(w => [w.key, w.y])), into = Object.fromEntries(led.map(l => [l.key, l.y]))

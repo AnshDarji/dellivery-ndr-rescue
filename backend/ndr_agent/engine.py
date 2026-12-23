@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from .messages import LANGUAGES, courier_note, render
 from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
 from .understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, WHO, YES_FILLER, NO_NUMBER, PLACE, QUESTION, CAME, agrees, begins_with_yes,
-                         Address, Understanding, clean, detect_language, fix_number, read_visit, understand)
+                         Address, Understanding, clean, detect_language, fix_number, has_it, read_visit, understand)
 
 ACTIVE, DONE, HANDED_OFF, CLOSED, OPTED_OUT = "active", "done", "handed_off", "closed", "opted_out"
 
@@ -155,7 +155,11 @@ class Agent:
         if not self.ask_after or c.visit or c.state != DONE or c.outcome != REATTEMPT or c.desk_reason:
             return None
         over = dt.datetime.combine(c.day, dt.time(SLOT_OVER[c.slot]), self.clock.now().tzinfo)
-        return over if over.hour in REMINDER_HOURS else over.replace(hour=REMINDER_HOURS.start) + dt.timedelta(days=1)
+        when = max(over, self.clock.now())  # we may be late, after an outage or when a person had the chat
+        if when.hour in REMINDER_HOURS:
+            return when
+        morning = when.replace(hour=REMINDER_HOURS.start, minute=0, second=0, microsecond=0)
+        return morning if when.hour < REMINDER_HOURS.start else morning + dt.timedelta(days=1)
 
     def _visit_answer(self, c: Conversation, text: str, u: Understanding) -> None:
         c.expecting, c.visit = None, read_visit(text, u) or "unclear"
@@ -169,7 +173,7 @@ class Agent:
     def _silenced(self, c: Conversation) -> bool:
         """After STOP, in this chat or in another one about the same order, nothing more is said."""
         if c.state != OPTED_OUT and (c.ndr.contact or c.ndr.awb) in self.opted_out:
-            c.state, c.outcome, c.pending = OPTED_OUT, OPT_OUT, None
+            c.state, c.outcome, c.pending, c.desk_reason = OPTED_OUT, OPT_OUT, None, None
         return c.state == OPTED_OUT
 
     # --- routing ---
@@ -181,6 +185,8 @@ class Agent:
                 return None
             c.state, c.desk_reason = ACTIVE, "book_delivery" if c.address_saved else None  # only silence got us here
         if c.state == DONE and c.expecting == "visit":
+            return self._visit_answer(c, text, u)
+        if self.ask_after and c.state == DONE and c.outcome == REATTEMPT and has_it(text):  # before we could ask
             return self._visit_answer(c, text, u)
         if c.state == DONE:
             if _is_thanks(text, u):
@@ -195,6 +201,10 @@ class Agent:
 
         if u.sent_otp:
             self._say(c, "no_otp")
+        if u.requests and c.pending in (PREPAID, RTO):  # "yes, call me first" to a return: they want to talk before that
+            return self._hand_off(c, "customer_asked")
+        if u.refused or u.no and c.pending == REATTEMPT:
+            c.requests = []  # a "no" to a question that names them takes them back
         if new := [code for code in u.requests if code not in c.requests]:
             c.requests += new
             if c.pending == REATTEMPT and intent in (None, REATTEMPT) and not (u.no or u.day or u.slot):
@@ -417,7 +427,7 @@ class Agent:
     def settle(self, c: Conversation) -> list[str]:
         """Finish a write whose outcome was unknown. Safe to repeat, because the key is the same."""
         action = c.written
-        if c.desk_reason != "write_outcome_unknown":
+        if self._silenced(c) or c.desk_reason != "write_outcome_unknown":
             return []
         if action == REATTEMPT and not self._is_bookable(c.day, c.slot):
             c.settle_tries += 1  # too late to send again; after a few rounds a person may close it

@@ -36,10 +36,10 @@ function trouble(c: CityStat): string {
   return c.need ? `${c.need} ${c.need === 1 ? 'order needs' : 'orders need'} you` : `${number(c.orders)} failed ${c.orders === 1 ? 'delivery' : 'deliveries'}`
 }
 
-interface Waiting { id: string; city: string; pincode: string | null; brand: string; cod_amount: number; desk_reason: string | null; mode: string }
+interface Waiting { id: string; city: string; pincode: string | null; brand: string; cod_amount: number; desk_reason: string | null; mode: string; channel: string }
 const useWaiting = (query: string) => {
   const [rows, setRows] = useState<Waiting[]>([])
-  useEffect(() => { if (!sample) call<Waiting[]>(`/conversations?state=desk${query}`).then(setRows, () => {}) }, [query])
+  useEffect(() => { if (!sample) call<Waiting[]>(`/conversations?state=desk${query}`).then(all => setRows(all.filter(w => w.channel !== 'eval')), () => {}) }, [query])  // the judges' test chats are not this team's work
   return rows
 }
 const reason = (w: Waiting) => w.mode === 'human' ? 'You are handling this' : deskReason(w.desk_reason ?? '')
@@ -169,7 +169,7 @@ function Group({ title, note, cities, fold }: { title: string; note: string; cit
 function story(cities: CityStat[]): string {
   const known = SLOTS.map(s => [s, total(cities, s)] as const).filter(([, a]) => a[0] >= 20).sort((a, b) => percent(b[1]) - percent(a[1]))
   const best = known[0], worst = known.at(-1)
-  return best && worst && percent(best[1]) - percent(worst[1]) >= 10 ? `${capital(best[0])}s hold. ${capital(worst[0])}s slip.` : 'How every city is doing'
+  return best && worst && percent(best[1]) >= GOAL && percent(worst[1]) < percent(best[1]) - 10 && cities.some(c => misses(c) && weakest(c) === worst[0]) ? `${capital(best[0])}s hold. ${capital(worst[0])}s slip.` : 'How every city is doing'
 }
 
 export function CitiesPage() {
@@ -187,12 +187,12 @@ export function CitiesPage() {
       <div className="pagehead"><div><h1>{story(data.cities)}</h1><p className="lead">{answered ? `How many promised parcels really came, city by city. The goal is ${GOAL}%.` : 'After every promised delivery we ask the customer if the parcel came. The answers appear here.'}</p></div><SeeSample /></div>
       <div className="filters citybar">
         <input type="search" aria-label="Find a city or pincode" placeholder="City or pincode" value={search} onChange={e => setSearch(e.target.value)} />
-        {many && <select aria-label="Part of India" value={zone} onChange={e => setZone(Number(e.target.value))}><option value={-1}>All of India ({data.cities.length})</option>{ZONES.map((name, z) => <option key={name} value={z}>{name} ({data.cities.filter(c => zoneOf(c) === z).length})</option>)}</select>}
+        {many && <select aria-label="Part of India" value={zone} onChange={e => setZone(Number(e.target.value))}><option value={-1}>All of India ({data.cities.length})</option>{ZONES.map((name, z) => [name, z, data.cities.filter(c => zoneOf(c) === z).length] as const).filter(([, , n]) => n).map(([name, z, n]) => <option key={name} value={z}>{name} ({n})</option>)}</select>}
       </div>
       <section className="box citylist">
         {cities.length === 0 ? <p className="empty">No city matches.</p> : <Columns cities={data.cities} />}
         <Group title={`${bad.length} ${bad.length === 1 ? 'city' : 'cities'} to look at`} note={`Under ${GOAL}% at one time of the day`} cities={bad} fold={false} />
-        <Group title={`${judged.length} ${judged.length === 1 ? 'city' : 'cities'} reached the goal`} note="At every time of the day" cities={judged} fold={many && !words} />
+        <Group title={`${judged.length} ${judged.length === 1 ? 'city' : 'cities'} reached the goal`} note="At every time of the day with 5 or more answers" cities={judged} fold={many && !words} />
         <Group title={bad.length + judged.length ? `${few.length} with too few answers` : `${few.length} ${few.length === 1 ? 'city' : 'cities'}`} note="We show a percentage from 5 answers" cities={few} fold={many && !words} />
       </section>
       {data.demo_answers > 0 && <p className="small">{data.demo_answers} of the answers {data.demo_answers === 1 ? 'comes' : 'come'} from demo chats on this website.</p>}
@@ -208,6 +208,7 @@ export function CityPage({ name }: { name: string }) {
   if (!c) return <main className="wrap"><div className="pagehead"><h1>No orders from {name} yet</h1></div><a className="button" href="/cities">See all cities</a></main>
   const slot = weakest(c), bad = misses(c), best = SLOTS.filter(s => enough(c.slots[s]) && percent(c.slots[s]) >= 80).sort((a, b) => percent(c.slots[b]) - percent(c.slots[a]))[0], asked = total([c])[0]
   const advice: ReactNode = bad && best ? <p>{capital(best)}s work well in {c.name}: {c.slots[best][0] - c.slots[best][1]} of {c.slots[best][0]} came. When you change a booking, offer the {best}.</p>
+    : bad ? <p>No time of the day works well in {c.name} yet. Please check with the courier.</p>
     : c.need ? <p>{c.need === 1 ? 'One customer is' : `${c.need} customers are`} waiting for your team.</p> : <p>Nothing to do here. The agent is handling every chat.</p>
   return (
     <main className="citypage">
@@ -250,7 +251,7 @@ export function Find() {
       <Icon name="pin" /><input type="search" aria-label="Find a city, pincode or order" placeholder="Find a city, pincode or order" value={text} onChange={e => setText(e.target.value)} />
       {found && <div className="found">{none && <p>Nothing found.</p>}
         {found.cities.map(c => <a key={c.name} href={`/city/${encodeURIComponent(c.name)}`}><Town pincode={c.pincode} /><span><b>{cityName(c.name)}</b><small>{number(c.orders)} failed deliveries</small></span></a>)}
-        {found.orders.map(o => <a key={o.awb} href={o.id ? `/console/${o.id}` : `/city/${encodeURIComponent(o.city)}`}><Town pincode={o.pincode} /><span><b>Order {o.awb}</b><small>{o.brand}, {cityName(o.city)}{o.id ? '' : '. The agent has not written to them'}</small></span></a>)}</div>}
+        {found.orders.map(o => <a key={o.awb} href={o.id ? `/console/${o.id}` : `/city/${encodeURIComponent(o.city)}`}><Town pincode={o.pincode} /><span><b>Order {o.awb}</b><small>{o.brand}, {cityName(o.city)}{o.id ? '' : '. No chat yet'}</small></span></a>)}</div>}
     </div>
   )
 }

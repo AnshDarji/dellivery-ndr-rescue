@@ -254,7 +254,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             if value:
                 query = query.where(column == value)
         if city:
-            query = query.where(func.lower(func.trim(db.NdrRow.city)) == city.strip().lower())
+            query = query.where(func.lower(func.trim(db.NdrRow.city)) == ("" if city == metrics.NO_CITY else " ".join(city.split()).lower()))
         if search:
             words = search.strip()
             query = query.where(or_(*(column.icontains(words, autoescape=True) for column in (db.NdrRow.awb, db.NdrRow.city, db.NdrRow.brand, db.NdrRow.pincode))))
@@ -334,14 +334,15 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             return {"cities": [], "orders": []}
         with service.session() as s:
             ours = n.tenant_id == service.home_tenant
-            cities = s.execute(select(func.trim(n.city), func.min(n.pincode), func.count()).where(ours, n.city.istartswith(words, autoescape=True))
-                               .group_by(func.trim(n.city)).order_by(func.count().desc()).limit(5)).all()
-            orders = s.execute(select(n.awb, n.city, n.pincode, n.brand, func.max(db.ConversationRow.id)).outerjoin(
-                db.ConversationRow, (db.ConversationRow.tenant_id == n.tenant_id) & (db.ConversationRow.ndr_id == n.ndr_id) & (db.ConversationRow.channel != "eval"))
-                .where(ours, or_(n.awb.istartswith(words, autoescape=True), n.pincode == words))
-                .group_by(n.awb, n.city, n.pincode, n.brand).order_by(n.awb).limit(6)).all()
+            same_city = func.lower(func.trim(n.city))
+            cities = s.execute(select(same_city, func.min(n.pincode), func.count()).where(ours, same_city.startswith(words.lower(), autoescape=True))
+                               .group_by(same_city).order_by(func.count().desc()).limit(5)).all()
+            orders = s.scalars(select(n).where(ours, or_(n.awb.istartswith(words, autoescape=True), n.pincode == words)).order_by(n.awb).limit(6)).all()
+            chat = db.ConversationRow
+            newest = {o.ndr_id: s.scalar(select(chat.id).where(chat.tenant_id == o.tenant_id, chat.ndr_id == o.ndr_id, chat.channel != "eval")
+                                         .order_by(chat.created_at.desc()).limit(1)) for o in orders}
         return {"cities": [{"name": name.title(), "pincode": pin, "orders": count} for name, pin, count in cities],
-                "orders": [{"awb": awb, "city": city, "pincode": pin, "brand": brand, "id": chat} for awb, city, pin, brand, chat in orders]}
+                "orders": [{"awb": o.awb, "city": o.city or metrics.NO_CITY, "pincode": o.pincode, "brand": o.brand, "id": newest[o.ndr_id]} for o in orders]}
 
     @app.get("/api/metrics", dependencies=[Depends(desk)])
     def numbers():

@@ -55,6 +55,7 @@ def within_30_min(c: db.ConversationRow, n: db.NdrRow) -> bool:
     return (c.created_at - n.attempted_at).total_seconds() <= 1800
 
 
+NO_CITY = "City not given"
 SLOTS = ("morning", "afternoon", "evening")
 
 
@@ -81,7 +82,7 @@ def overview(session, tenant_id: str) -> dict:
     cities, home, reason = {}, {}, {}
     hours = [0] * 24
     for ndr_id, city, pincode, why, attempt, at in orders:
-        name = " ".join(city.split()).title()
+        name = " ".join(city.split()).title() or NO_CITY
         c = cities.setdefault(name, {"name": name, "pincodes": Counter(), "orders": 0, "second": 0, "need": 0, "rescued": 0, "broken": 0,
                                      "reasons": Counter(), "slots": {slot: [0, 0] for slot in SLOTS}})
         c["orders"] += 1
@@ -90,11 +91,14 @@ def overview(session, tenant_id: str) -> dict:
         c["reasons"][why] += 1
         hours[at.astimezone(IST).hour] += 1
         home[ndr_id], reason[ndr_id] = c, why
-    flow, by_id = {}, {}
+    flow, by_id, booked = {}, {}, {"came": 0, "missed": 0, "open": 0}
     for chat in chats:
         c = by_id[chat.id] = home[chat.ndr_id]
         flow.setdefault(reason[chat.ndr_id], Counter())[result(chat)] += 1
-        c["need"] += place(chat) == "desk" or chat.state == "done" and chat.desk_reason is not None
+        c["need"] += chat.state == "handed_off" or chat.mode == "human" or chat.state == "done" and chat.desk_reason is not None
+        if chat.outcome == "reattempt":  # each order once, by its latest answer
+            visit = chat.data.get("visit")
+            booked["came" if visit == "came" else "missed" if visit in ("nobody", "not_received") else "open"] += 1
         c["rescued"] += is_rescued(chat)
     answers = [(by_id[i], a) for i, a in answers if i in by_id]
     for c, a in answers:
@@ -105,7 +109,7 @@ def overview(session, tenant_id: str) -> dict:
     demo = {c.id for c in chats if c.channel == "web"}
     rows = [{**{k: v for k, v in c.items() if k != "pincodes"}, "pincode": c["pincodes"].most_common(1)[0][0]} for c in cities.values()]
     return {
-        "orders": len(orders), "contacted": len(chats), "hours": hours, "reasons": dict(Counter(reason.values())), "flow": flow,
+        "orders": len(orders), "contacted": len(chats), "hours": hours, "reasons": dict(Counter(reason.values())), "flow": flow, "booked": booked,
         "cities": sorted(rows, key=lambda c: (-c["broken"], -c["need"], -c["orders"], c["name"])),
         "visits": visits([a for _, a in answers], chats), "demo_answers": sum(1 for c in chats if c.id in demo and c.data.get("visit") not in (None, "asked")),
     }

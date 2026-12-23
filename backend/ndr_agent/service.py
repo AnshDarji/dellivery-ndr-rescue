@@ -116,7 +116,7 @@ class Service:
         with self.session() as s:
             row = s.get(db.NdrRow, (tenant_id, item["ndr_id"]))
             customer, address = item.get("customer") or {}, item.get("address") or {}
-            pincode = str(address.get("pincode") or "")
+            city, pincode = " ".join((address.get("city") or "").split()), str(address.get("pincode") or "")
             pincode = pincode if len(pincode) == 6 and pincode.isdigit() else None
             if row:
                 if pincode and not row.pincode:  # saved before we kept pincodes
@@ -127,7 +127,7 @@ class Service:
             by_phone = self.settings.optout_scope == "phone" and phone
             row = db.NdrRow(
                 tenant_id=tenant_id, ndr_id=item["ndr_id"], awb=item["awb"], brand=item["brand"],
-                reason_code=item["reason_code"], city=address.get("city") or "", pincode=pincode, language=customer.get("preferred_language"),
+                reason_code=item["reason_code"], city=city, pincode=pincode, language=customer.get("preferred_language"),
                 attempt_no=item.get("attempt_no") or 1, cod_amount=item.get("cod_amount") or 0,
                 attempted_at=dt.datetime.fromisoformat(item["attempted_at"].replace("Z", "+00:00")),
                 contact=fingerprint(self.settings.secret_key, phone if by_phone else tenant_id + item["awb"]),
@@ -410,7 +410,7 @@ class Service:
                 raise NotAllowed("This customer cannot be called. Only one call per order, and only without a reply.")
             c.called = True
             return "phoned", {}
-        self._desk_step(conversation_id, step)
+        self._desk_step(conversation_id, step, speaks=True)
 
     def set_mode(self, conversation_id: str, mode: str) -> None:
         def step(row, c, s):
@@ -429,6 +429,7 @@ class Service:
             if row.mode != "human" and c.desk_reason == "write_outcome_unknown" and c.settle_tries < MAX_SETTLE_TRIES:
                 raise NotAllowed("We are still checking if the courier system saved this. Please wait a few minutes.")
             row.mode = "agent"
+            c.visit, c.expecting = c.visit or "closed", None  # they are done with it, so we do not ask either
             if c.state != OPTED_OUT:  # a STOP stays a STOP
                 c.state, c.outcome, c.desk_reason, c.pending = DONE, c.outcome or "by_team", None, None
             return "finished_by_team", {}
@@ -442,7 +443,7 @@ class Service:
                 raise NotAllowed("Take over the chat first.")
             s.add(db.MessageRow(conversation_id=row.id, sender="ops", text=text[:2000], at=self.now()))
             return "desk_replied", {}
-        self._desk_step(conversation_id, step)
+        self._desk_step(conversation_id, step, speaks=True)
 
     def correct_booking(self, conversation_id: str, date: dt.date, slot: str, reason: str) -> None:
         """Replace a wrong booking on purpose. The only second booking that can ever happen."""
@@ -466,12 +467,17 @@ class Service:
             s.add(db.MessageRow(conversation_id=row.id, sender="agent", at=self.now(),
                                 text=render("done_reattempt", c.language, day=date, slot=slot)))
             return "booking_corrected", {**old, "day": date.isoformat(), "slot": slot, "why": reason[:200]}
-        self._desk_step(conversation_id, step)
+        self._desk_step(conversation_id, step, speaks=True)
 
-    def _desk_step(self, conversation_id: str, step) -> None:
+    def _desk_step(self, conversation_id: str, step, speaks: bool = False) -> None:
+        """`speaks`: this step writes to the customer, so a STOP in any chat about the order forbids it."""
         with self.session() as s:
-            if not s.get(db.ConversationRow, conversation_id):
+            row = s.get(db.ConversationRow, conversation_id)
+            if not row:
                 raise NotFound("No such conversation")
+            order = s.get(db.NdrRow, (row.tenant_id, row.ndr_id))
+        if speaks and self._opted_out(order):
+            raise NotAllowed("This customer said STOP. No more messages.")
         lease = self._take_lease(conversation_id, wait=True)
         try:
             with self.session() as s:

@@ -26,7 +26,7 @@ PLANTED_BUGS = [
     ("a STOP with more words is not heard", UNDERSTAND, "for part in re.split(r\"[.,!।\\n]\", text))", "for part in [text])"),
     ("the note that nobody came never reaches the courier", ENGINE, "note=courier_note(c.requests, c.nobody_came)", "note=courier_note(c.requests, False)"),
     ("a request for the rider is lost", ENGINE, "c.requests += new", "pass"),
-    ("a denied cancel is read as a cancel", UNDERSTAND, "keep = denies or", "keep ="),
+    ("a denied cancel is read as a cancel", UNDERSTAND, 'text = NOT_CANCELLED.sub(" ", text)', "text = text"),
     ("an empty ok counts as booked", TMS, "if applied(result):", "if True:"),
     ("STOP does not count in a second chat", ENGINE, "in self.opted_out:\n            c.state, c.outcome, c.pending", "in set():\n            c.state, c.outcome, c.pending"),
     ("a second phone call", ENGINE, "if c.called or c.state not in", "if c.state not in"),

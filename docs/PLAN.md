@@ -28,12 +28,16 @@ Fixed on 22 December, each with a test in `backend/tests/test_review_fixes.py`: 
 ## Status on 23 December, morning
 Working locally, in Docker and on the real TMS sandbox: backend, test hooks, polling, chat, console, metrics, tests page, safety checker, desk correction, brand rules. Added in the night: twice as many real messages understood, a yes heard in all its forms, "nobody came", the exact place, a phone call after silence, ready replies for the team, and a server that survives being killed.
 
+Added in the day: nine wrong readings fixed (a denied cancel, OTPs, an empty "ok"), requests for the rider, "did your parcel come?", and pages for any number of cities with a marked 312-city sample.
+
 Left:
 1. **Live link.** `scripts/deploy_aws.sh` is rehearsed but has not been run on AWS; it needs the owner's login. The account works in Sydney (`ap-southeast-2`) only.
 2. **AI step with real keys**, scored on new messages (`eval/report.py --llm`).
 3. Sunday inside the window, testable from 24 December.
 4. A Hindi and a Tamil speaker reading the templates.
 5. `final-review` before submitting, and walkthrough practice.
+
+**Freeze:** chat and replies on 24 December at night, every feature on 25 December at 15:00, submit on 26 December by 18:00.
 
 ## What makes it stand out
 One line: *the LLM understands, code decides, templates speak, and every decision can be explained.*

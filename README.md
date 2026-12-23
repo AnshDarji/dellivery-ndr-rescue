@@ -1,6 +1,6 @@
 # Dellivery NDR Rescue
 
-When a cash-on-delivery order fails, this agent messages the customer in English, Hinglish, Hindi or Tamil, agrees on a fix, and saves it in the courier system (the TMS). The desk sees every chat, why each decision was made, and can take over.
+When a cash-on-delivery order fails, this agent messages the customer in English, Hinglish, Hindi or Tamil, agrees on a fix, and saves it in the courier system (the TMS). After the promised time it asks one more thing: did your parcel come? The desk sees every chat, why each decision was made, and can take over.
 
 **The AI understands, code decides, templates speak, and every decision can be explained.**
 
@@ -12,15 +12,17 @@ When a cash-on-delivery order fails, this agent messages the customer in English
 | | |
 |---|---|
 | ![First page](docs/images/start.jpg) | ![The chat, and the courier system's own record](docs/images/chat.jpg) |
-| ![Orders that need a person](docs/images/orders.jpg) | ![What happens when the courier system fails](docs/images/tests.jpg) |
+| ![Today: every city and what to do first](docs/images/today.jpg) | ![One order: what we promised, what the customer says, the courier's record](docs/images/orders.jpg) |
+| ![The same pages with 312 cities, sample numbers](docs/images/cities.jpg) | ![What happens when the courier system fails](docs/images/tests.jpg) |
 
 ## A two-minute tour
 Each chat is the live agent on a new test order.
 1. **Break it.** On the first page, switch on "Break the courier system", start a chat, write "kal subah bhej do", then "haan". The courier system's answer gets lost twice, and its own record still shows one booking.
 2. **Say nothing.** Start again and press "Skip the wait" twice: first a reminder, then the phone rings. Press 1, then 1.
 3. **Complain.** Write "koi aaya hi nahi, main ghar pe tha". It books again, and the courier gets a note that nobody came.
-4. **See why.** "See every decision" shows what it understood and which rule decided.
-5. **Be the desk.** Sign in to the console, take over a chat, give it back. "Results" has the Friday report.
+4. **Break a promise.** Book again with "tomorrow morning, call me before coming", then press "Jump ahead" and answer "Nobody came". Press "See it as the team": both sides are next to each other, and the rider's note holds the request.
+5. **See why.** "See every decision" shows what it understood and which rule decided.
+6. **Be the desk.** "Today" shows every city, with the most urgent order on top. "See it with 312 cities" shows the same pages with invented numbers. "Results" has the Friday report.
 
 ## Run it in one command
 ```bash
@@ -49,7 +51,7 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell in the region of
 | M2 TMS client: retries, rate limit, pagination, no double booking | Done | `tms.py`, `tests/test_tms.py` |
 | M3 Conversation: 5 failure reasons, 4 languages, confirm, one reminder | Done, 351 whole chats as tests | `engine.py`, `messages.py` |
 | M4 Write-back and timeline | Done | Console, "History" and "Courier" |
-| M5 Console: filters, chat, takeover, metrics | Done, with ready replies in the customer's language | `/console` |
+| M5 Console: filters, chat, takeover, metrics | Done, with ready replies in the customer's language | `/today`, `/cities`, `/console` |
 | M6 Safety: masking, no promises, STOP | Done | `privacy.py`, `checker.py` |
 | G1 Eval on the 300 chats | Done | `docs/eval-report.md` |
 | G1 Cost per rescue | Built; no real AI cost measured yet | `/results` |
@@ -57,6 +59,9 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell in the region of
 | Bonus: Hindi and Tamil script, pincode check | Done | |
 | Bonus: call to customers who do not reply | Done in the browser: it rings, speaks and takes key presses. Not connected to a phone company | `Phone.tsx`, "Skip the wait" in the live chat |
 | Extra: the Friday report Ritu asked for, ready to send | Done | `/results` |
+| Extra: "did your parcel come?", asked once after the promised time | Done in this web chat; not in the judges' hooks | `engine.py`, `visit_due` |
+| Extra: "call before coming", "leave it with a neighbour" reach the rider | Done, read back before the yes | `messages.py`, `courier_note` |
+| Extra: pages that work for any number of cities | Done; each town is drawn from its pincode | `town.ts`, `Cities.tsx` |
 | Extra: exact place as a DIGIPIN | Done | `digipin.py` |
 | Extra: "nobody came" noted for the courier and counted | Done | `/results` |
 | AI step on Groq and Gemini | Built and tested with a stand-in; not yet run with real keys | `reader.py` |
@@ -79,11 +84,11 @@ curl -X POST $URL/api/eval/conversations/$ID/messages -H 'Content-Type: applicat
 ## AI usage log
 | Where | How AI was used | How it was checked |
 |---|---|---|
-| Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 850+ automatic tests, 23 planted bugs the tests must catch, runs on the real sandbox |
+| Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 850+ automatic tests, 26 planted bugs the tests must catch, runs on the real sandbox |
 | Reply templates | Drafted with Claude in four languages | Same fields in every language, no promise words. A native Hindi and Tamil check is still open |
 | Inside the product | Reads messages the rules do not understand, and picks from a fixed list | Sees masked text only; cannot say yes for a customer; the confirmation question catches misreadings |
 | Not used on purpose | Writing to customers, working out dates, deciding what is a yes, writing to the TMS | These must be right every time, so plain code does them |
 
 More: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`docs/build-log.md`](docs/build-log.md) (what broke) · [`docs/tms-notes.md`](docs/tms-notes.md) (how the TMS really behaves)
 
-All drawings on the site are our own, made in `frontend/src/art.ts`. Fonts: Newsreader, Wix Madefor and Anek, under the SIL Open Font License.
+All drawings on the site are our own, made in `frontend/src/art.ts` and `town.ts`. Nobody drew the towns: the pincode decides the land and the buildings. Fonts: Newsreader, Wix Madefor and Anek, under the SIL Open Font License.

@@ -2,6 +2,15 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — We stopped at "booked", and the pages stopped at seven cities
+**The promise.** Every tool we read about ends when the new delivery is booked. So did ours. Now the agent asks once, after the promised time: did you get it? A "no" goes to the top of the desk's list, next to what we promised and what the courier's record says, and it no longer counts as a rescue. Our own numbers got worse and truer.
+
+**The pictures.** Famous cities had a drawn monument, every other town a grey stone. With 30 cities the page looked half empty, and a customer in Sasaram got less than one in Mumbai. Now each town draws itself from its pincode: the first digits decide between sea, hills, desert, river and plains, the rest picks the buildings.
+
+**The numbers.** The first design showed "88%" for 7 of 8 parcels and marked the "worst hours" in orange even when every hour was the same. With fewer than 5 answers we now show the count, and hours are marked only when they clearly stand out.
+
+**A reviewer's catch:** adding a column to a table does nothing for a database that already exists. Orders saved before would have shown the "unknown city" picture for ever. The column is now added by itself, and the next sweep of the feed fills it.
+
 ## 23 Dec — "I didn't cancel the order" could send the parcel back
 Three reviewers read our build plan against the code. They found that two known bugs were worse than we thought. A customer writes "I didn't cancel the order". We read "cancel", asked "Should we send it back?", and a quick "yes" returned the parcel. And "my otp is 482913" was read as the pincode of the address.
 
