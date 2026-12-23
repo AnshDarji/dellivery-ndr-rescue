@@ -7,7 +7,7 @@ import threading
 
 import httpx
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import create_engine, select, text
 
 from ndr_agent import db, metrics
 from ndr_agent.config import Settings
@@ -306,3 +306,18 @@ def test_the_team_sees_that_nobody_came(service):
     with service.session() as s:
         assert s.get(db.ConversationRow, cid).data["nobody_came"] is True
     assert metrics.compute(service.session, service.now())["nobody_came"] == 1
+
+
+def test_no_request_ever_needs_two_database_connections(tmp_path, clock, fake):
+    """A request that holds one connection and waits for another can freeze the whole site on a busy day."""
+    fake.add_ndr("AWB9")
+    service = Service(Settings(database_url=fresh_database(tmp_path), secret_key=SECRET), clock=clock, transport=fake.transport)
+    old = service.session.kw["bind"]
+    service.session.configure(bind=create_engine(old.url, pool_size=1, max_overflow=0, pool_timeout=1))
+    chat = begin(service)
+    for message in ("tomorrow morning", "yes"):
+        service._clients.clear()  # as after a restart: the courier client must be made again
+        service.receive(chat, message)
+    service._clients.clear()
+    service.correct_booking(chat, dt.date(2026, 12, 23), "evening", "customer called")
+    assert fake.events("AWB9").count("REATTEMPT_SCHEDULED") == 2  # the agent's, and the desk's correction on purpose

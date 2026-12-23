@@ -5,6 +5,10 @@ What broke or surprised us, why, and what we changed. Newest first.
 ## 23 Dec, night — One slow courier system could stop the whole site
 100 judge chats at once, all waiting for a courier system that says "try again in a minute": our site stopped answering everybody, even its own health check. The web framework lets only 40 requests wait at the same time. Now 400 may wait, and the health check answers in 0.01 seconds during the same test. A test keeps it that way.
 
+**That fix woke up a worse bug.** An hour later we ran the crash test again: 0 of 60 chats finished. Some requests held a database connection while they waited for a second one. With 40 at a time there were always enough. With 400 they took them all, and everybody waited for everybody. After a restart on a busy day this would have frozen the live site. Now no request ever holds one connection while it asks for another. The test for it runs a whole chat with one single connection. Crash test: 60 of 60 again, in 22 seconds instead of 65.
+
+**Lesson:** after a change to speed or load, run the crash test again, not only the unit tests.
+
 **Plan B for the live link.** New AWS accounts are sometimes not allowed to use CloudFront until AWS has checked them. The launch script now notices this and goes on without it: the server gets its own certificate through Caddy. Rehearsed against a pretend AWS, and the Caddy part run for real in Docker.
 
 ## 23 Dec, night — Half of all yeses were not heard

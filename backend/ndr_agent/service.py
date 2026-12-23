@@ -97,14 +97,14 @@ class Service:
 
     def tms(self, tenant_id: str) -> TmsClient:
         """One client per key, so every caller shares that key's rate limit."""
-        with self._clients_lock:
-            if tenant_id not in self._clients:
-                with self.session() as s:
-                    key = self._vault.decrypt(s.get(db.Tenant, tenant_id).key.encode()).decode()
-                url = "https://fake" if self.settings.tms_base_url == "fake" else self.settings.tms_base_url
-                self._clients[tenant_id] = TmsClient(url, key, tenant_id, clock=self.clock, transport=self._transport,
-                                                     limiter=RateLimiter(self.clock))
-            return self._clients[tenant_id]
+        if tenant_id not in self._clients:
+            with self.session() as s:
+                key = self._vault.decrypt(s.get(db.Tenant, tenant_id).key.encode()).decode()
+            url = "https://fake" if self.settings.tms_base_url == "fake" else self.settings.tms_base_url
+            with self._clients_lock:  # two requests at once: the first one's client counts
+                self._clients.setdefault(tenant_id, TmsClient(url, key, tenant_id, clock=self.clock, transport=self._transport,
+                                                              limiter=RateLimiter(self.clock)))
+        return self._clients[tenant_id]
 
     def save_ndr(self, tenant_id: str, item: dict, group: str) -> tuple[db.NdrRow, bool]:
         """Store an NDR once. Returns the row and whether it is new."""
@@ -141,10 +141,10 @@ class Service:
 
     def start(self, row: db.NdrRow, channel: str, answers_get_lost: bool = False) -> tuple[str, list[str]]:
         conversation_id, trace = secrets.token_hex(16), []
+        agent = self._agent(row, self._opted_out(row), conversation_id, trace)
+        c = agent.start(Ndr(row.ndr_id, row.awb, row.reason_code, row.brand, row.city, row.language, row.contact))
+        c.answers_get_lost = answers_get_lost
         with self.session() as s:
-            agent = self._agent(s, row, conversation_id, trace)
-            c = agent.start(Ndr(row.ndr_id, row.awb, row.reason_code, row.brand, row.city, row.language, row.contact))
-            c.answers_get_lost = answers_get_lost
             now = self.now()
             conversation = db.ConversationRow(id=conversation_id, tenant_id=row.tenant_id, ndr_id=row.ndr_id,
                                               channel=channel, created_at=now)
@@ -223,7 +223,8 @@ class Service:
         with self.session() as s:
             conversation = s.get(db.ConversationRow, conversation_id)
             row = s.get(db.NdrRow, (conversation.tenant_id, conversation.ndr_id))
-            agent = self._agent(s, row, conversation_id, trace)
+        # From here no connection is held. A request that keeps one while it asks for another can freeze the site.
+        agent = self._agent(row, self._opted_out(row), conversation_id, trace)
         c, before = from_json(conversation.data), set(agent.opted_out)
         if c.answers_get_lost:
             agent.tms = agent.tms.losing_answers()
@@ -246,9 +247,12 @@ class Service:
                 s.get(db.MessageRow, message_id).handled = True
             s.commit()
 
-    def _agent(self, s, row: db.NdrRow, conversation_id: str, trace: list) -> Agent:
+    def _opted_out(self, row: db.NdrRow) -> set[str]:
+        with self.session() as s:
+            return {row.contact} if s.get(db.OptOutRow, row.contact) else set()
+
+    def _agent(self, row: db.NdrRow, opted_out: set[str], conversation_id: str, trace: list) -> Agent:
         rules = brand_rules(row.brand)
-        opted_out = {row.contact} if s.get(db.OptOutRow, row.contact) else set()
         private = json.loads(self._vault.decrypt(row.private.encode()))
 
         def read(text: str, today: dt.date):
@@ -436,6 +440,7 @@ class Service:
                 raise NotAllowed("There is no booking to correct.")
             n = s.scalar(select(func.count()).select_from(db.EventRow).where(
                 db.EventRow.conversation_id == row.id, db.EventRow.kind == "booking_corrected")) + 1
+            s.commit()  # gives the connection back while we wait for the courier system
             trace = []
             client = self.tms(row.tenant_id).with_log(lambda **w: self._log_write(row.id, trace, **w))
             old = {"old_day": c.day.isoformat(), "old_slot": c.slot}
