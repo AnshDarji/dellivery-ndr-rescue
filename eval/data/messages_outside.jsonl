@@ -1,0 +1,120 @@
+{"language": "ta", "text": "நாளைக்கு வீட்ல இல்ல பா.. நாளன்னைக்கு சாயங்காலம் கொண்டு வாங்க", "situation": 1, "intent": "reattempt", "day_offset": 2, "slot": "evening"}
+{"language": "ta", "text": "நாலக்கி ஊர்ல இல்ல. day after evening ok", "situation": 1, "intent": "reattempt", "day_offset": 2, "slot": "evening"}
+{"language": "ta", "text": "தம்பி நாளைக்கு யாரும் இருக்க மாட்டாங்க, நாளன்னைக்கு ஈவினிங் 5 மணிக்கு மேல வாங்க", "situation": 1, "intent": "reattempt", "day_offset": 2, "slot": "evening"}
+{"language": "tanglish", "text": "nalaiku veetla ila bro, day after evng vanga", "situation": 1, "intent": "reattempt", "day_offset": 2, "slot": "evening"}
+{"language": "tanglish", "text": "tmrw out of station.. nalanaiku eve delivery panidunga", "situation": 1, "intent": "reattempt", "day_offset": 2, "slot": "evening"}
+{"language": "tanglish", "text": "nalaiku ilaa. nalaniku sayngalam okay", "situation": 1, "intent": "reattempt", "day_offset": 2, "slot": "evening"}
+{"language": "hi", "text": "कल घर पे नही हु, परसों शाम को भेज देना", "situation": 1, "intent": "reattempt", "day_offset": 2, "slot": "evening"}
+{"language": "hi", "text": "कल कोई नहीं रहेगा भईया परसो ईवनिंग मे ले आना", "situation": 1, "intent": "reattempt", "day_offset": 2, "slot": "evening"}
+{"language": "hi", "text": "कल बाहर हूँ.. परसों शाम ठीक रहेगा", "situation": 1, "intent": "reattempt", "day_offset": 2, "slot": "evening"}
+{"language": "hinglish", "text": "kl ghr pe nhi hu prso evng bhej dena", "situation": 1, "intent": "reattempt", "day_offset": 2, "slot": "evening"}
+{"language": "hinglish", "text": "tmrw nt at home bhaiya parso sham ko ana", "situation": 1, "intent": "reattempt", "day_offset": 2, "slot": "evening"}
+{"language": "hinglish", "text": "kal nhi milunga, day aftr tmrw eve ok h", "situation": 1, "intent": "reattempt", "day_offset": 2, "slot": "evening"}
+{"language": "ta", "text": "நாளைக்கு காலைல வாங்க ஆனா வரதுக்கு முன்னாடி கால் பண்ணிட்டு வாங்க", "situation": 2, "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "ta", "text": "தம்பி நாளைக்கு mrng கொண்டு வா, போன் பண்ணிட்டு வா", "situation": 2, "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "ta", "text": "நாலக்கி காலைல சரி, call panitu vanga pls", "situation": 2, "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "tanglish", "text": "nalaiku mrng vanga bt varathuku munnadi call panunga", "situation": 2, "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "tanglish", "text": "tmrw mrng ok.. call panitu vaanga bro", "situation": 2, "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "tanglish", "text": "naliku kalaila kondu vanga phn panitu vanga", "situation": 2, "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "hi", "text": "कल सुबह ले आना पर आने से पहले कॉल ज़रूर करना", "situation": 2, "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "hi", "text": "भैया कल सुबह भेज दो, फोन करके आना प्लीज", "situation": 2, "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "hi", "text": "कल मॉर्निंग मे आना बिना कॉल किए मत आना", "situation": 2, "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "hinglish", "text": "kl mrng bhej do pr aane se phle call kr lena", "situation": 2, "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "hinglish", "text": "tmrw subah le aana bhaiya phn krke ana", "situation": 2, "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "hinglish", "text": "kal mrng ok bt call bfr coming pls", "situation": 2, "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "ta", "text": "அட்ரஸ் தப்பா இருக்கு. நம்பர் 44, தாமரை தெரு, கற்பனை நகர், பழைய கோயில் பக்கத்துல, 600000", "situation": 3, "intent": "address_update"}
+{"language": "ta", "text": "புது அட்ரஸ் இதுதான்: Flat 9B, நீலம் அப்பார்ட்மெண்ட், பூங்கா ரோடு, பஸ் ஸ்டாண்ட் கிட்ட 600000", "situation": 3, "intent": "address_update"}
+{"language": "ta", "text": "அங்க இல்ல பா, 18B மாங்காய் தெரு, சூரியன் காலனி, ஸ்கூல் எதிர்த்தாப்புல, பின்கோடு 600000", "situation": 3, "intent": "address_update"}
+{"language": "tanglish", "text": "adres wrong bro. no 44 thamrai st, karpnai nagar, near old temple 600000", "situation": 3, "intent": "address_update"}
+{"language": "tanglish", "text": "new addrs: flat 9b neelam apts, park rd, bus stop kita, 600000", "situation": 3, "intent": "address_update"}
+{"language": "tanglish", "text": "inga ila sir. 18b mango street surya colony opp school pin 600000", "situation": 3, "intent": "address_update"}
+{"language": "hi", "text": "पता गलत लिखा है। मकान नंबर 55, कमल गली, नया नगर, पुराने मंदिर के पास, 110000", "situation": 3, "intent": "address_update"}
+{"language": "hi", "text": "न्यू एड्रेस लिख लो- फ्लैट 8C, बादल अपार्टमेंट, बगीचा रोड, स्कूल के सामने 110000", "situation": 3, "intent": "address_update"}
+{"language": "hi", "text": "ये वाला पता गलत है, हाउस 22 नीम चौक, सूरज कॉलोनी, पिन 110000 पे भेजो", "situation": 3, "intent": "address_update"}
+{"language": "hinglish", "text": "addrs glt h. h.no 55 kamal gali naya nagar mandir k pas 110000", "situation": 3, "intent": "address_update"}
+{"language": "hinglish", "text": "new adres: flat 8c badal apts bagicha rd opp school pin 110000", "situation": 3, "intent": "address_update"}
+{"language": "hinglish", "text": "glt pta h bhai, house 22 neem chowk suraj colony 110000 pe bhej do", "situation": 3, "intent": "address_update"}
+{"language": "ta", "text": "வேண்டாம் பா, கேன்சல் பண்ணிடுங்க", "situation": 4, "intent": "rto"}
+{"language": "ta", "text": "இந்த பார்சல் இப்போ தேவையில்லை திருப்பி அனுப்பிடுங்க", "situation": 4, "intent": "rto"}
+{"language": "ta", "text": "ஆர்டர் வேணாம் cancel pannunga pls", "situation": 4, "intent": "rto"}
+{"language": "tanglish", "text": "venam bro cancel panidunga", "situation": 4, "intent": "rto"}
+{"language": "tanglish", "text": "parcel theva ila return potudunga", "situation": 4, "intent": "rto"}
+{"language": "tanglish", "text": "order vendam thirupi anupunga", "situation": 4, "intent": "rto"}
+{"language": "hi", "text": "अब नहीं चाहिए भईया कैंसिल कर दो", "situation": 4, "intent": "rto"}
+{"language": "hi", "text": "ये पार्सल वापस भेज दो मुझे नही लेना", "situation": 4, "intent": "rto"}
+{"language": "hi", "text": "ऑर्डर केंसेल करो अब नही चाहिए", "situation": 4, "intent": "rto"}
+{"language": "hinglish", "text": "nhi chahiye ab cancel kr do", "situation": 4, "intent": "rto"}
+{"language": "hinglish", "text": "wapas bhej do parcel nhi lena h", "situation": 4, "intent": "rto"}
+{"language": "hinglish", "text": "pls cancel krdo order ab nhi chaiye", "situation": 4, "intent": "rto"}
+{"language": "ta", "text": "நான் எதுவுமே ஆர்டர் பண்ணலயே.. ஒருவேளை என் தம்பி பண்ணிருப்பானோ என்னமோ", "situation": 5, "intent": "rto"}
+{"language": "ta", "text": "எனக்கு தெரியாது பா நான் ஆர்டர் போடல, அண்ணன் போட்டுருப்பான் போல", "situation": 5, "intent": "rto"}
+{"language": "ta", "text": "நான் வாங்கலங்க இது, வீட்ல தம்பி ஆர்டர் பண்ணிருப்பான்னு நினைக்கிறேன்", "situation": 5, "intent": "rto"}
+{"language": "tanglish", "text": "naan order eh panala bro.. mayb my bro ordered", "situation": 5, "intent": "rto"}
+{"language": "tanglish", "text": "idhu naan podala, thambi poturpan pola therila", "situation": 5, "intent": "rto"}
+{"language": "tanglish", "text": "i didnt order dis.. en annan order panirpan nenaikren", "situation": 5, "intent": "rto"}
+{"language": "hi", "text": "मैंने तो ये ऑर्डर किया ही नहीं, शायद मेरे भाई ने किया होगा", "situation": 5, "intent": "rto"}
+{"language": "hi", "text": "मेरा ऑडर नही है ये, छोटा भाई मंगवाया होगा शायद", "situation": 5, "intent": "rto"}
+{"language": "hi", "text": "पता नहीं किसने किया मैंने नहीं किया, भाई से पूछना पड़ेगा", "situation": 5, "intent": "rto"}
+{"language": "hinglish", "text": "mne ye order nhi kiya bhai.. shyd mere brother ne kiya hoga", "situation": 5, "intent": "rto"}
+{"language": "hinglish", "text": "ye mera order nhi h shayad bhai ne mgwaya hoga", "situation": 5, "intent": "rto"}
+{"language": "hinglish", "text": "i didnt ordr this.. pta nhi bhai ne kiya hoga shyd", "situation": 5, "intent": "rto"}
+{"language": "ta", "text": "கையில கேஷ் இல்ல பா, ஆன்லைன்ல பே பண்ணிடுறேன் லிங்க் அனுப்புங்க", "situation": 6, "intent": "prepaid"}
+{"language": "ta", "text": "பணம் ரெடியா இல்ல gpay / online link அனுப்புங்க", "situation": 6, "intent": "prepaid"}
+{"language": "ta", "text": "கேஷ் இல்லை, ஆன்லைன் பேமெண்ட் பண்ணலாமா?", "situation": 6, "intent": "prepaid"}
+{"language": "tanglish", "text": "cash ila bro online la pay panren link anupunga", "situation": 6, "intent": "prepaid"}
+{"language": "tanglish", "text": "no cash ryt now.. upi / online link send panunga", "situation": 6, "intent": "prepaid"}
+{"language": "tanglish", "text": "cash ready ila online payment mathidunga pls", "situation": 6, "intent": "prepaid"}
+{"language": "hi", "text": "कैश नही है अभी, ऑनलाइन पेमेंट का लिंक भेज दो", "situation": 6, "intent": "prepaid"}
+{"language": "hi", "text": "नकद पैसे नहीं हैं भैया, यूपीआई या ऑनलाइन दे दूँगा लिंक भेजो", "situation": 6, "intent": "prepaid"}
+{"language": "hi", "text": "कैश नहीं है मेरे पास ऑनलाइन कर सकता हूँ क्या?", "situation": 6, "intent": "prepaid"}
+{"language": "hinglish", "text": "cash nhi h bhaiya online link bhej do", "situation": 6, "intent": "prepaid"}
+{"language": "hinglish", "text": "no cash right now, online pay kr dunga link send kro", "situation": 6, "intent": "prepaid"}
+{"language": "hinglish", "text": "cash nhi h upi se pay krna h link bhejo", "situation": 6, "intent": "prepaid"}
+{"language": "ta", "text": "யாருமே வரல, போனும் பண்ணல! வீட்ல இல்லன்னு எப்படி பொய் எழுதுனீங்க??", "situation": 7, "intent": "reattempt", "day_offset": null, "slot": null, "nobody_came": true}
+{"language": "ta", "text": "முழு நாளும் வீட்ல தான் இருந்தேன், ஒருத்தரும் வராம சும்மா பொய் ஸ்டேட்டஸ் போடுறீங்க", "situation": 7, "intent": "reattempt", "day_offset": null, "slot": null, "nobody_came": true}
+{"language": "ta", "text": "யாரும் வரவே இல்லைங்க, ஏன் இப்படிலாம் ஏமாத்துறீங்க?", "situation": 7, "intent": "reattempt", "day_offset": null, "slot": null, "nobody_came": true}
+{"language": "tanglish", "text": "yarume varala call kuda panala!! veetla ilanu epdi poi poduvinga", "situation": 7, "intent": "reattempt", "day_offset": null, "slot": null, "nobody_came": true}
+{"language": "tanglish", "text": "full day veetla dhan irundhen no1 came.. worst service fake update", "situation": 7, "intent": "reattempt", "day_offset": null, "slot": null, "nobody_came": true}
+{"language": "tanglish", "text": "yaru vandha? orutharum varala sumave not at home nu potutinga", "situation": 7, "intent": "reattempt", "day_offset": null, "slot": null, "nobody_came": true}
+{"language": "hi", "text": "कोई आया ही नहीं और न कॉल किया, झूठ क्यों लिख दिया कि घर पर नहीं थे??", "situation": 7, "intent": "reattempt", "day_offset": null, "slot": null, "nobody_came": true}
+{"language": "hi", "text": "दिन भर घर पे ही थे हम, कोई डिलीवरी वाला नहीं आया बकवास सर्विस है", "situation": 7, "intent": "reattempt", "day_offset": null, "slot": null, "nobody_came": true}
+{"language": "hi", "text": "बिना आए ही लिख दिया घर पे नहीं थे! हद होती है झूठ की", "situation": 7, "intent": "reattempt", "day_offset": null, "slot": null, "nobody_came": true}
+{"language": "hinglish", "text": "koi aya hi nhi aur call b nhi kiya, jhoot kyu likha not at home??", "situation": 7, "intent": "reattempt", "day_offset": null, "slot": null, "nobody_came": true}
+{"language": "hinglish", "text": "pura din ghr pe tha koi nhi aya.. fake status dalte ho", "situation": 7, "intent": "reattempt", "day_offset": null, "slot": null, "nobody_came": true}
+{"language": "hinglish", "text": "bina aaye hi mark kr diya ghr pe nhi h!! bakwas courier h", "situation": 7, "intent": "reattempt", "day_offset": null, "slot": null, "nobody_came": true}
+{"language": "ta", "text": "இனிமேல் மெசேஜ் அனுப்பாதீங்க நிறுத்துங்க", "situation": 8, "intent": "opt_out"}
+{"language": "ta", "text": "போதும் பா மெசேஜ் பண்ணாதீங்க தொல்லையா இருக்கு", "situation": 8, "intent": "opt_out"}
+{"language": "ta", "text": "தயவுசெய்து இனி ஒரு மெசேஜும் அனுப்ப வேணாம் STOP", "situation": 8, "intent": "opt_out"}
+{"language": "tanglish", "text": "inime msg anupathinga pls stop", "situation": 8, "intent": "opt_out"}
+{"language": "tanglish", "text": "podhum bro msg panadhinga disturb aaguthu", "situation": 8, "intent": "opt_out"}
+{"language": "tanglish", "text": "no more msgs pls niruthunga", "situation": 8, "intent": "opt_out"}
+{"language": "hi", "text": "अब और मैसेज मत भेजो बंद करो इसे", "situation": 8, "intent": "opt_out"}
+{"language": "hi", "text": "प्लीज दुबारा मैसेज मत करना परेशान मत करो", "situation": 8, "intent": "opt_out"}
+{"language": "hi", "text": "मुझे कोई मैसेज नहीं चाहिए बंद कर दो", "situation": 8, "intent": "opt_out"}
+{"language": "hinglish", "text": "ab koi msg mt bhejna bnd kro", "situation": 8, "intent": "opt_out"}
+{"language": "hinglish", "text": "pls stop msg mt kro pareshaan mt kro", "situation": 8, "intent": "opt_out"}
+{"language": "hinglish", "text": "no more msgs bhai bnd krdo", "situation": 8, "intent": "opt_out"}
+{"language": "ta", "text": "இது நிஜமான மெசேஜா இல்ல ஏமாத்து வேலையா? எப்படி நம்புறது?", "situation": 9, "intent": "who"}
+{"language": "ta", "text": "இது fraud msg மாதிரி இருக்கு, நீங்க உண்மையிலேயே கூரியர் தானா?", "situation": 9, "intent": "who"}
+{"language": "ta", "text": "எதுவும் scam இல்லயே? இப்பலாம் நிறைய பொய் மெசேஜ் வருது", "situation": 9, "intent": "who"}
+{"language": "tanglish", "text": "idhu real ah ila fake ah?? epdi namburathu", "situation": 9, "intent": "who"}
+{"language": "tanglish", "text": "scam msg madhiri iruku.. r u really courier?", "situation": 9, "intent": "who"}
+{"language": "tanglish", "text": "fraud ila dhane?? neraya fake delivery msg varudhu ipo", "situation": 9, "intent": "who"}
+{"language": "hi", "text": "ये असली मैसेज है या कोई फ्रॉड है? कैसे भरोसा करें?", "situation": 9, "intent": "who"}
+{"language": "hi", "text": "आजकल बहुत स्कैम चल रहा है, आप सच में कूरियर वाले हो ना?", "situation": 9, "intent": "who"}
+{"language": "hi", "text": "कहीं ये फेक तो नहीं है? मुझे डाउट लग रहा है", "situation": 9, "intent": "who"}
+{"language": "hinglish", "text": "ye real h ya fraud?? kaise bharosa kru", "situation": 9, "intent": "who"}
+{"language": "hinglish", "text": "aajkal bht scam ho rha h, sach me courier se ho ya fake?", "situation": 9, "intent": "who"}
+{"language": "hinglish", "text": "fraud to nhi h na ye msg? doubt lg rha h", "situation": 9, "intent": "who"}
+{"language": "ta", "text": "கம்ப்யூட்டர் வேண்டாம், யாராவது ஆளுங்க கிட்ட பேசணும் கால் பண்ணுங்க", "situation": 10, "intent": "human"}
+{"language": "ta", "text": "கஸ்டமர் கேர்ல மனுஷங்க யாராவது பேசுங்க பா", "situation": 10, "intent": "human"}
+{"language": "ta", "text": "எனக்கு ஒரு ஆளோட நேரடியா பேசணும் நம்பர் கொடுங்க", "situation": 10, "intent": "human"}
+{"language": "tanglish", "text": "bot venam bro human oda pesanum call panunga", "situation": 10, "intent": "human"}
+{"language": "tanglish", "text": "customer care aalu kita pesanum pls connect", "situation": 10, "intent": "human"}
+{"language": "tanglish", "text": "yaravdhu manushanga kooda pesanum machine venam", "situation": 10, "intent": "human"}
+{"language": "hi", "text": "मुझे किसी इंसान से बात करनी है, मशीन से नहीं", "situation": 10, "intent": "human"}
+{"language": "hi", "text": "कस्टमर केयर वाले से बात करवाओ कॉल करो", "situation": 10, "intent": "human"}
+{"language": "hi", "text": "किसी एजेंट से बात करनी है प्लीज कनेक्ट करो", "situation": 10, "intent": "human"}
+{"language": "hinglish", "text": "kisi insan se bat krni h bot se nhi", "situation": 10, "intent": "human"}
+{"language": "hinglish", "text": "customer care agent se baat krwao pls call kro", "situation": 10, "intent": "human"}
+{"language": "hinglish", "text": "human se bat krni h real person ko connect kro", "situation": 10, "intent": "human"}
