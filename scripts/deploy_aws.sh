@@ -57,12 +57,34 @@ on_server() {
   [[ $status == Success ]]
 }
 
+restart_with_newest() {  # AWS may refuse commands on a new account; then the server loads everything itself at each start
+  local id data domain
+  id=$(server_id); domain=$(address)
+  say "AWS does not pass commands to the server. Restarting it instead; the site is away for a few minutes."
+  data=$(printf '%s\n' 'Content-Type: multipart/mixed; boundary="//"' 'MIME-Version: 1.0' '' '--//' \
+    'Content-Type: text/cloud-config; charset="us-ascii"' '' '#cloud-config' 'cloud_final_modules:' '- [scripts-user, always]' '' '--//' \
+    'Content-Type: text/x-shellscript; charset="us-ascii"' '' '#!/bin/bash' 'export HOME=/root PATH=$PATH:/snap/bin' "$load_and_start" '' '--//--' | base64 | tr -d '\r\n')
+  aws ec2 stop-instances --instance-ids "$id" >/dev/null
+  aws ec2 wait instance-stopped --instance-ids "$id"
+  aws ec2 modify-instance-attribute --instance-id "$id" --attribute userData --value "$data" \
+    || say "The new start instructions were refused; starting the server as it was."
+  aws ec2 start-instances --instance-ids "$id" >/dev/null
+  for _ in $(seq 60); do
+    if curl -fsS -m 10 "https://$domain/health" >/dev/null 2>&1; then say "Back: https://$domain (the newest code follows within a few minutes)"; return 0; fi
+    printf .; sleep 10
+  done
+  say "Not up yet. Look at: bash deploy_aws.sh status"; return 1
+}
+
 load_and_start="cd /opt/app && git pull -q --ff-only \
 && aws ssm get-parameter --region $REGION --name $PARAM --with-decryption --query Parameter.Value --output text > .env && chmod 600 .env \
 && docker compose up -d --build 2>&1 | tail -n 5 && docker image prune -f >/dev/null && curl -fsS --retry 30 --retry-delay 3 --retry-all-errors localhost:\$(grep ^PORT= .env | cut -d= -f2)/health"
 
 case ${1:-create} in
-  update) say "Loading the newest code"; on_server "$load_and_start"; exit ;;
+  update)
+    say "Loading the newest code"
+    on_server "$load_and_start" || restart_with_newest
+    exit ;;
   login)
     aws ssm get-parameter --name "$PARAM" --with-decryption --query Parameter.Value | grep '^CONSOLE_' ; exit ;;
   logs) on_server "tail -n 15 /var/log/cloud-init-output.log; cd /opt/app && docker compose logs --tail 25 app"; exit ;;
