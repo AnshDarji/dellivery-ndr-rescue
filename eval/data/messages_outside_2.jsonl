@@ -1,0 +1,60 @@
+{"language": "hinglish", "text": "thu subah rakh lo... arre nhi nhi, friday 25 dec shaam ko lana aur gate ke guard ko pakda dena", "today": "2026-12-23", "intent": "reattempt", "day_offset": 2, "slot": "evening", "requests": ["guard"]}
+{"language": "hinglish", "text": "cal ghr pr nahi hun 25 tarikh sham mein bhej do aur phn jarur krna", "today": "2026-12-23", "intent": "reattempt", "day_offset": 2, "slot": "evening", "requests": ["call_first"]}
+{"language": "tanglish", "text": "24th morning vanga... ila ila wait friday eve dhan free, 25 dec evening podunga", "today": "2026-12-23", "intent": "reattempt", "day_offset": 2, "slot": "evening"}
+{"language": "tanglish", "text": "friday evening ok, 25th ku kondu vanga.. neighbour kita kuduthudunga naan office la irupen", "today": "2026-12-23", "intent": "reattempt", "day_offset": 2, "slot": "evening", "requests": ["neighbour"]}
+{"language": "en", "text": "Make it Thursday morning—sorry no, won't be around, shift to Friday 25 Dec evening and leave with watchman", "today": "2026-12-23", "intent": "reattempt", "day_offset": 2, "slot": "evening", "requests": ["guard"]}
+{"language": "en", "text": "not at home to morrow send on fried day evening after 5", "today": "2026-12-23", "intent": "reattempt", "day_offset": 2, "slot": "evening"}
+{"language": "hinglish", "text": "to morrow morning 24 dec le aana bhaia bina cal kare mat jana", "today": "2026-12-23", "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "hinglish", "text": "thursday subah bhej do lekin aane se pahle phone kar lena aur agar main na uthau to guard ko de dena", "today": "2026-12-23", "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first", "guard"]}
+{"language": "tanglish", "text": "thursday eve... sry mrng mrng! 24th morning kondu vanga, gate la vandhu miss call kudunga", "today": "2026-12-23", "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "tanglish", "text": "tomorrow morning delivery pannunga call paneettu vanga illana security kita kudunga", "today": "2026-12-23", "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first", "guard"]}
+{"language": "en", "text": "Deliver 24 Dec morning, MUST ring my phone before arriving and don't leave it at the door", "today": "2026-12-23", "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "en", "text": "send thursday mourning call bee four coming pls", "today": "2026-12-23", "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"]}
+{"language": "hinglish", "text": "pata badalna hai- Plot 31, Neelgiri Marg, Kalpana Vihar, Pani Ki Tanki ke piche, 300000. 25 dec shaam ko bhej dena", "today": "2026-12-23", "intent": "address_update", "pincode": "300000"}
+{"language": "hinglish", "text": "flat 14A nhi 14C hai, Chandan Enclave, Nadi Road, Purana Dakghar ke samne, pin 400000 sorry pehle 900000 likh diya tha", "today": "2026-12-23", "intent": "address_update", "pincode": "400000"}
+{"language": "tanglish", "text": "door no 77, Mullai Lane, Puthu Nagar, water tank pakathula, 600000.. vara munnadi phone panunga", "today": "2026-12-23", "intent": "address_update", "pincode": "600000"}
+{"language": "tanglish", "text": "new address 19B, Sembaruthi Avenue, Eri Road... wait avenue ila Street, cinema hall opp, pin 700000", "today": "2026-12-23", "intent": "address_update", "pincode": "700000"}
+{"language": "en", "text": "Wrong address—update to House 63, Banyan Road, Cloudtop Colony, near Clock Tower, 500000, and schedule for Saturday morning", "today": "2026-12-23", "intent": "address_update", "pincode": "500000"}
+{"language": "en", "text": "please change address to flat ate bee star heights river walk opposite bakery pin code eight zero zero zero zero zero", "today": "2026-12-23", "intent": "address_update"}
+{"language": "hinglish", "text": "Wapas", "today": "2026-12-23", "intent": "rto"}
+{"language": "hinglish", "text": "friday ko bhej do... chhodo yaar rehne do, wapas bhej do aur ab msg mat krna", "today": "2026-12-23", "intent": "opt_out"}
+{"language": "tanglish", "text": "Vendam", "today": "2026-12-23", "intent": "rto"}
+{"language": "tanglish", "text": "saturday varattum nu nenachen bt ipo thevai ila, cancel panitu thirupi anupunga", "today": "2026-12-23", "intent": "rto"}
+{"language": "en", "text": "Return", "today": "2026-12-23", "intent": "rto"}
+{"language": "en", "text": "actually book for friday no weight cancel it i bought it from a local shop already", "today": "2026-12-23", "intent": "rto"}
+{"language": "hinglish", "text": "maine order nhi dala shayad bade bhai ne kiya ho, abhi cancel mat kro saturday 26 dec tak ruk jao puch ke btata hu", "today": "2026-12-23", "intent": "not_a_return"}
+{"language": "hinglish", "text": "main ne order nahi kia pata nahi bye ne kiya hoga kya", "today": "2026-12-23", "intent": "rto"}
+{"language": "tanglish", "text": "cancel panunga naan order panala... wait wait thambi dhan order potan pola, naan ketutu solren ipo return podadhinga", "today": "2026-12-23", "intent": "not_a_return"}
+{"language": "tanglish", "text": "naan podala anna poturpan, bill evlo varudhu solunga aprm saturday podlama nu solren", "today": "2026-12-23", "intent": "not_a_return"}
+{"language": "en", "text": "Return it I never placed this—hold on, might be my brother's COD order, try again Saturday afternoon instead", "today": "2026-12-23", "intent": "reattempt", "day_offset": 3, "slot": "afternoon"}
+{"language": "en", "text": "eye never order this maybe my brother dead ask him first", "today": "2026-12-23", "intent": "rto"}
+{"language": "hinglish", "text": "cash khatam h online link bhej do aur 25 dec shaam ko guard ke paas chhod dena", "today": "2026-12-23", "intent": "prepaid"}
+{"language": "hinglish", "text": "cash dunga... nhi atm khali h you pee eye link send kr do", "today": "2026-12-23", "intent": "prepaid"}
+{"language": "tanglish", "text": "Gpay?", "today": "2026-12-23", "intent": "prepaid"}
+{"language": "tanglish", "text": "kaiyila cash ila, online payment ku mathi link anupunga, aprm saturday morning delivery podunga", "today": "2026-12-23", "intent": "prepaid"}
+{"language": "en", "text": "UPI", "today": "2026-12-23", "intent": "prepaid"}
+{"language": "en", "text": "ill pay cash on friday actually know cash is short send pay meant link instead", "today": "2026-12-23", "intent": "prepaid"}
+{"language": "hinglish", "text": "koi aaya nhi jhootha update daal diya! complaint likho aur 25 dec subah bhejna call kr ke", "today": "2026-12-23", "intent": "reattempt", "day_offset": 2, "slot": "morning", "requests": ["call_first"], "nobody_came": true}
+{"language": "hinglish", "text": "koe delivery boy nahi eye aur likh diya knot at home had hai", "today": "2026-12-23", "intent": "reattempt", "day_offset": null, "slot": null, "nobody_came": true}
+{"language": "tanglish", "text": "gate la cctv iruku oruthanum varala poi status podringa! friday morning olunga anupunga call panitu", "today": "2026-12-23", "intent": "reattempt", "day_offset": 2, "slot": "morning", "requests": ["call_first"], "nobody_came": true}
+{"language": "tanglish", "text": "yaarum varama not reachable nu potutinga cancel panunga... ila vendam urgent item, 24th eve anupunga", "today": "2026-12-23", "intent": "reattempt", "day_offset": 1, "slot": "evening", "nobody_came": true}
+{"language": "en", "text": "Zero calls, nobody showed up, stop lying—log this against the rider and send it tomorrow 24 Dec morning with a phone call", "today": "2026-12-23", "intent": "reattempt", "day_offset": 1, "slot": "morning", "requests": ["call_first"], "nobody_came": true}
+{"language": "en", "text": "know body came all day why did they right not at home", "today": "2026-12-23", "intent": "reattempt", "day_offset": null, "slot": null, "nobody_came": true}
+{"language": "hinglish", "text": "Roko", "today": "2026-12-23", "intent": "opt_out"}
+{"language": "hinglish", "text": "message band karo call b mat krna mera number list se hatado", "today": "2026-12-23", "intent": "opt_out"}
+{"language": "tanglish", "text": "Niruthu", "today": "2026-12-23", "intent": "opt_out"}
+{"language": "tanglish", "text": "inime oru msg kuda anupathinga, order um cancel panidunga", "today": "2026-12-23", "intent": "opt_out"}
+{"language": "en", "text": "Unsubscribe", "today": "2026-12-23", "intent": "opt_out"}
+{"language": "en", "text": "Reschedule to Friday... actually forget it, stop texting me altogether and don't call", "today": "2026-12-23", "intent": "opt_out"}
+{"language": "hinglish", "text": "Farzi?", "today": "2026-12-23", "intent": "who"}
+{"language": "hinglish", "text": "pehle batao order kitne rupay ka h, fraud laga to address nhi dunga", "today": "2026-12-23", "intent": "who"}
+{"language": "tanglish", "text": "Nijama?", "today": "2026-12-23", "intent": "who"}
+{"language": "tanglish", "text": "idhu reel courier dhana? amt evlo nu solunga link click panna bayama iruku", "today": "2026-12-23", "intent": "who"}
+{"language": "en", "text": "Scam?", "today": "2026-12-23", "intent": "who"}
+{"language": "en", "text": "Not sharing my address till you prove this isn't phishing—confirm the amount first, then we can talk about Friday delivery", "today": "2026-12-23", "intent": "who"}
+{"language": "hinglish", "text": "Insaan", "today": "2026-12-23", "intent": "human"}
+{"language": "hinglish", "text": "computer se bat nahi karni kisi real banday ko call lagwao hindi mein baat krni hai", "today": "2026-12-23", "intent": "human"}
+{"language": "tanglish", "text": "machine vendam, tamil pesura aalu kita connect panunga call back venum", "today": "2026-12-23", "intent": "human"}
+{"language": "tanglish", "text": "ok book friday... ila puriyala yaaravathu real person call panunga please", "today": "2026-12-23", "intent": "human"}
+{"language": "en", "text": "Human", "today": "2026-12-23", "intent": "human"}
+{"language": "en", "text": "transfer to a live agent right now and stop sending otto replies", "today": "2026-12-23", "intent": "human"}

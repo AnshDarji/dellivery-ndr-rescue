@@ -26,29 +26,32 @@ TODAY = dt.date(2026, 12, 21)
 similar, reader = Similar(), Reader(Settings.load()) if "--llm" in sys.argv else None
 
 
-def second_look(text: str) -> tuple[Understanding | None, str]:
+def second_look(text: str, today: dt.date) -> tuple[Understanding | None, str]:
     """As the service does it: the AI if there is one, otherwise the most alike of our examples."""
     for _ in range(4 if reader else 0):
-        read, call = reader.read(text, TODAY)
+        read, call = reader.read(text, today)
         if call and call.answer:
             return read, "AI"
         time.sleep(15)  # free plans allow a few calls a minute
-    return similar.read(text, TODAY)[0], "example"
+    return similar.read(text, today)[0], "example"
 
 
 scores = defaultdict(Counter)
 name = next((a for a in sys.argv[1:] if not a.startswith("-")), "messages_blind")
 for line in (ROOT / f"eval/data/{name}.jsonl").open(encoding="utf-8"):
     row = json.loads(line)
-    first, by = understand(row["text"], TODAY), "rules"
+    today = dt.date.fromisoformat(row.get("today", str(TODAY)))
+    first, by = understand(row["text"], today), "rules"
     got = first
     if got.intent is None and not (got.yes or got.address.landmark or got.address.pincode or got.address.line1):
-        read, by = second_look(row["text"])
+        read, by = second_look(row["text"], today)
         got = read or got
-    offset = (got.day - TODAY).days if got.day else None
-    right = got.intent == row["intent"] and set(row.get("requests", [])) <= set(first.requests)
+    offset = (got.day - today).days if got.day else None
+    right = (got.intent != "rto" if row["intent"] == "not_a_return" else got.intent == row["intent"]) and set(row.get("requests", [])) <= set(first.requests)
     if row["intent"] == "reattempt":
         right = right and (offset, got.slot) == (row["day_offset"], row["slot"])
+    if row.get("pincode"):
+        right = right and first.address.pincode == row["pincode"]
     if row.get("nobody_came"):
         right = right and (got.nobody_came or first.nobody_came)
     result = "right" if right else "missed" if got.intent is None else "wrong"
