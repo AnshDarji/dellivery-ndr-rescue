@@ -37,7 +37,7 @@ PLANTED_BUGS = [
     ("a new key for each body allows two bookings", TMS,
      "key = idempotency_key(self.tenant, ndr_id, action + suffix)", "key = idempotency_key(self.tenant, ndr_id, action + str(body))"),
     ("STOP is not saved in the TMS", ENGINE, "self.tms.opt_out(c.ndr.ndr_id, c.ndr.awb)", "pass"),
-    ("keeps talking after STOP", ENGINE, "if not self._silenced(c):", "if True:"),
+    ("keeps talking after STOP", ENGINE, "if not self._silenced(c):\n            c.language", "if True:\n            c.language"),
     ("claims a booking when the outcome is unknown", TMS, "if applied(shipment):\n                return", "if True:\n                return"),
     ("books a slot that has passed", ENGINE,
      "if action == REATTEMPT and not self._is_bookable(c.day, c.slot):\n            return", "if False:\n            return"),
@@ -108,6 +108,12 @@ def private_data():
     return not problems, "\n".join(problems)
 
 
+def planted_bugs_fit():
+    """Quick, so it runs before every commit: each planted bug must still find the one line it changes."""
+    lost = [what for what, name, old, _ in PLANTED_BUGS if (ROOT / name).read_text(encoding="utf-8").count(old) != 1]
+    return not lost, "\n".join(f"{what}: the code it changes has moved, update PLANTED_BUGS" for what in lost)
+
+
 def planted_bugs():
     def plant(bug):
         what, name, old, new = bug
@@ -116,8 +122,6 @@ def planted_bugs():
             for folder in ("backend", "eval"):
                 shutil.copytree(ROOT / folder, copy / folder, ignore=shutil.ignore_patterns("__pycache__", "*.egg-info"))
             source = (copy / name).read_text(encoding="utf-8")
-            if source.count(old) != 1:
-                return f"{what}: the code it changes has moved, update PLANTED_BUGS"
             (copy / name).write_text(source.replace(old, new), encoding="utf-8")
             # The slow ones are left out: the ordinary tests must notice these on their own.
             quick = ("-m", "pytest", "-q", "-x", "--ignore=tests/test_checker.py", "--ignore=tests/test_hard_chats.py")
@@ -130,7 +134,7 @@ def planted_bugs():
 
 
 def main() -> int:
-    checks = [lint, tests, evals, private_data]
+    checks = [lint, tests, evals, private_data, planted_bugs_fit]
     with ThreadPoolExecutor(len(checks)) as pool:
         results = list(zip(checks, pool.map(lambda check: check(), checks), strict=True))
     if "--fast" not in sys.argv:
