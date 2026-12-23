@@ -31,7 +31,8 @@ One failure here means no release, whatever the other scores say.
 ## Known problems
 | Problem | How bad | What happens today |
 |---|---|---|
-| 5 of 105 messages are read wrongly | Medium | The question before saving shows the mistake; the customer can say no |
+| 5 of 105 messages are read wrongly. In a run we looked at one by one: 2 were asked for the day again, 2 went to a person, 1 ("I refused because the box was torn") was offered a return | Medium | None of them saves anything: a return also needs a yes |
+| Many customers on one courier key wait | Medium | The courier allows 30 calls a minute. 18 customers at once on the live site: no errors, half answered within 1.3 seconds, the slowest after 59 |
 | Free AI plans refuse many quick calls | Medium | The other AI is asked, then our own examples |
 | One server, no copy of the database | High for real use | If it stops, the site is down until it is back |
 | An update restarts the server | Low | The site is away for a minute or two |
@@ -42,7 +43,7 @@ One failure here means no release, whatever the other scores say.
 ## Not checked
 - Hindi and Tamil replies by a native speaker.
 - Sunday inside the booking window on the real TMS (possible from 24 December).
-- Speed on the live server.
+- Speed on the live server with more than 18 customers at once.
 - Real customers. All chats so far are ours.
 
 ## Before real customers
@@ -55,5 +56,5 @@ One failure here means no release, whatever the other scores say.
 ## If something goes wrong
 1. Today, "Pause the agent".
 2. Open the order. Its history shows what was understood, which yes was given and what was saved.
-3. Correct the booking with "Change the delivery time". It needs a reason and stays on record. In the TMS this is a second booking, on purpose.
+3. Correct the booking with "Change the delivery time". It needs a reason and stays on record. In the TMS this is a second booking: it cannot edit one. It is the one exception to "never twice", only a person can make it, and it has its own key and record, so it is never mixed up with a mistake of the agent.
 4. Fix it with a test that shows the mistake first, then `bash deploy_aws.sh update`.

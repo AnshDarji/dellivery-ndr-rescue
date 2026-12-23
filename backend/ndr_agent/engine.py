@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from .messages import LANGUAGES, courier_note, render
 from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
-from .understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, WHO, YES_FILLER, NO_NUMBER, PLACE, QUESTION, CAME, agrees, begins_with_yes,
+from .understand import (ABUSE, ADDRESS, ADDRESS_FINE, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, WHO, YES_FILLER, NO_NUMBER, PLACE, QUESTION, CAME, agrees, begins_with_yes,
                          Address, Understanding, clean, detect_language, fix_number, has_it, read_visit, understand)
 
 ACTIVE, DONE, HANDED_OFF, CLOSED, OPTED_OUT = "active", "done", "handed_off", "closed", "opted_out"
@@ -227,6 +227,8 @@ class Agent:
             if u.no and not (u.day or u.slot or u.nobody_came):  # "I won't be home then" rules out what was proposed
                 c.day = c.slot = None
             c.day, c.slot = u.day or c.day, u.slot or c.slot
+            if c.expecting in ("landmark", "pincode") and c.address and not ADDRESS_FINE.search(text):
+                return self._miss(c, None, repeat_question=True)  # first the rest of the new address, or the parcel goes to the old one
             return self._continue_reattempt(c)
         if intent == ADDRESS and c.address_saved:
             return self._hand_off(c, "change_after_done")

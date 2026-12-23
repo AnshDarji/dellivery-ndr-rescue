@@ -24,6 +24,7 @@ from run_eval import EVENTS  # noqa: E402
 parser = argparse.ArgumentParser()
 parser.add_argument("--url", default="http://localhost:8000")
 parser.add_argument("--chats", type=int, default=12)
+parser.add_argument("--together", type=int, default=3, help="how many customers write at once")
 args = parser.parse_args()
 settings = Settings.load()
 tms = TmsClient(settings.tms_base_url, settings.tms_api_key, "live-eval")
@@ -54,7 +55,7 @@ def play(row: dict) -> tuple[bool, str]:
 
 
 started_at, passed = time.monotonic(), 0
-with ThreadPoolExecutor(3) as pool:
+with ThreadPoolExecutor(args.together) as pool:
     for ok, line in pool.map(play, chosen):
         passed += ok
         print("PASS" if ok else "FAIL", line, flush=True)

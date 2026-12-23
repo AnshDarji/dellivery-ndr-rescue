@@ -73,6 +73,7 @@ NOT_AFTER = re.compile(r"^(?:[\u0b80-\u0bff]*|k+u) ?(?:ko |me |mein |को |म
 # "Not tomorrow, the next day": counts from the day named before it, and only if that day was turned down.
 NEXT_DAY = _rx(r"(?:the )?next day|(?:the )?day after(?: that)?(?! (?:tom|tmr|tmw|2m))|agle din|uske (?:agle din|baad (?:wale|vale) din)|(?:उसके )?अगले दिन|उसके बाद (?:वाले )?दिन",
                "adutha na+l|(?<!naalai )marunaal|அடுத்த நாள்|(?<!நாளை)(?<!நாளை )மறுநாள்")
+AFTER_THAT = re.compile(r"(?:day after that|uske (?:agle|baad (?:wale|vale)) din|उसके (?:अगले|बाद(?: वाले)?) दिन|(?:அதுக்கு|அதற்கு|adhuku|athuku) (?:அடுத்த நாள்|adutha na+l))$", re.I)
 TURNED_DOWN = _rx("not|no|can't|cant|cannot|won't|wont|busy|away|out|nahi|nahin|nhi|mat|नहीं|मत", "mudiya|vendaa?m|illa(?!na)|முடியாது|வேண்டாம்|இல்லை|மாட்டே")
 OR_ELSE = re.compile(r"(?:\bor|\bya|\billana|\bif not|\botherwise|\bwarna|या|அல்லது|இல்லனா)[ ,]*(?:on )?$|\billa ?$", re.I)
 
@@ -442,7 +443,7 @@ def _slot_at(hour: int, unit: str) -> str | None:
 def find_day(text: str, today: dt.date) -> dt.date | None:
     """One clear day, or None when there is none or several."""
     if m := _next_day(text):
-        return _day_after_the_last_one(text[:m.start()], today)
+        return _day_after_the_last_one(text[:m.start()], today, bool(AFTER_THAT.search(text[:m.end()])))
     days = set()
     for offset, rx in RELATIVE_DAYS:
         hit, text = _kept(rx, text)
@@ -471,8 +472,9 @@ def _next_day(text: str) -> re.Match | None:
     return m if m and not TURNED_DOWN.search(re.split(r"[,.;।]", text[m.end():])[0]) else None
 
 
-def _day_after_the_last_one(before: str, today: dt.date) -> dt.date | None:
-    if OR_ELSE.search(before) or not TURNED_DOWN.search(before):
+def _day_after_the_last_one(before: str, today: dt.date, clear: bool) -> dt.date | None:
+    """`clear`: "a wedding tomorrow, the day AFTER THAT" can only mean one day."""
+    if OR_ELSE.search(before) or not (clear or TURNED_DOWN.search(before)):
         return None  # "tomorrow or the next day": we ask
     named = [(n, rx) for n, rx in RELATIVE_DAYS] + [((i - today.weekday()) % 7, rx) for i, rx in enumerate(WEEKDAYS)]
     found = []
