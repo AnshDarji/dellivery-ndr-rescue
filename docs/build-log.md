@@ -10,6 +10,13 @@ What broke or surprised us, why, and what we changed. Newest first.
 ## 23 Dec — The AI said no 34 times
 The first run with real keys looked good, 86 of 105 messages right, until we read the log: Groq had refused 34 of 46 questions with a 429, because its free plan allows only a few a minute. Judges who play many chats at once would have met the same. Now the other company is asked when one gives no answer: 96 right in the same fast burst, 97 at a calm pace (`eval/report.py --llm`). With 77 right without any AI, a day when both are down is worse, not broken.
 
+## 23 Dec — "Not home tomorrow, come the day after" failed 12 out of 12
+We let another AI write 120 messages as customers would type them, and ran them once before touching anything: 90 right. One kind failed every time, in all languages: two days in one message, one of them ruled out ("kal ghar pe nahi hu, parso shaam ko aana"). Our tests had such sentences, but always with a tidy "not tomorrow, Wednesday". In 28 of the 30 failures our rules had answered too early, so the AI was never asked.
+
+What changed: each day now owns the words up to the next day, and a day with a "no" around it is dropped. One small table turns quick spellings ("kl", "nhi", "phn") into the usual ones before reading; addresses stay as typed. "Bot venam" no longer returns the parcel, "pata nahi" is no longer an address. The tests use other sentences of the same kind (`test_real_typing.py`).
+
+The same AI read our Hindi and Tamil replies. Best find: "वापसी" alone can sound like money back, in a product that must never mention refunds. We changed 70 sentences and kept our own where a yes must say exactly what will be saved.
+
 ## 23 Dec — The rule we only kept for the machine
 In the first call the client told us that somebody on the desk had offered 10% off, and the brand sent the bill. We made such a promise impossible for the agent and forgot the desk: our own console sent "10% off" without a word. Now the team's replies are checked too. The first version looked for words, and 14 of 20 new tries got past it. The better rule is about the amount: the only sum anybody may write is the one of this order. What is stopped is on record, without the words, and a sentence that may be sent is offered in the customer's language (`test_team_promises.py`).
 

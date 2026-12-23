@@ -24,8 +24,8 @@ export const WORDS: Record<string, {
     calling: 'ka call aa raha hai', answer: 'Uthayein', decline: 'Kaat dein', again: 'Phir se sunein', hangUp: 'Call khatam karein', ended: 'Call khatam', noVoice: 'Is phone mein is bhasha ki awaaz nahi hai, please padh lein.' },
   hi: { type: 'मैसेज लिखें', send: 'भेजें', stop: 'मैसेज बंद करें', booked: 'बुक हो गया', locale: 'hi-IN', times: { morning: 'सुबह', afternoon: 'दोपहर', evening: 'शाम' }, place: 'मेरी लोकेशन भेजें', findingPlace: 'जगह ढूँढ रहे हैं…',
     calling: 'का कॉल आ रहा है', answer: 'उठाएँ', decline: 'काट दें', again: 'फिर से सुनें', hangUp: 'कॉल खत्म करें', ended: 'कॉल खत्म', noVoice: 'इस फ़ोन में इस भाषा की आवाज़ नहीं है, कृपया पढ़ लें।' },
-  ta: { type: 'செய்தி', send: 'அனுப்பு', stop: 'செய்திகளை நிறுத்து', booked: 'பதிவாகியுள்ளது', locale: 'ta-IN', times: { morning: 'காலை', afternoon: 'மதியம்', evening: 'மாலை' }, place: 'என் இடத்தை அனுப்பு', findingPlace: 'இடத்தைத் தேடுகிறோம்…',
-    calling: 'அழைக்கிறது', answer: 'எடு', decline: 'துண்டி', again: 'மீண்டும் கேள்', hangUp: 'அழைப்பை முடி', ended: 'அழைப்பு முடிந்தது', noVoice: 'இந்தக் கருவியில் இந்த மொழிக்கான குரல் இல்லை, தயவுசெய்து படியுங்கள்.' },
+  ta: { type: 'மெசேஜ் எழுதுங்கள்', send: 'அனுப்பு', stop: 'செய்திகளை நிறுத்து', booked: 'பதிவாகியுள்ளது', locale: 'ta-IN', times: { morning: 'காலை', afternoon: 'மதியம்', evening: 'மாலை' }, place: 'என் இருப்பிடத்தை அனுப்பு', findingPlace: 'இடத்தைத் தேடுகிறோம்…',
+    calling: 'அழைக்கிறது', answer: 'எடு', decline: 'துண்டி', again: 'மீண்டும் சொல்லுங்கள்', hangUp: 'அழைப்பை முடி', ended: 'அழைப்பு முடிந்தது', noVoice: 'இந்தக் கருவியில் இந்த மொழிக்கான குரல் இல்லை, தயவுசெய்து படியுங்கள்.' },
 }
 
 export function Bubbles({ messages, mine, working }: { messages: Message[]; mine: 'customer' | 'desk'; working?: boolean }) {

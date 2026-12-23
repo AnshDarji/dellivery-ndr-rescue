@@ -27,6 +27,7 @@ One failure here means no release, whatever the other scores say.
 | Real chats on the live link | 26 of 26 | The same sample chats |
 | New, messy messages, with the AI | 97 of 105 right, 3 asked again, 5 wrong | We wrote them ourselves |
 | The same without any AI | 77 of 105 | |
+| Messages by an outside AI, Hindi and Tamil, first try | 90 of 120 with the AI, 79 without | The most honest number here. Written by an AI, not by customers. Now 120, after we studied them |
 | 100 customers at once | 95% answered within 3 seconds, no errors | Test machine, without the AI step |
 
 ## Known problems
@@ -43,7 +44,7 @@ One failure here means no release, whatever the other scores say.
 | The console has one shared login | High for real use | Fine for a demo, not for 40 people |
 
 ## Not checked
-- Hindi and Tamil replies by a native speaker.
+- Hindi and Tamil replies by a native speaker. A second AI has read every line and we changed 70 sentences.
 - Sunday inside the booking window on the real TMS (possible from 24 December).
 - Speed on the live server with more than 18 customers at once.
 - Real customers. All chats so far are ours.

@@ -75,6 +75,7 @@ Numbers and their limits are in [`docs/eval-report.md`](docs/eval-report.md), ma
 - 300 of 300 sample chats end correctly. They reuse a few sentences and we built our rules from them, so this proves the flow, not our understanding of real people.
 - On 105 new, messy messages the agent understood 37 the day before. Now 77 are right with our rules and examples alone, and **97 with the AI**. 5 are read wrongly, and nothing is saved without a yes.
 - We killed our own server three times during 60 chats: 60 ended with the right booking, nobody was booked twice (`eval/crash_test.py`).
+- 120 messy messages written by an outside AI, in Tamil, Hindi and both in English letters: **90 right at the first try** with our AI step, 79 without. After fixing the causes it is 120, which only shows that the fixes work (`eval/run_messages.py messages_outside`).
 - 29 trick messages in four languages, each at three moments of a chat: nothing saved, promised or told. Even an AI that is fooled completely cannot book, change or promise anything; the most it could do is stop our messages to that same customer (`tests/test_attacks.py`).
 - With 100 customers at once, 95% of answers came within 3 seconds, on our test machine without the AI step (`eval/load_test.py`).
 - A checker visits 11,264 conversation states and finds no broken safety rule.
@@ -90,7 +91,7 @@ curl -X POST $URL/api/eval/conversations/$ID/messages -H 'Content-Type: applicat
 | Where | How AI was used | How it was checked |
 |---|---|---|
 | Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 1,000+ automatic tests, 29 planted bugs the tests must catch, runs on the real sandbox |
-| Reply templates | Drafted with Claude in four languages | Same fields in every language, no promise words. A native Hindi and Tamil check is still open |
+| Reply templates | Drafted with Claude in four languages, then reviewed line by line by Gemini: 70 sentences changed | Same fields in every language, no promise words. No native Hindi or Tamil speaker has checked them yet |
 | Inside the product | Reads messages the rules do not understand, and picks from a fixed list | Sees masked text only; cannot say yes for a customer; the confirmation question catches misreadings |
 | Not used on purpose | Writing to customers, working out dates, deciding what is a yes, writing to the TMS | These must be right every time, so plain code does them |
 
