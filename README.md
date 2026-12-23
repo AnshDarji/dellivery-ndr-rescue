@@ -6,8 +6,8 @@ When a cash-on-delivery order fails, this agent messages the customer in English
 
 | | |
 |---|---|
-| Live link | *not deployed yet* |
-| Console login | *added when the link is live* |
+| Live link | https://15-134-193-137.sslip.io |
+| Console login | `ops` / `caa965b60f`, only for this demo: it holds test orders, no real people |
 
 | | |
 |---|---|

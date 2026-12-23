@@ -15,7 +15,7 @@ Half is the project: automated tests on our live link, 100 points plus up to 30 
 | Write-back and timeline | 15 | Done |
 | Ops console | 15 | Done |
 | Safety | 10 | Done |
-| Engineering: deployment, docs, tests | 15 | Tests, Docker and documents done, **no live link** |
+| Engineering: deployment, docs, tests | 15 | Done, live since 23 December |
 | Bonus | +30 | Hindi and Tamil script, pincode check and phone call built; they count only on the live link |
 
 **Test hooks, exact shapes, switched on by `EVAL_HOOKS_ENABLED`:**
@@ -31,7 +31,7 @@ Working locally, in Docker and on the real TMS sandbox: backend, test hooks, pol
 Added in the day: nine wrong readings fixed (a denied cancel, OTPs, an empty "ok"), requests for the rider, "did your parcel come?", and pages for any number of cities with a marked 312-city sample.
 
 Left:
-1. **Live link.** `scripts/deploy_aws.sh` is rehearsed but has not been run on AWS; it needs the owner's login. The account works in Sydney (`ap-southeast-2`) only.
+1. Live link: **done on 23 December**, in Sydney. AWS does not allow CloudFront on this account until it is verified, so the server has its own certificate.
 2. **AI step with real keys**, scored on new messages (`eval/report.py --llm`).
 3. Sunday inside the window, testable from 24 December.
 4. A Hindi and a Tamil speaker reading the templates.
