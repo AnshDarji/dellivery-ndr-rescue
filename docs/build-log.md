@@ -2,6 +2,18 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — An outside AI named twelve bugs in the server, and all twelve were real
+We gave it the server code and asked for bugs that it could trace line by line. Before changing anything we wrote a test for each one, and all twelve showed the bug. The worst:
+- **An old answer.** Our key makes the courier system repeat its first answer. The team had moved a booking, and a second chat still said "booked for Tuesday". We look at the order itself now.
+- **A yes to something we never said.** "Yes, tomorrow evening, leave it with the guard" booked at once, though our question did not name the guard. It is read back first now.
+- **Noon.** Saved at 11:59, our server dies and is back at 12:01: we said that we cannot come, and the parcel was booked. We look first now.
+- **A slow worker** lost its turn on a chat after five minutes, did not notice, and started again and again.
+- **A pause** while we read the new orders: some were saved and never written to.
+
+Playing these chats showed three more. "Leave it with a neighbour" was ignored, because we only knew "my" and "the". "Padosi ko mat dena" (not to the neighbour) was not understood. "No need to call" counted as a STOP.
+
+We had more than 2,400 tests, and they missed all of it. They broke one thing at a time. These bugs need two: a crash at noon, a pause in the middle, a second message in the same moment.
+
 ## 23 Dec — "Back on Sunday, so Monday" was booked for today
 An outside AI read our transcripts as the customer. On a Monday, somebody wrote "I am back on Sunday" and then "Monday morning", and we booked that same Monday. Now Monday is only today if nobody told us that they are away. After three days that do not work, a person looks for one.
 

@@ -93,6 +93,7 @@ class Service:
         self._vault = Fernet(base64.urlsafe_b64encode(hashlib.sha256(settings.secret_key.encode()).digest()))
         self._clients: dict[str, TmsClient] = {}
         self._clients_lock = threading.Lock()
+        self._open: set[int] = set()  # messages whose own request is still running
         self.home_tenant = self.tenant_for(settings.tms_api_key)
 
     def now(self) -> dt.datetime:
@@ -209,16 +210,23 @@ class Service:
                                     handled=False, client_id=client_id)
             s.add(message)
             try:
+                s.flush()
+                others = set(self._open)
+                self._open.add(message.id)
                 s.commit()
             except IntegrityError:
                 return []  # the browser sent the same message twice
             message_id = message.id
-        self.work_on(conversation_id)
+        try:
+            self.work_on(conversation_id)
+        finally:
+            self._open.discard(message_id)
         with self.session() as s:
             # Replies to this message, and to earlier ones that a crash had left unanswered until now.
+            # An earlier one that came at the same moment (`others`) gets its answer in its own request.
             return list(s.scalars(select(db.MessageRow.text).where(
                 db.MessageRow.conversation_id == conversation_id, db.MessageRow.id > message_id,
-                db.MessageRow.reply_to <= message_id).order_by(db.MessageRow.id)))
+                db.MessageRow.reply_to <= message_id, db.MessageRow.reply_to.not_in(others)).order_by(db.MessageRow.id)))
 
     def work_on(self, conversation_id: str, wait: bool = True) -> None:
         """Handle every waiting message of one conversation, then anything that is due."""
@@ -231,18 +239,20 @@ class Service:
                     row = s.get(db.ConversationRow, conversation_id)
                     waiting = s.scalars(select(db.MessageRow).where(
                         db.MessageRow.conversation_id == conversation_id, ~db.MessageRow.handled).order_by(db.MessageRow.id)).all()
-                paused = row.mode == "agent" and self.paused(row.tenant_id, row.channel)
+                paused, question = row.mode == "agent" and self.paused(row.tenant_id, row.channel), row.data.get("pending")
                 if paused:  # only a STOP is heard; the rest waits for the end of the pause or for a person
-                    waiting = [m for m in waiting if is_opt_out(m.text)]
+                    waiting = [m for m in waiting if is_opt_out(m.text, question)]
                 message = next(iter(waiting), None)
                 if message is None:
                     break
                 try:
-                    self._run(conversation_id, lease, lambda agent, c, m=message: agent.on_message(c, m.text), message.id,
-                              stop=is_opt_out(message.text))
+                    saved = self._run(conversation_id, lease, lambda agent, c, m=message: agent.on_message(c, m.text), message.id,
+                                      stop=is_opt_out(message.text, question))
                 except (ArithmeticError, AttributeError, LookupError, TypeError, ValueError, AssertionError) as e:  # a mistake in our own code
                     log.error("Our code failed on a message, a person takes over: %s", type(e).__name__)
-                    self._run(conversation_id, lease, lambda agent, c, m=message: agent.after_our_mistake(c, m.text), message.id, stop=True)
+                    saved = self._run(conversation_id, lease, lambda agent, c, m=message: agent.after_our_mistake(c, m.text), message.id, stop=True)
+                if not saved:
+                    return  # we took too long and somebody else has this chat now
             if not paused or row.desk_reason == "opt_out_not_saved":
                 self._run(conversation_id, lease, self._due_work)
         finally:
@@ -269,8 +279,8 @@ class Service:
                 return None
             time.sleep(0.1)
 
-    def _run(self, conversation_id: str, lease: str, step, message_id: int | None = None, stop: bool = False) -> None:
-        """Load the conversation, let the engine take one step, and save everything together."""
+    def _run(self, conversation_id: str, lease: str, step, message_id: int | None = None, stop: bool = False) -> bool:
+        """Load the conversation, let the engine take one step, and save everything together. False: it was no longer our turn."""
         trace = []
         with self.session() as s:
             conversation = s.get(db.ConversationRow, conversation_id)
@@ -288,8 +298,8 @@ class Service:
         with self.session() as s:
             current = s.get(db.ConversationRow, conversation_id)
             if current.lease != lease:
-                log.warning("Lost the lease on a conversation; its work will be repeated")
-                return
+                log.warning("Lost the lease on a conversation; whoever has it now repeats the work")
+                return False
             self._store(s, current, c, trace)
             for contact in agent.opted_out - before:
                 s.merge(db.OptOutRow(contact=contact, at=self.now()))
@@ -298,6 +308,7 @@ class Service:
             if message_id:
                 s.get(db.MessageRow, message_id).handled = True
             s.commit()
+        return True
 
     def _opted_out(self, row: db.NdrRow) -> set[str]:
         with self.session() as s:
@@ -401,8 +412,7 @@ class Service:
     def poll(self) -> int:
         """Read every open NDR and contact the new ones. Returns how many were contacted.
 
-        The webhook can lose events and rows move between pages while we read, so every sweep reads
-        everything and our own table decides what is new.
+        Rows move between pages while we read, so every sweep reads everything and our own tables decide what is new.
         """
         if self.paused(self.home_tenant):
             return 0  # what failed meanwhile is still new to us afterwards
@@ -420,10 +430,16 @@ class Service:
         backlog = age > dt.timedelta(hours=self.settings.auto_contact_hours)
         holdout = int(hashlib.sha256(item["ndr_id"].encode()).hexdigest(), 16) % 5 == 0
         row, new = self.save_ndr(self.home_tenant, item, "backlog" if backlog else "holdout" if holdout else "agent")
-        if not new or row.group != "agent":
+        if row.group != "agent" or backlog or not new and self._has_chat(row) or self.paused(self.home_tenant):
             return False
         self.start(row, "auto")
         return True
+
+    def _has_chat(self, row: db.NdrRow) -> bool:
+        """An order without one was saved just before a pause or a crash, and nobody has written to the customer yet."""
+        with self.session() as s:
+            return s.scalar(select(db.ConversationRow.id).where(
+                db.ConversationRow.tenant_id == row.tenant_id, db.ConversationRow.ndr_id == row.ndr_id).limit(1)) is not None
 
     def skip_the_wait(self, conversation_id: str) -> None:
         """Demo orders only: do now what would happen after a silent wait. First the reminder, then the call."""
@@ -433,7 +449,7 @@ class Service:
                 raise NotFound("No such demo chat")
         if self.paused(row.tenant_id, row.channel):
             raise NotAllowed("The team has paused the agent.")
-        lease = self._take_lease(conversation_id, wait=True)
+        lease = self._my_turn(conversation_id)
         try:
             self._run(conversation_id, lease, lambda agent, c: agent.tick(c, waited=True))
         finally:
@@ -507,8 +523,8 @@ class Service:
             # Finished, or handed over because the customer wants to change this very booking.
             if c.outcome != REATTEMPT or not (c.state == DONE or c.state == HANDED_OFF and c.desk_reason in ("change_after_done", "promise_broken")) or c.visit == "came":
                 raise NotAllowed("There is no booking to correct.")
-            n = s.scalar(select(func.count()).select_from(db.EventRow).where(
-                db.EventRow.conversation_id == row.id, db.EventRow.kind == "booking_corrected")) + 1
+            n = s.scalar(select(func.count()).select_from(db.EventRow).join(db.ConversationRow).where(  # in any chat about this order
+                db.ConversationRow.tenant_id == row.tenant_id, db.ConversationRow.ndr_id == row.ndr_id, db.EventRow.kind == "booking_corrected")) + 1
             s.commit()  # gives the connection back while we wait for the courier system
             trace = []
             client = self.tms(row.tenant_id).with_log(lambda **w: self._log_write(row.id, trace, **w))
@@ -532,10 +548,10 @@ class Service:
             if not row:
                 raise NotFound("No such conversation")
             order = s.get(db.NdrRow, (row.tenant_id, row.ndr_id))
-        if speaks and self._opted_out(order):
-            raise NotAllowed("This customer said STOP. No more messages.")
-        lease = self._take_lease(conversation_id, wait=True)
+        lease = self._my_turn(conversation_id)
         try:
+            if speaks and self._opted_out(order):  # asked last, because the STOP may come while we wait for our turn
+                raise NotAllowed("This customer said STOP. No more messages.")
             with self.session() as s:
                 row = s.get(db.ConversationRow, conversation_id)
                 c = from_json(row.data)
@@ -544,6 +560,13 @@ class Service:
                 s.commit()
         finally:
             self._free(lease)
+
+    def _my_turn(self, conversation_id: str) -> str:
+        """Like `_take_lease`, for a person who presses a button: they are told when it takes too long."""
+        lease = self._take_lease(conversation_id, wait=True)
+        if not lease:
+            raise NotAllowed("The agent is still working on this order. Please try again in a minute.")
+        return lease
 
     def _free(self, lease: str) -> None:
         with self.session() as s:

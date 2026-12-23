@@ -223,13 +223,15 @@ class Agent:
             return self._ask(c)
         if u.requests and c.pending in (PREPAID, RTO):  # "yes, call me first" to a return: they want to talk before that
             return self._hand_off(c, "customer_asked")
-        if u.refused or u.no and c.pending == REATTEMPT and intent is None:
-            c.requests = []  # a plain "no" to a question that names them takes them back; "no, on Thursday" is about the day
-        if new := [code for code in u.requests if code not in c.requests]:
-            c.requests += new
-            if c.pending == REATTEMPT and intent in (None, REATTEMPT) and not (u.no or u.day or u.slot):
-                c.pending = None  # the question has changed, so an earlier yes does not cover it
+        asked = c.requests
+        c.requests = [code for code in asked if code not in u.refused] + [code for code in u.requests if code not in asked]
+        if c.pending == REATTEMPT and (c.requests != asked or u.refused and u.no):
+            u.yes = False  # the question has changed, so their yes does not cover it yet
+            if intent in (None, REATTEMPT) and not (u.no and not u.refused or u.day or u.slot):
+                c.pending = None
                 return self._ask_confirmation(c, REATTEMPT)
+        if u.no and c.pending == REATTEMPT and intent is None:
+            c.requests = []  # a plain "no" to a question that names them takes them back; "no, on Thursday" is about the day
         if c.pending and u.yes:
             if c.pending == ADDRESS:  # "yes, and come tomorrow evening"
                 c.day, c.slot = u.day or c.day, u.slot or c.slot
@@ -479,12 +481,15 @@ class Agent:
 
     def _commit(self, c: Conversation) -> None:
         action = c.pending
-        if action == REATTEMPT and not self._is_bookable(c.day, c.slot):
-            return self._continue_reattempt(c)  # the yes came too late for that slot
+        too_late = action == REATTEMPT and not self._is_bookable(c.day, c.slot)
+        if too_late and not self.tms.is_booked(c.ndr.ndr_id, c.ndr.awb, c.day.isoformat(), c.slot):
+            return self._continue_reattempt(c)
         ndr = c.ndr
         c.pending, c.written = None, action
         try:
-            if action == REATTEMPT:
+            if too_late:  # but it stands there already: saved a moment before our server died
+                result = {}
+            elif action == REATTEMPT:
                 result = self.tms.reattempt(ndr.ndr_id, ndr.awb, c.day.isoformat(), c.slot,
                                             note=courier_note(c.requests, c.nobody_came))
             elif action == ADDRESS:
@@ -543,7 +548,10 @@ class Agent:
         if self._silenced(c) or c.desk_reason != "write_outcome_unknown":
             return []
         if action == REATTEMPT and not self._is_bookable(c.day, c.slot):
-            c.settle_tries += 1  # too late to send again; after a few rounds a person may close it
+            if self.tms.is_booked(c.ndr.ndr_id, c.ndr.awb, c.day.isoformat(), c.slot):  # it was saved. Its time is over, so we only ask later if it came
+                c.state, c.outcome, c.desk_reason = DONE, action, None
+            else:
+                c.settle_tries += 1  # too late to send again; after a few rounds a person may close it
             return []
         before, sent = copy.deepcopy(c), len(c.messages)
         c.state, c.desk_reason, c.pending = ACTIVE, None, action

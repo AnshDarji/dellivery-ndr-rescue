@@ -33,6 +33,9 @@ WEEKDAYS = [  # with the short and spoken forms; "sat baje" is seven o'clock, an
     rx("sunday|sun(?= (?:morning|afternoon|evening|ko|subah|shaam|vaanga)|$)|ravi ?[vw]aa?r|[ie]t[vw]aa?r|रविवार|इतवार|संडे", "ஞாயி|[gn]+[iy]*aa?yi[rt]"),
 ]
 NEXT_WEEKDAY = re.compile(r"(?:next|next week|coming|agle|agli|adutha|अगले|அடுத்த)(?: week)? $", re.I)  # on a Monday, "next Monday" is not today
+_NEXT_WEEK = r"next week|(?:agle|agli) (?:hafte|haftey|week)|अगले (?:हफ्ते|सप्ताह)|adutha (?:va+ra?m?|week)|அடுத்த வார[^ ]*"  # these name the week, so "Wednesday" is not this one
+IN_NEXT_WEEK = re.compile(rf"(?:{_NEXT_WEEK})(?:,| on| ke| ki| के| की| ka)? $", re.I)
+OF_NEXT_WEEK = re.compile(rf"{LETTER}*,? (?:of )?(?:{_NEXT_WEEK})", re.I)
 MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
 _NAMES = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(?:uary|ruary|ch|il|e|y|ust|t|tember|ober|ember)?"
 _SPOKEN = {"दिसंबर": "dec", "जनवरी": "jan", "டிசம்பர்": "dec", "ஜனவரி": "jan", "disambar": "dec"}
@@ -234,6 +237,8 @@ def _days_in(text: str, today: dt.date, last: Named | None = None) -> list[Named
         return "#" * len(m[0])  # read once: "day after tomorrow" also contains "tomorrow"
 
     def coming(m: re.Match, i: int) -> dt.date:
+        if IN_NEXT_WEEK.search(text[:m.start()]) or OF_NEXT_WEEK.match(text[m.end():]):
+            return today + dt.timedelta(days=7 - today.weekday() + i)
         ahead = (i - today.weekday()) % 7
         return today + dt.timedelta(days=7 if not ahead and NEXT_WEEKDAY.search(text[:m.start()]) else ahead)
 

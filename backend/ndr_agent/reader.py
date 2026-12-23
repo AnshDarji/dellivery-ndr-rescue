@@ -154,7 +154,7 @@ def to_understanding(answer: dict, today: dt.date) -> Understanding | None:
     if u.intent == REATTEMPT:
         u.slot = None if slot == "not_said" else slot
         if day in WEEKDAYS:
-            u.day = today + dt.timedelta(days=(WEEKDAYS.index(day) - today.weekday()) % 7)
+            u.day, u.by_name = today + dt.timedelta(days=(WEEKDAYS.index(day) - today.weekday()) % 7), True
         elif day != "not_said":
             u.day = today + dt.timedelta(days=DAYS.index(day) - 1)
     return u

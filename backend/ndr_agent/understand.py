@@ -9,7 +9,7 @@ of guessed at. `Understanding` is also the form in which the AI's reading arrive
 
 import datetime as dt
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .address import PLACE, Address, parse_address
 from .spelling import LETTER, clean, rx, usual
@@ -32,7 +32,7 @@ class Understanding:
     by: str = "rules"  # who read it: rules, examples or llm
     nobody_came: bool = False  # they say the courier never came or called
     requests: list[str] = field(default_factory=list)  # what the rider should know, only as our own codes
-    refused: bool = False  # "don't leave it with the guard"
+    refused: list[str] = field(default_factory=list)  # what the rider should not do: "don't leave it with the guard"
     sent_otp: bool = False  # they typed a one-time password. We never ask for one
     not_then: set = field(default_factory=set)  # days and times that do not suit
     days: int = 0  # how many different days were named
@@ -76,6 +76,7 @@ NO_CALLS = rx(
     r"(?:do not|never|stop|no need (?:to|for|of)|no need|no|without|not need(?: to| a| any)?)(?: (?:please|even|ever|me|any|more|a|to)){0,2} (?:call|calls|calling|phone|phoning|ring|ringing)(?: me| us)?(?: again| please| anymore| now| today)*(?! (?:came|received|from|yet|nahi))"
     r"|(?:call|calls|phone)(?: \w+)? mat (?:kar|kij|do|dena|lag)\w*|(?:call|phone)(?: (?:ki|karne|ka|bhi|koi)){0,3} (?:zarurat )?nahi(?: (?:chahiye|karna|karo|karein))|(?:call|phone) (?:karne )?ki zarurat nahi"
     r"|(?:कॉल|फोन)(?: [^ ]+)? मत (?:कर|कीजिए|दे)[^ ]*|(?:कॉल|फोन) (?:करने )?की जरूरत नहीं|(?:कॉल|फोन) नहीं (?:चाहिए|करना)", r"(?:call|phone|கால்|போன்)[^ ]* (?:panna |பண்ண |வர )?(?:vendam|வேண்டாம்)")
+NO_NEED = rx(r"(?:no|not) need(?!.* (?:again|anymore|any more))|zarurat nahi|जरूरत नहीं")  # "no need to call" is polite. "Do not call me" is a demand
 
 
 IN_PEACE = rx(  # "stop bothering me": a STOP too, but next to an insult the chat is closed politely
@@ -95,7 +96,7 @@ def is_opt_out(raw: str, question: str | None = None) -> bool:
     text = AUTO_REPLIES.sub(" ", usual(clean(raw)))
     if NO_MESSAGES.search(text) or IN_PEACE.search(text) and not ABUSE_RX.search(text) or not question and HOLD_ON.search(text) and _only(AROUND_STOP, HOLD_ON.sub(" ", text)):
         return True
-    if NO_CALLS.search(text) and _only(AROUND_STOP, NO_CALLS.sub(" ", text)):  # nothing but "stop calling me": they want to be left alone
+    if NO_CALLS.search(text) and not NO_NEED.search(text) and _only(AROUND_STOP, NO_CALLS.sub(" ", text)):  # nothing but "stop calling me": they want to be left alone
         return True
     # "STOP. I do not want this": one part of the message that says only stop is enough.
     return any(STOP.search(part) and _only(AROUND_STOP, STOP.sub(" ", part)) for part in re.split(r"[.,!?।\n]| - ", FRIENDLY.sub(" ", text)))
@@ -120,17 +121,19 @@ NO_MACHINE = rx(  # wants a person
     "(?:கம்ப்யூட்டர்|மெஷின்|ரோபோ|பாட்) வேண்டாம்|மனுஷங்க|ஆளோட|ஆளிடம்|ஆளுங்க கிட்ட")
 
 # --- requests for the rider. Only these three, and only as codes: the courier never gets the customer's own words, which could hold a name or a number ---
-_REFUSED_BEFORE = re.compile(  # but "if I am not there, leave it with the guard" is a request
-    r"\b(?:do not|does not|never|not|did not|without|no need|need not)(?: (?:you|ever|even|please|to|just|ask|want|wish|them|him|rider))* $|\b(?:he|she|they|rider|boy|guy|why|did)\b[^.,?!]{0,14}$", re.I)
+_DO_NOT = re.compile(  # but "if I am not there, leave it with the guard" is a request
+    r"\b(?:do not|does not|never|not|did not|without|no need|need not)(?: (?:you|ever|even|please|to|just|ask|want|wish|them|him|rider))* $", re.I)
+_A_STORY = re.compile(r"\b(?:he|she|they|rider|boy|guy|why|did)\b[^.,?!]{0,14}$", re.I)  # "the boy did not call me": neither a wish nor a refusal
 WITHOUT = rx("bina|बिना")  # "do not come without a call" asks for one
-_REFUSED_INSIDE = rx("nahi|mat|na|not|vendam|diya|diye|kiya|gaya|tha|नहीं|मत|दिया|किया|था|last time", "வேண்டாம்|வில்லை")  # refused, or already past
+_NOT = "nahi|mat|not|vendam|diya|diye|kiya|gaya|tha|नहीं|मत|दिया|किया|था|last time"  # refused, or already past
+_REFUSED_INSIDE, _REFUSED_AFTER = rx(rf"na|ना|{_NOT}", "வேண்டாம்|வில்லை"), rx(_NOT, "வேண்டாம்|வில்லை")  # "de do na" at the end is a "please"
 _DO = r"(?: (?:ek baar )?(?:kar|karna|karke|karo|kijiye|karein|dena|do|dijiye|dijiyega|dein|jaana|jana)(?: (?:lena|dena|do|dijiye|dijiyega|jaana|jana))?)?"
 _DO_HI = r"(?: (?:कर|करना|करके|करो|कीजिए|करें|देना|दो|दीजिए|दें|जाना)(?: (?:लेना|देना|दो|दीजिए|जाना))?)?"
 _ONCE = r"(?:ek baar |ek |zaroor |hi )?"
 _ARRIVE = r"(?:you |the rider |he )?(?:come|comes|coming|reach|reaches|reaching|arrive|arrives|arriving|are|get|deliver|delivering|delivery|start|starting|here|there|near)(?: here| there| home| the gate| gate(?: \d+)?| down| near)?"
 _WHO = r"(?: (?:bhaiya|bhai|sahab|saab|ji|uncle|aunty|aunti|anna|akka|wale|wala|वाले|अंकल|आंटी|भैया|साहब|जी))?"
-_GIVE = r"(?:de|chhod|chod|rakh|pakda|thama|dedo|dedena|dena|dijiye|saunp)"
-_GIVE_HI = r"(?:दे|छोड़|छोड|रख|दीजिए|देना)"
+_GIVE = r"(?:(?:mat|na|nahi) )?(?:de|chh?odna|rakhna|chhod|chod|rakh|pakda|thama|dedo|dedena|dena|dijiye|saunp)"
+_GIVE_HI = r"(?:(?:मत|ना|न|नहीं) )?(?:दे|छोडना|रखना|छोड|रख|दीजिए|देना)"
 REQUESTS = {
     CALL_FIRST: rx(
         rf"(?:please )?(?:ask (?:the |your )?(?:rider|boy|driver|delivery boy|delivery guy) to )?(?:call|phone|ring|contact)(?: me| us)?(?: once| up)?(?: (?:first|\d+ min\w* (?:before|earlier)(?: {_ARRIVE})?|before(?: (?:coming|delivery|\d+ min\w*|{_ARRIVE}))?|(?:when|once|after|as soon as) {_ARRIVE}|on (?:arrival|reaching|coming)(?: (?:the )?gate(?: \d+)?)?|from (?:the )?gate(?: \d+)?))"
@@ -149,7 +152,7 @@ REQUESTS = {
         "(?:கால்|போன்) பண்ணிட்டு (?:வா|வர|கொண்டு)[^ ]*(?: வா[^ ]*)?|கூப்பிட்டு வா[^ ]*|"
         "(?:வர்?ற?(?:துக்கு|வதற்கு|ும்போது|ும் ?போது|ப்ப|ும்)|வருவதற்கு|வரும்)[^ ]* ?(?:முன்[^ ]* )?(?:ஒரு )?(?:கால்|போன்|அழை|கூப்பிடு)[^ ]*(?: பண்ணு[^ ]*)?|வந்த?(?:ா|தும்|துட்டு|துடன்|வுடன்|ததும்|ுட்டு)[^ ]* (?:ஒரு )?(?:கால்|போன்|கூப்பிடு)[^ ]*(?: பண்ணு[^ ]*)?"),
     NEIGHBOUR: rx(
-        r"(?:leave|give|drop|hand|keep|deliver)(?: it| this| the parcel| the order| parcel)?(?: over)? (?:with|to|at)(?: my| the| our)? (?:next door )?neighbou?r(?:s|'s)?(?: place| house)?"
+        r"(?:leave|give|drop|hand|keep|deliver)(?: it| this| the parcel| the order| parcel)?(?: over)? (?:with|to|at)(?: my| the| our| a| any| some)? (?:next door )?neighbou?r(?:s|'s)?(?: place| house)?"
         r"|(?:leave|give|drop|hand|keep|deliver)(?: it| this| the parcel| parcel)?(?: over)? (?:with|to|at)(?: my| the| our)?(?: \w+)? next door"
         r"|(?:leave|give|drop|keep)(?: it| the parcel| parcel)? next door|(?:my |the )?neighbou?rs? (?:will|can) (?:receive|take|collect)(?: it| the parcel)?"
         rf"|(?:padosi|pados|padosan|padoshi|bagal wale|bagal wali|bagal)(?: ke| ki| mein| me| wale)*(?: \w+)?{_WHO}(?: ghar)? ?(?:ko|ke paas|ke yahan?|ke ghar|mein|me)? ?{_GIVE}{_DO}"
@@ -157,7 +160,7 @@ REQUESTS = {
         r"(?:neighbou?r|pak+a(?:th|dh|t)+u ve+t+\w*|pak+a(?:th|dh|t)+u ve+(?:du|d)\w*)(?: (?:kitta|la))? k[ou]du\w*(?: vendam)?|"
         "(?:பக்கத்து|அண்டை) வீ[^ ]*(?: [^ ]+)?(?: கிட்ட)? (?:கொடு|குடு)[^ ]*(?: வேண்டாம்)?"),
     GUARD: rx(
-        r"(?:leave|give|drop|hand|keep|deliver)(?: it| this| the parcel| the order| parcel)?(?: over)? (?:with|to|at|near)(?: my| the| our)? (?:security(?: guard| desk| gate)?|guard|watchman)"
+        r"(?:leave|give|drop|hand|keep|deliver)(?: it| this| the parcel| the order| parcel)?(?: over)? (?:with|to|at|near)(?: my| the| our| a| any)? (?:security(?: guard| desk| gate)?|guard|watchman)"
         r"|(?:the )?(?:security(?: guard)?|guard|watchman) (?:will|can) (?:receive|take|collect)(?: it| the parcel)?"
         rf"|(?:security|guard|watchman|chowkidar)(?: guard| gate)?{_WHO} (?:ko|ke paas|par|pe) {_GIVE}{_DO}"
         rf"|(?:गार्ड|सिक्योरिटी|चौकीदार|वॉचमैन){_WHO} (?:को|के पास|पर) {_GIVE_HI}{_DO_HI}",
@@ -387,17 +390,22 @@ def _understand(raw: str, today: dt.date, question: str | None) -> Understanding
         return Understanding(intent=OPT_OUT, day=also.day, slot=also.slot, also_wants=bool(asks) and not NOT_WANTED.search(rest))
 
     u, text = Understanding(sent_otp=bool(OTP_SENT.search(text))), IN_PEACE.sub(" ", text)
-    asks_otp = bool(OTP_TALK.search(text))
+    asks_otp, told = bool(OTP_TALK.search(text)), False
     for code, pattern in REQUESTS.items():
         if m := pattern.search(text):
-            if _REFUSED_BEFORE.search(text[:m.start()]) or _REFUSED_INSIDE.search(m[0]) and not WITHOUT.match(m[0]) or _REFUSED_INSIDE.match(text[m.end():].strip()):
-                u.refused = True
-                text = text[:m.start()] + " " + _REFUSED_INSIDE.sub(" ", text[m.end():].strip(), count=1)
+            before, after = text[:m.start()], text[m.end():].strip()
+            if _A_STORY.search(before):
+                told, text = True, before + " " + _REFUSED_AFTER.sub(" ", after, count=1)
+            elif _DO_NOT.search(before) or _REFUSED_INSIDE.search(m[0]) and not WITHOUT.match(m[0]) or _REFUSED_AFTER.match(after):
+                u.refused.append(code)
+                text = _DO_NOT.sub(" ", before) + " " + _REFUSED_AFTER.sub(" ", after, count=1)
             else:  # "yes, call me first" is a yes with a request
                 u.requests.append(code)
-                text = text[:m.start()] + " " + text[m.end():]
+                text = before + " " + text[m.end():]
             written = pattern.sub(" ", written, count=1)
-    no_calls, text = NO_CALLS.search(text), CALL_TIMES.sub(" ", text)
+    if NO_CALLS.search(text):
+        u.refused.append(CALL_FIRST)
+    text = CALL_TIMES.sub(" ", text)
     text, written = (re.sub(r"\s+", " ", OTP_TALK.sub(" ", OTP_SENT.sub(" ", t))).strip() for t in (text, written))
     u.yes = is_yes(text, question)
     u.nobody_came = bool(NOBODY_CAME.search(text))
@@ -459,7 +467,7 @@ def _understand(raw: str, today: dt.date, question: str | None) -> Understanding
     if not wants and (u.address.landmark or len(PLACE.findall(said)) > 1):  # "near the metro station", "village ..., post ..., district ..."
         wants.add(ADDRESS)
     if not wants and not (needs_person or who) and (
-            away or keeps or comes_home or when.refused or no_calls or u.requests or u.refused or u.nobody_came or u.any_time or NOT_GOT.search(said) or NOT_NOW.search(said) or u.asks_when or u.somebody_there or ANOTHER_DAY.search(said) or AGAIN.search(said)
+            away or keeps or comes_home or when.refused or u.requests or u.refused or told or u.nobody_came or u.any_time or NOT_GOT.search(said) or NOT_NOW.search(said) or u.asks_when or u.somebody_there or ANOTHER_DAY.search(said) or AGAIN.search(said)
             or WANTS_IT.search(left)
             or JUST_BRING_IT.search(left) and not NEGATE.search(left) or not u.no and WANT.search(said)):
         wants.add(REATTEMPT)
@@ -530,13 +538,11 @@ def with_second_opinion(u: Understanding, ai: Understanding | None, text: str = 
         return u
     if ai.intent in (OPT_OUT, RTO) and u.intent and not u.refuses:
         return u  # silence and a return need a word from the customer that says so
-    if u.day and re.search(r"\d", text):  # digits are hidden from the AI, so it cannot know the date
-        ai.day = u.day
-    ai.day, ai.slot = ai.day or u.day, ai.slot or u.slot
-    ai.address, ai.requests, ai.refused, ai.nobody_came = u.address, u.requests, u.refused, ai.nobody_came or u.nobody_came
-    ai.yes, ai.no, ai.sent_otp = False, u.no and ai.intent == u.intent, u.sent_otp  # only the customer's own words can be a yes
-    ai.not_then, ai.any_time = u.not_then - {ai.day, ai.slot}, u.any_time
-    return ai
+    digits = u.day and re.search(r"\d", text)  # digits are hidden from the AI, so it cannot know the date
+    day, slot = u.day if digits else ai.day or u.day, ai.slot or u.slot
+    return replace(u, intent=ai.intent, rto_reason=ai.rto_reason, day=day, slot=slot, by=ai.by, by_name=(u if day == u.day else ai).by_name,
+                   nobody_came=ai.nobody_came or u.nobody_came, too_far=u.too_far and not day, not_then=u.not_then - {day, slot},
+                   yes=False, no=u.no and ai.intent == u.intent)  # only the customer's own words can be a yes
 
 
 # --- language ---

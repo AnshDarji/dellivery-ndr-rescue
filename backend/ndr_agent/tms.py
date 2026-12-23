@@ -77,6 +77,9 @@ def idempotency_key(tenant: str, ndr_id: str, action: str) -> str:
     return "ndr-" + hashlib.sha256("\x1f".join((tenant, ndr_id, action)).encode()).hexdigest()[:40]
 
 
+REPLAYED = "_replayed"  # marks the stored answer to a key that was used before
+
+
 class LosesAnswers:
     """Demo only: the courier system really saves each write, but its first answers never reach us."""
 
@@ -149,12 +152,18 @@ class TmsClient:
     # --- writes ---
     def reattempt(self, ndr_id: str, awb: str, date: str, slot: str, correction: int = 0, note: str = "customer chat") -> dict:
         """`correction` is only for a desk agent deliberately replacing a wrong booking: it gets its own key."""
-        def applied(s):
-            # Match date and slot too: someone else's booking must not be reported as ours.
-            booked = str(s.get("next_attempt"))
-            return s.get("status") == "REATTEMPT_SCHEDULED" and date in booked and slot in booked
-        return self._write(ndr_id, awb, "reattempt", {"date": date, "slot": slot, "note": note}, applied,
+        return self._write(ndr_id, awb, "reattempt", {"date": date, "slot": slot, "note": note}, lambda s: _this_booking(s, date, slot),
                            lambda s: _other_booking(s, date, slot), f"#ops-{correction}" if correction else "")
+
+    def is_booked(self, ndr_id: str, awb: str, date: str, slot: str) -> bool:
+        """For a booking that cannot be sent again because its time is over: was it saved? False when we cannot look."""
+        try:
+            saved = _this_booking(self.shipment(awb), date, slot)
+        except TmsError:
+            return False
+        if saved:
+            self.log(key=idempotency_key(self.tenant, ndr_id, "reattempt"), action="reattempt", status="confirmed")
+        return saved
 
     def update_address(self, ndr_id: str, awb: str, address: dict) -> dict:
         def applied(s):
@@ -193,9 +202,10 @@ class TmsClient:
             if applied(shipment):
                 return shipment
             raise
-        if applied(result):
+        if applied(result) and not result.get(REPLAYED):
             return result
-        shipment = self._look(awb)  # "ok" is not proof: the reply or the shipment has to show the change
+        # "Ok" is not proof, and the answer to a repeated key is an old one: somebody may have changed the order since.
+        shipment = self._look(awb)
         if applied(shipment):
             return shipment
         # A repeated key returns the first result, whatever we ask for now, so another booking may stand there.
@@ -234,7 +244,7 @@ class TmsClient:
                 except ValueError:
                     body = None
                 if status < 300 and isinstance(body, dict):
-                    return body
+                    return body | {REPLAYED: True} if resp.headers.get("Idempotent-Replay") == "true" else body
                 code = _error_code(body)
                 if status == 409 and code == "OPTED_OUT":
                     raise TmsOptedOut(code, status)
@@ -250,6 +260,12 @@ class TmsClient:
                 break
             again(code)
         raise TmsUnavailable(code, status)
+
+
+def _this_booking(shipment: dict, date: str, slot: str) -> bool:
+    """Date and slot must match too: someone else's booking must not be reported as ours."""
+    booked = str(shipment.get("next_attempt"))
+    return shipment.get("status") == "REATTEMPT_SCHEDULED" and date in booked and slot in booked
 
 
 def _same(a, b) -> bool:

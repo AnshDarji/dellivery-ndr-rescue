@@ -6,7 +6,7 @@ import logging
 import re
 from pathlib import Path
 
-from .spelling import SPELLINGS
+from .spelling import LETTER, SPELLINGS
 
 HERE = Path(__file__).parent
 NAMES = {word for line in (HERE / "names.txt").read_text(encoding="utf-8").splitlines() if not line.startswith("#") for word in line.split()}
@@ -15,9 +15,10 @@ KNOWN = set(re.findall(r"[a-z']+", " ".join([*SPELLINGS, *SPELLINGS.values(), (H
     | set("i yes no ok okay stop sir madam cod otp upi gpay paytm phonepe tv id pin sunday monday tuesday wednesday thursday friday saturday january february march april may june july august september october november december "
           "jan feb mar apr jun jul aug sep oct nov dec sun mon tue wed thu fri sat wife husband brother sister mother father son daughter mom dad office home".split())
 
+WORD = re.compile(f"{LETTER}+")
 PLACE_WORDS = (r"nagar|colony|road|street|marg|lane|gali|sector|block|phase|layout|apartments?|society|tower|villa|chowk"
-               r"|vihar|puram|नगर|कॉलोनी|रोड|मार्ग|गली|सेक्टर|நகர்|தெரு|சாலை")
-# "nine eight, double seven": four number words in a row are a phone number or a code, not "one or two days".
+               r"|vihar|puram|enclave|residency|heights|gardens?|cross|mohalla|estate|complex|plaza|arcade|palace|bh?avan|bhawan|niwas|nivas|sadan|kunj|bagh|ganj|village|नगर|कॉलोनी|रोड|मार्ग|गली|सेक्टर|நகர்|தெரு|சாலை")
+# "nine eight, double seven" or "nine eight seven and six five": four number words in a row are a phone number or a code, not "one or two days".
 _DIGIT = (r"(?:\d+|zero|oh|one|two|three|four|five|six|seven|eight|nine|double|triple|shunya|ek|do|teen|cha+r|pa+nch|chh?e|chhah|saa?t|aa?th|nau"
           r"|ten|eleven|twelve|\w+teen|twenty|thirty|fou?rty|fifty|sixty|seventy|eighty|ninety|hundred"
           r"|(?:bees|tees|das|pachaas|pachas|saath|sattar|assi|nabbe|\w+(?:rah|dah|lah|ees|tis|lis|van|pan|sath|ttar|aasi|asi|anve|nave|anbe))"  # Hindi 10 to 99, by their endings
@@ -26,7 +27,7 @@ _DIGIT = (r"(?:\d+|zero|oh|one|two|three|four|five|six|seven|eight|nine|double|t
           r"|शून्य|एक|दो|तीन|चार|पांच|पाँच|छह|छः|छे|सात|आठ|नौ|डबल|onnu|rendu|moonu|naalu|anju|aaru|ezhu|ettu|ombodhu|ombathu"
           r"|பூஜ்யம்|ஒன்று|ஒண்ணு|இரண்டு|ரெண்டு|மூன்று|மூணு|நான்கு|நாலு|ஐந்து|அஞ்சு|ஆறு|ஏழு|எட்டு|ஒன்பது)")
 _MASKS = [
-    (re.compile(rf"(?<!\w){_DIGIT}(?:[\s,.-]+{_DIGIT}){{3,}}(?!\w)", re.I), "[NUM]"),
+    (re.compile(rf"(?<!\w){_DIGIT}(?:[\s,.-]+(?:(?:and|aur|then|phir|और) )?{_DIGIT}){{3,}}(?!\w)", re.I), "[NUM]"),
     (re.compile(r"\S+@\S+|\S+(?: dot \S+)* at (?:the rate )?\S+ dot \S+", re.I), "[EMAIL]"),  # also "amit@okaxis", an account for payments
     (re.compile(r"https?://\S+"), "[LINK]"),
     (re.compile(r"digi ?pin\S*(?:\s+[\w-]+)?", re.I), "[PLACE]"),
@@ -39,10 +40,15 @@ _MASKS = [
 
 
 def mask(text: str, private: list[str] = ()) -> str:
-    """Hide names, numbers, places and links. `private` holds what we know about this customer."""
-    for phrase in private:
-        for word in re.findall(r"[^\s,]{3,}", phrase or ""):
-            text = re.sub(re.escape(word), "[PRIVATE]", text, flags=re.I)
+    """Hide names, numbers, places and links. `private`: this customer's name, then their address."""
+    name, address = ([word for word in WORD.findall((phrase or "").lower()) if len(word) > 2] for phrase in [*private, "", ""][:2])
+
+    def hide(m: re.Match) -> str:
+        """Also with an ending, "Priyaji". But "Anu" is not in "anuppunga", and "main" is Hindi for "I", not a road."""
+        word = m[0].lower()
+        theirs = any(part in word if len(part) > 4 else word.startswith(part) for part in name + address)
+        return "[PRIVATE]" if theirs and (word in name or word not in KNOWN) else m[0]
+    text = WORD.sub(hide, text)
     for pattern, label in _MASKS:
         text = pattern.sub(label, text)
     return _hide_names(text)
