@@ -19,7 +19,8 @@ from ndr_agent.privacy import mask  # noqa: E402
 from ndr_agent.reader import QUESTION, Call, Reader, to_understanding  # noqa: E402
 from ndr_agent.similar import Similar  # noqa: E402
 from ndr_agent.address import holds_address  # noqa: E402
-from ndr_agent.understand import Understanding, is_twisted, understand, with_second_opinion  # noqa: E402
+from ndr_agent.understand import REATTEMPT, RTO, Understanding, is_twisted, understand, with_second_opinion  # noqa: E402
+from ndr_agent.yes import is_no  # noqa: E402
 
 FILE = ROOT / "eval/data/ai_answers.jsonl"
 
@@ -62,9 +63,11 @@ class SecondReader:
         return self.similar.read(text, today)[0] if guess else None
 
 
-def read_alone(text: str, today: dt.date, second: SecondReader) -> Understanding:
-    """One message, read as the engine does it, without a chat around it."""
+def read_alone(text: str, today: dt.date, second: SecondReader, first_answer: bool = False) -> Understanding:
+    """One message, read as the engine does it. `first_answer`: written as the reply to "Do you still want it?", so a bare yes or no means something."""
     u = understand(text, today)
+    if first_answer and u.intent is None and (u.yes or is_no(text)):
+        u.intent = REATTEMPT if u.yes else RTO
     if u.yes or u.address.landmark or u.address.pincode:
         return u
     unclear = u.intent is None

@@ -10,7 +10,7 @@ flowchart LR
     API[api.py<br/>chat, console, test hooks]
     Service[service.py<br/>save, lease, retry]
     Engine[engine.py<br/>decides]
-    Rules[understand.py<br/>rules read first]
+    Rules[understand.py, when.py, yes.py<br/>rules read first]
     Reader[reader.py<br/>AI reads the rest]
     Similar[similar.py<br/>our examples, if no AI]
     Words[messages.py<br/>fixed templates]
@@ -31,7 +31,7 @@ flowchart LR
 ## The life of one message
 1. The message is saved as "not handled".
 2. A worker takes a **lease** on the conversation, so two never work on it at once.
-3. Rules read it. If they cannot, or if the message is long or changes its mind, the AI reads a **masked** copy and picks a meaning from a fixed list. For such a message the AI says what is wanted, the rules add dates and requests for the rider. A STOP, a yes, money and an address are never the AI's to decide. Without a key, or when the AI fails, `similar.py` looks for the most alike of about 500 examples on our own server.
+3. Rules read it, in layers. If they cannot, or if the customer changes their mind, names several days or writes a lot, the AI reads a **masked** copy and picks a meaning from a fixed list. For such a message the AI says what is wanted, the rules add dates and requests for the rider. A STOP, a yes, money and an address are never the AI's to decide. Without a key, or when the AI fails, `similar.py` looks for the most alike of about 500 examples on our own server.
 4. The engine decides. Before any write it asks a question that states exactly what will be saved.
 5. After a clear yes, the TMS client writes with a fixed **idempotency key**.
 6. The new state, the replies, the steps and "handled" are saved in **one transaction**.
@@ -50,9 +50,16 @@ The TMS gives the same answer to a repeated `Idempotency-Key` and books again fo
 ## The pause switch
 On a bad day one person can stop the agent for all our orders: no messages, calls or bookings. Customers' messages wait in the table and are handled when the pause ends, or a person takes the chat over. STOP is always handled. A write that has started is finished, because breaking it off would leave us not knowing if it was saved. On the public test site a pause ends after 15 minutes, and the judges' test chats go on.
 
+## How the rules read a message
+Most mistakes came from finding a word and not asking what it belongs to: "stop the return" became a STOP, "no need to call" a refusal. So:
+1. `spelling.py` turns quick typing into the usual words: "nalaikku", "naalaki" → "naalai"; "varadheenga" → "vara vendam". Only for reading, an address stays as typed.
+2. `understand.py` works in layers, and each one takes out what it understood. After "no need to call" is taken out, no "no" is left that could turn down the parcel.
+3. `when.py` gives every day and time a verdict from the words around it: wanted, refused, past or just a fact ("I am back on Thursday"). One day left is the answer; several, and we ask.
+4. `address.py` finds house, landmark and pincode. `yes.py` decides what is a clear yes.
+
 ## What counts as a yes
 A wrong yes books a delivery nobody wanted, so this is plain code, never the AI.
-- A clear yes-word and nothing else: "haan ji", "perfect", "👍".
+- A clear yes-word and nothing else that matters: "haan ji", "perfect", "👍". What does not matter depends on the question: "ok, send it" agrees to a delivery, but after "Shall we send it back?" we ask once more.
 - Or a yes that repeats exactly what we asked: "Yes, please send it back." Another day, time or address, a "but" or a question mark, and it is not a yes: we ask again.
 
 ## When nobody replies
@@ -81,7 +88,7 @@ One reminder after 30 minutes. An hour later the team gets the order, and the ag
 | `llm_calls` | Model, tokens, rupees, time |
 
 ## Privacy
-- Before an AI call we mask names, numbers, places, links and what we know about this customer. While an address is being given, the AI is not used at all.
+- Before an AI call we hide names (a list of 900 common Indian names, and every word with a capital letter that we do not know), numbers, also spoken ones, places, links and what we know about this customer. While an address is being given, or when somebody describes their home, the AI is not used at all.
 - Logs pass a filter that removes long numbers and keys. The console shows two digits of the phone.
 - **Limit:** masking free text is never perfect. Google may use text sent to Gemini's free tier to improve its products, so a real rollout needs the paid tier.
 

@@ -36,7 +36,7 @@ SPELLINGS = {
     "wednesday": "weds wensday wednsday wedensday wednesdy wendesday when's_day wens_day", "thursday": "thur thurs thrusday thursdy",
     "friday": "firday fridy fried_day", "saturday": "satur satrday saterday satday", "o'clock": "o_clock oclock",
     # English
-    "you": "u", "your": "ur", "are": "r", "please": "pls plz plss plzz pleas plis pl", "before": "b4 bfr befor bee_four be_four", "after": "aftr", "but": "bt",
+    "you": "u", "your": "ur", "are": "r", "of course": "ofcourse offcourse ofc", "please": "pls plz plss plzz pleas plis pl", "before": "b4 bfr befor bee_four be_four", "after": "aftr", "but": "bt",
     "message": "msg msgs messages mesage messge mssg massage massages sms text texts", "stop": "stopp stoppp sttop stpo stp", "messaging": "msging msgng mesaging", "received": "recieved recived recvd", "nobody": "no_one no1 noone no_body",
     "no": "nope nah noo", "not": "nt", "call": "cal", "parcel": "parcl percel parsel", "order": "ordr oder", "delivery": "delivry delivary dilivery delevery",
     "cancel": "cancle cancal cansel cancell", "return": "retrun retun", "address": "adress adres addrs addres adrs", "want to": "wanna", "going to": "gonna",
@@ -79,6 +79,8 @@ PATTERNS = [
     (rx("il+a+[iy]?(?:nga|ng)?"), "illa"),
     (rx("a+ma+(?:m|nga|anga)?"), "aama"),
     (rx("va+ng(?:a|ka|o)"), "vaanga"),
+    (rx("", "anup(?!p)"), "anupp"),
+    (rx("k[ou]+da?(?:th|dh)u"), "vendam"),  # "vara koodathu": must not come
     (rx(r"(var|anup+|pan+|kudu?k+|kodu?k+|sol+|sei?y+|niru(?:th|dh)+)aa?(?:dh|th|d)[aei]*(?:nga|nge|ng|nka)?"), lambda m: _VERB[m[1][:3].lower()] + " vendam"),
     (rx("(var|pan|panna|vara|anup|sol)[aeln]*?(?:ala+i?|ale|avil+a+i?|ave(?: il+a+i?)?)"), lambda m: {"v": "varala", "p": "pannala", "a": "anuppala", "s": "sollala"}[m[1][0].lower()]),
     (rx("ma(?:a+t+|t{2})(?:en|e|om|anga|aanga)"), "maatten"),

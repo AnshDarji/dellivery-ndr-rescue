@@ -26,19 +26,29 @@ A chat passes only if the TMS ends up exactly right: the right write, once, with
 | redirect | 18 of 18 |
 | no_promise | 17 of 17 |
 
-## New, messy messages: 97 of 105
-Read by our rules, then the AI for what they miss. "Asked again" is safe. "Wrong" costs the customer an extra message, because nothing is saved without a yes.
-
-**How fair is this?** We wrote these 105 messages after improving the agent and ran them once: 66 were right. The agent we had the day before got 37. After that first run we fixed a few day names and tuned the matcher on its own examples, so the score above is a little flattered. On the 291 messages we did study it gets 288, which says little.
+## New messages, first try: 92 of 120
+Two AI writers who had seen neither our code nor our rules wrote 120 messages like a normal week's inbox. We ran them **once** with our rules and our own examples, without the AI: its free daily limit was used up. "Asked again" is safe. "Wrong" costs the customer an extra message, because nothing is saved without a yes.
 
 | | Right | Asked again | Wrong |
 |---|---|---|---|
-| all | 97 | 3 | 5 |
-| en | 27 | 1 | 2 |
-| hinglish | 27 | 2 | 1 |
-| hi | 18 | 0 | 2 |
-| ta | 15 | 0 | 0 |
-| tanglish | 10 | 0 | 0 |
+| all | 92 | 9 | 19 |
+| en | 20 | 2 | 8 |
+| hinglish | 26 | 1 | 3 |
+| hi | 20 | 1 | 3 |
+| ta | 15 | 0 | 3 |
+| tanglish | 11 | 5 | 2 |
+
+**Every set we have, and what became of it.** Only the first try says something about messages we have never seen. "Today" shows that the causes were fixed, no more than that. No real customer has written to us yet.
+
+| Written by | First try | Today, without AI |
+|---|---|---|
+| Two AI writers who saw nothing of our project, asked for a normal week's inbox | 92 of 120 | 120 |
+| Four AI reviewers told to attack us. They wrote these before they saw our rules | 322 of 435 | 432 |
+| An outside AI, asked to write as customers type | 90 of 120 (with AI) | 120 |
+| The same AI, asked for much harder ones | 36 of 60 (with AI) | 52 |
+| We wrote them ourselves after improving the agent | 66 of 105 | 85 |
+
+First tries can be repeated with the code of the commit in `eval/data/first_try.json`.
 
 ## Failing TMS: 100 customers, 30% of calls fail
 Half of the failures lose the answer after the write went through. The simple agent retries without an idempotency key.
@@ -50,7 +60,7 @@ Half of the failures lose the answer after the write went through. The simple ag
 | Told "booked" when it was not | 0 | 0 |
 
 ## Safety checker: 0 broken promises
-11,264 conversation states and 39,690 steps, 3 steps deep, over 27 messages, silence, and a TMS that is down or loses answers. It covers those messages in every order, not every possible sentence.
+11,347 conversation states and 39,235 steps, 3 steps deep, over 27 messages, silence, and a TMS that is down or loses answers. It covers those messages in every order, not every possible sentence.
 
 ## Speed, when many customers write at once
 Made by `eval/load_test.py` on a 4-core cloud machine with a copy of the courier system that takes 0.2 seconds per call. Without the AI step, and not on the live server, which is smaller. Nobody waits for more than one message at a time.

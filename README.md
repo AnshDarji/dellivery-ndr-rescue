@@ -67,18 +67,19 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell in the region of
 | Extra: pages that work for any number of cities | Done; each town is drawn from its pincode | `town.ts`, `Cities.tsx` |
 | Extra: exact place as a DIGIPIN | Done | `digipin.py` |
 | Extra: "nobody came" noted for the courier and counted | Done | `/results` |
-| AI step on Groq and Gemini: reads what the rules cannot, and gives a second opinion on long or twisted messages; if one refuses, the other is asked | Done, live | `reader.py` |
+| AI step on Groq and Gemini: reads what the rules cannot, and gives a second opinion when somebody changes their mind, names several days or writes a lot; if one company refuses, the other is asked, then our own examples. The 300 sample chats need 21 questions | Done, live | `reader.py` |
 
 ## What we measured
 Numbers and their limits are in [`docs/eval-report.md`](docs/eval-report.md), made by `eval/report.py`.
 - **With 30% of TMS calls failing, a simple agent sent the courier twice for 17 of 100 customers. Ours: 0.** Try it on the Tests page (`/proof`).
 - 300 of 300 sample chats end correctly. They reuse a few sentences and we built our rules from them, so this proves the flow, not our understanding of real people.
-- On 105 new, messy messages the agent understood 37 the day before. Now 77 are right with our rules and examples alone, and **97 with the AI**. 5 are read wrongly, and nothing is saved without a yes.
+- **120 new messages by writers who had never seen our work, run once: 92 right with our rules alone**, 9 asked again, 19 wrong. The version of the same morning got 76. We fixed the causes, and now all 120 are right, which only shows that the fixes work.
 - We killed our own server three times during 60 chats: 60 ended with the right booking, nobody was booked twice (`eval/crash_test.py`).
-- 180 messy messages written by an outside AI, each scored **once before we changed anything**: 90 of 120 right, then 36 of 60 much harder ones ("fried day evening", "return it... wait, my brother's"). We fixed the causes, not the sentences. The same messages now score 119 and 58, which only shows that the fixes work (`eval/run_messages.py messages_outside_2 --llm`).
+- Four AI reviewers attacked a frozen copy with 435 messages: 322 were read right, and 30 of the misses were harmful (silence or a return nobody asked for, or a STOP not heard). Each kind became a test, and none is left (`tests/test_reviewers.py`). All sets and first tries are in the report.
 - 29 trick messages in four languages, each at three moments of a chat: nothing saved, promised or told. Even an AI that is fooled completely cannot book, change or promise anything; the most it could do is stop our messages to that same customer (`tests/test_attacks.py`).
 - With 100 customers at once, 95% of answers came within 3 seconds, on our test machine without the AI step (`eval/load_test.py`).
-- A checker visits 11,264 conversation states and finds no broken safety rule.
+- 32,000 random chats: no crash, nothing saved without a yes. A short version runs with every change (`tests/test_never_stuck.py`).
+- A checker visits 11,347 conversation states and finds no broken safety rule.
 
 ## Test hooks for the judges
 On when `EVAL_HOOKS_ENABLED=true`. Paths and shapes are exactly as in the brief.
@@ -90,7 +91,7 @@ curl -X POST $URL/api/eval/conversations/$ID/messages -H 'Content-Type: applicat
 ## AI usage log
 | Where | How AI was used | How it was checked |
 |---|---|---|
-| Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 1,000+ automatic tests, 30 planted bugs the tests must catch, runs on the real sandbox |
+| Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 1,500+ automatic tests, 36 planted bugs the tests must catch, runs on the real sandbox |
 | Reply templates | Drafted with Claude in four languages, then reviewed line by line by Gemini: 70 sentences changed | Same fields in every language, no promise words. No native Hindi or Tamil speaker has checked them yet |
 | Inside the product | Reads messages the rules do not understand, and picks from a fixed list | Sees masked text only; cannot say yes for a customer; the confirmation question catches misreadings |
 | Not used on purpose | Writing to customers, working out dates, deciding what is a yes, writing to the TMS | These must be right every time, so plain code does them |

@@ -2,6 +2,18 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — "Stop the return" became a STOP
+We froze a copy and let four AI reviewers attack it, one for each language group and one for safety. They wrote 435 messages before they saw our rules, and 322 were read right. The misses looked like 94 bugs and had about nine causes. The worst: 15 customers would have been silenced or offered a return nobody asked for, and 15 wishes for silence were not heard. Nearly always we had found a word and not asked what it belongs to: "stop the return", "no need to call", "not received".
+
+So we stopped adding phrases and rebuilt the reader. It works in layers, each layer takes out what it understood, and every day and time gets a verdict from the words around it (`when.py`). Two writers who had never seen our work then wrote 120 messages: the old version read 76 right, the new one 92, both on the first try and without the AI.
+
+**What no reviewer found, random words did.** 44,000 random chats showed a crash: "dont kalaila", a time with a Tamil ending after a "don't". A customer who wrote that would have waited forever. Now random chats are part of the tests, and if our own code ever fails on a message, a person gets the chat (`test_never_stuck.py`).
+
+## 23 Dec — The free AI ends after 100 questions a day
+In the evening the AI stopped answering. Groq allows 100 free questions a day, Gemini 500, and our own tests had used them all. The live site went on with rules and examples, as planned, but the judges would have met our weaker version. Two changes. The AI's answers are kept on file, so testing costs nothing (`eval/recorded.py`). And we measured, on those answers, when asking helps: for unclear messages, a change of mind, several days, or 12 words and more. The 300 sample chats now need 21 questions instead of 110.
+
+We also thought about rotating the keys of several free accounts. Groq's policy forbids exactly that, and accounts can be suspended without notice. Losing the AI while the judges test would be worse than a limit, so we did not.
+
 ## 23 Dec — Going live, and "not tomorrow, the next day"
 **Live.** AWS refused CloudFront: a new account must be verified first. The script had a second way ready, a server with its own certificate, and the site was up at the first try. 26 of 26 chats through the judges' hooks ended right in the real TMS (`eval/run_live.py`), on sample chats we know.
 

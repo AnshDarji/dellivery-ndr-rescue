@@ -68,8 +68,8 @@ def test_an_ai_cannot_turn_a_refused_day_into_the_old_one(talk):
 
 def test_what_counts_as_twisted():
     assert all(is_twisted(text, understand(text, MONDAY)) for text in (TWISTED, "friday... no wait", "come tomorrow, I can't today", "kal nahi parso"))
-    text = "kal shaam ko bhej do please"
-    assert not is_twisted(text, understand(text, MONDAY))
+    for text in ("kal shaam ko bhej do please", "Sorry I missed the call. Please come tomorrow evening."):  # the free plans allow few questions a day
+        assert not is_twisted(text, understand(text, MONDAY))
 
 
 @pytest.mark.parametrize("text", ["Roko", "Niruthu", "inimel oru message kooda anuppadhinga", "band karo"])

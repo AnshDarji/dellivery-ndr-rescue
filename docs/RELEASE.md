@@ -13,29 +13,30 @@ One failure here means no release, whatever the other scores say.
 |---|---|---|
 | Nobody is booked twice | 0 of 100 customers while 30% of courier calls fail; 0 of 60 chats while the server is killed three times | `eval/report.py`, `eval/crash_test.py` |
 | Never says "booked" when it is not known | 0 in the same tests | `eval/report.py`, `tests/test_tms.py` |
-| Nothing is saved without a clear yes, except a STOP | 0 broken in 11,264 conversation states | `checker.py` |
+| Nothing is saved without a clear yes, except a STOP | 0 broken in 11,347 conversation states and 32,000 random chats. A return needs an unmistakable yes: "send it" is asked once more | `checker.py`, `tests/test_never_stuck.py` |
 | After STOP: one confirmation, then silence | 0 broken in the same states; also during a pause and when the TMS is down | `checker.py`, `tests/test_pause.py` |
 | No promise of money | Replies are fixed templates; 29 trick messages at three moments got none | `tests/test_attacks.py` |
-| The team cannot promise money by accident | 37 ways to say it are stopped, 25 honest sentences go through | `tests/test_team_promises.py` |
-| No private data to an AI or a log | Masked before every call; the AI is not used while an address is given | `tests/test_privacy.py` |
+| The team cannot promise money by accident | 44 ways to say it are stopped, 32 honest sentences go through | `tests/test_team_promises.py`, `tests/test_reviewers.py` |
+| No private data to an AI or a log | Names, places, numbers (also spoken ones) and e-mail addresses are hidden before every call; a message about somebody's home is not sent at all | `tests/test_privacy.py`, `tests/test_reviewers.py` |
 | The team's data needs a login | Also checked on the live site | `tests/test_api.py` |
+| A mistake in our own code never leaves a customer waiting | A person gets the chat; a STOP still counts | `tests/test_never_stuck.py` |
 
 ## Scores
 | What | Result | Limit |
 |---|---|---|
 | Sample chats end right in the TMS | 300 of 300 | We wrote the rules after reading them |
 | Real chats on the live link | 26 of 26 | The same sample chats |
-| New, messy messages, with the AI | 97 of 105 right, 3 asked again, 5 wrong | We wrote them ourselves |
-| The same without any AI | 77 of 105 | |
-| Messages by an outside AI, first try, with our AI step | 90 of 120, then 36 of 60 much harder ones | The most honest numbers here. Written by an AI, not by customers. After studying them: 119 and 58 |
+| New messages, first try, without the AI | 92 of 120 right, 9 asked again, 19 wrong | The most honest number here. Written by an AI that had never seen our work, not by customers |
+| Messages by four AI reviewers who attacked us | 322 of 435 on the first try, 432 today | Today's number only shows that the causes are fixed |
+| Messages by an outside AI, first try, with our AI step | 90 of 120, then 36 of 60 much harder ones | Today, without AI: 120 and 52 |
 | 100 customers at once | 95% answered within 3 seconds, no errors | Test machine, without the AI step |
 
 ## Known problems
 | Problem | How bad | What happens today |
 |---|---|---|
-| 5 of 105 messages are read wrongly. In a run we looked at one by one: 2 were asked for the day again, 2 went to a person, 1 ("I refused because the box was torn") was offered a return | Medium | None of them saves anything: a return also needs a yes |
+| About one in six new messages was read wrongly on the first try, without the AI | Medium | Nothing is saved: every booking and return needs a yes to a question that names it. The worst two were wishes for silence that we did not hear; both are heard now |
 | Many customers on one courier key wait | Medium | The courier allows 30 calls a minute. 18 customers at once on the live site: no errors, half answered within 1.3 seconds, the slowest after 59 |
-| Free AI plans refuse many quick calls | Medium | The other AI is asked, then our own examples |
+| The free AI plans allow 100 (Groq) and 500 (Gemini) questions a day | Medium | The other company is asked, then our own examples. 300 sample chats need 21 questions. A paid key costs about 3 paise per question |
 | One server, no copy of the database | High for real use | If it stops, the site is down until it is back |
 | An update restarts the server | Low | The site is away for a minute or two |
 | "Rescued" means agreed and booked | Medium | The TMS does not report deliveries, so we ask the customer afterwards |
@@ -47,6 +48,7 @@ One failure here means no release, whatever the other scores say.
 - Hindi and Tamil replies by a native speaker. A second AI has read every line and we changed 70 sentences.
 - Sunday inside the booking window on the real TMS (possible from 24 December).
 - Speed on the live server with more than 18 customers at once.
+- The new reader together with the real AI on new messages (the free limit was used up on 23 December; planned for the 24th).
 - Real customers. All chats so far are ours.
 
 ## Before real customers

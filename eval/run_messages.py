@@ -37,7 +37,7 @@ def main() -> None:
     for line in (ROOT / f"eval/data/{name}.jsonl").open(encoding="utf-8"):
         row = json.loads(line)
         today = dt.date.fromisoformat(row.get("today", str(TODAY)))
-        got = read_alone(row["text"], today, second)
+        got = read_alone(row["text"], today, second, name == "messages_inbox")
         result = "right" if is_right(row, got, today) else "missed" if got.intent is None else "wrong"
         for group in (row["language"], "all"):
             scores[group][result] += 1

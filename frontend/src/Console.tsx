@@ -166,6 +166,7 @@ const HELP: Record<string, [string, string]> = {
   opt_out_not_saved: ['STOP is not saved in the courier system yet', 'We are silent already, and we keep trying to save it.'],
   promise_broken: ['The parcel did not come', 'We asked after the promised time, and the customer says they do not have it.'],
   visit_unclear: ['Please read the last message', 'We asked if the parcel came, and the answer was not clear.'],
+  our_mistake: ['Our agent could not handle a message', 'That was our mistake, not the customer\'s. Please read the last message and answer.'],
   wish_after_stop: ['No more messages, but they still want the parcel', 'Do not write to them. Read their last message, then phone them.'],
   no_payment_link: ['The courier system gave no payment link', 'The customer wants to pay online.'],
 }

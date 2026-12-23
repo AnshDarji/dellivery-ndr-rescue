@@ -237,8 +237,12 @@ class Service:
                 message = next(iter(waiting), None)
                 if message is None:
                     break
-                self._run(conversation_id, lease, lambda agent, c, m=message: agent.on_message(c, m.text), message.id,
-                          stop=is_opt_out(message.text))
+                try:
+                    self._run(conversation_id, lease, lambda agent, c, m=message: agent.on_message(c, m.text), message.id,
+                              stop=is_opt_out(message.text))
+                except (ArithmeticError, AttributeError, LookupError, TypeError, ValueError, AssertionError) as e:  # a mistake in our own code
+                    log.error("Our code failed on a message, a person takes over: %s", type(e).__name__)
+                    self._run(conversation_id, lease, lambda agent, c, m=message: agent.after_our_mistake(c, m.text), message.id, stop=True)
             if not paused or row.desk_reason == "opt_out_not_saved":
                 self._run(conversation_id, lease, self._due_work)
         finally:

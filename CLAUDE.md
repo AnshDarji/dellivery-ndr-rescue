@@ -20,7 +20,7 @@ python3 -m venv .venv && .venv/bin/pip install -e 'backend[dev]'   # set up
 .venv/bin/python scripts/check.py                                   # every check; must pass before a commit
 .venv/bin/python scripts/check.py --fast                            # skips the slower mutation check
 .venv/bin/python eval/run_eval.py --show                            # score the sample chats and print failures
-.venv/bin/python eval/run_messages.py                               # score single realistic messages per language
+.venv/bin/python eval/run_messages.py messages_inbox --show          # score single messages; add --llm for the AI's recorded answers
 .venv/bin/python eval/crash_test.py                                 # kill our server three times mid-chat, about a minute
 .venv/bin/python eval/report.py                                     # refresh the Tests page and docs/eval-report.md
 .venv/bin/python eval/run_live.py --chats 9                         # real TMS, needs a running server and .env
@@ -30,10 +30,10 @@ python3 -m venv .venv && .venv/bin/pip install -e 'backend[dev]'   # set up
 
 ## Where things are
 - `backend/ndr_agent/tms.py`: TMS client. `fake_tms.py`: in-memory TMS used by tests and evals.
-- `backend/ndr_agent/understand.py`: message to meaning. `engine.py`: what to do. `messages.py`: what to say.
+- `backend/ndr_agent/understand.py`: message to meaning, in layers; with `spelling.py` (usual words), `when.py` (day and time), `address.py`, `yes.py` (what is a clear yes). `engine.py`: what to do. `messages.py`: what to say.
 - `service.py`: saves, leases and retries. `api.py`: web API and the judges' hooks. `worker.py`: polling and reminders.
 - `similar.py` with `examples.txt`: reads by example when there is no AI. `digipin.py`: a place as India Post's code.
-- `reader.py`: the LLM step. `privacy.py`: masking. `brands.toml`: rules per brand. `checker.py`: safety checker. `lab.py`: reliability lab.
+- `reader.py`: the LLM step. `privacy.py` with `names.txt`: masking. `brands.toml`: rules per brand. `checker.py`: safety checker. `lab.py`: reliability lab.
 - `frontend/src`: `Landing.tsx` with `Globe.tsx`, `Road.tsx` and `truck.ts` (the truck that drives as you scroll), `Chat.tsx`, `Phone.tsx` (the call), `Cities.tsx` (Today, Cities, one city, search) with `cities.ts` (the sums and the 312-city sample), `Console.tsx` (orders), `Results.tsx`, `Proof.tsx` (tests), `parts.tsx` (shared), `town.ts` (draws any town from its pincode), `art.ts` (globe, monuments, van), `style.css`.
 - The design is approved and final (23 December): white sky to navy, white boxes, the turning globe, serif headlines. Blue, with gold for what you press and what went well; orange only for "failed" or "needs a person". Plain words, no slogans.
 - Locked on 23 December: the start page keeps its globe with the monuments, exactly as it is. Every other page is calm: one main picture, nothing shown twice, and an element stays only if it answers a question.
@@ -41,6 +41,8 @@ python3 -m venv .venv && .venv/bin/pip install -e 'backend[dev]'   # set up
 - `docs/PLAN.md`: phases, acceptance checks and cut order. `docs/build-log.md`: what broke and what we changed, newest first.
 
 ## How we work
+- The free AI plans end at 100 (Groq) and 500 (Gemini) questions a day, and the live site needs them. Test with the recorded answers (`eval/recorded.py`). No keys of several accounts: both companies forbid it.
+- A new set of messages is scored once before anything is changed, and that number goes into `eval/data/first_try.json`.
 - Build features with the `build-slice` skill. Close each phase with the `phase-gate` skill.
 - Fix a bug by first writing the test that shows it.
 - Every number in a document comes from a command in this repo, with its limits stated next to it.

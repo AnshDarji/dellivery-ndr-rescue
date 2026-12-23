@@ -64,41 +64,41 @@
  },
  "messages": {
   "all": {
-   "right": 97,
-   "missed": 3,
-   "wrong": 5
+   "right": 92,
+   "missed": 9,
+   "wrong": 19
   },
   "en": {
-   "right": 27,
-   "missed": 1,
-   "wrong": 2
+   "right": 20,
+   "missed": 2,
+   "wrong": 8
   },
   "hinglish": {
-   "right": 27,
-   "missed": 2,
-   "wrong": 1
+   "right": 26,
+   "missed": 1,
+   "wrong": 3
   },
   "hi": {
-   "right": 18,
-   "missed": 0,
-   "wrong": 2
+   "right": 20,
+   "missed": 1,
+   "wrong": 3
   },
   "ta": {
    "right": 15,
    "missed": 0,
-   "wrong": 0
+   "wrong": 3
   },
   "tanglish": {
-   "right": 10,
-   "missed": 0,
-   "wrong": 0
+   "right": 11,
+   "missed": 5,
+   "wrong": 2
   }
  },
- "reader": "our rules, then the AI for what they miss",
+ "reader": "our rules and our own examples, without the AI",
  "checker": {
   "depth": 3,
-  "states": 11264,
-  "steps_tried": 39690,
+  "states": 11347,
+  "steps_tried": 39235,
   "violations": 0
  },
  "crash": {

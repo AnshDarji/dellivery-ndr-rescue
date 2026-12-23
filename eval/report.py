@@ -7,7 +7,7 @@
 import datetime as dt
 import json
 import sys
-from collections import Counter, defaultdict
+from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 from ndr_agent import checker, lab  # noqa: E402
 from recorded import Recorded, SecondReader, read_alone  # noqa: E402
 from run_eval import run_chat  # noqa: E402
+from run_messages import is_right  # noqa: E402
 
 TODAY = dt.date(2026, 12, 21)
 DATA = ROOT / "eval/data"
@@ -40,18 +41,10 @@ def chats(with_ai: bool) -> dict:
     return {"all": groups["all"], "by_language": pick("language:"), "by_outcome": pick("outcome:")}
 
 
-def single_messages(second: SecondReader, name: str) -> dict:
-    """Read one message at a time as the service does: rules, then the AI if there is one, then our examples."""
-    scores = defaultdict(Counter)
-    for row in rows(name):
-        got = read_alone(row["text"], TODAY, second)
-        right = got.intent == row["intent"]
-        if row["intent"] == "reattempt":
-            right = right and ((got.day - TODAY).days if got.day else None, got.slot) == (row["day_offset"], row["slot"])
-        result = "right" if right else "missed" if got.intent is None else "wrong"
-        for group in ("all", row["language"]):
-            scores[group][result] += 1
-    return {group: {"right": n["right"], "missed": n["missed"], "wrong": n["wrong"]} for group, n in scores.items()}
+def score(second: SecondReader, name: str) -> int:
+    """How many single messages are read right today: rules, then the AI if there is one, then our examples."""
+    return sum(is_right(row, read_alone(row["text"], day, second, name == "messages_inbox"), day)
+               for row in rows(name) for day in [dt.date.fromisoformat(row.get("today", str(TODAY)))])
 
 
 def speed(levels: list[dict]) -> str:
@@ -72,10 +65,11 @@ if __name__ == "__main__":
     with ProcessPoolExecutor() as pool:
         walk = [pool.submit(checker.check, 3, (reason,)) for reason in ("CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "COD_NOT_READY")]
         sample, broken = pool.submit(chats, bool(ai)), pool.submit(lab.run, 100, 0.3)
-        messages = single_messages(SecondReader(ai), "messages_blind")
-        studied = sum(single_messages(SecondReader(None), name)["all"]["right"] for name in ("messages", "messages_fresh", "messages_unseen"))
+        first = json.loads((DATA / "first_try.json").read_text(encoding="utf-8"))
+        now = {name: (score(SecondReader(None), name), score(SecondReader(ai), name) if ai else None) for name in first}
         walks, sample, broken = [w.result() for w in walk], sample.result(), broken.result()
-    who = "our rules and, for unclear or twisted messages, the AI" if ai else "our rules and our own examples, without the AI"
+    messages = first["messages_inbox"]["by_language"]
+    who = "our rules and our own examples, without the AI"
     states = {"depth": 3, "states": sum(w["states"] for w in walks), "steps_tried": sum(w["steps_tried"] for w in walks),
               "violations": sum(len(w["violations"]) for w in walks)}
     report = {"made_on": str(dt.date.today()), "chats": sample, "messages": messages, "reader": who, "checker": states}
@@ -99,14 +93,20 @@ A chat passes only if the TMS ends up exactly right: the right write, once, with
 
 {table('Outcome', sample['by_outcome'])}
 
-## New, messy messages: {messages['all']['right']} of {sum(messages['all'].values())}
-Read by {who}. "Asked again" is safe. "Wrong" costs the customer an extra message, because nothing is saved without a yes.
-
-**How fair is this?** We wrote these 105 messages after improving the agent and ran them once: 66 were right. The agent we had the day before got 37. After that first run we fixed a few day names and tuned the matcher on its own examples, so the score above is a little flattered. On the 291 messages we did study it gets {studied}, which says little.
+## New messages, first try: {messages['all']['right']} of {sum(messages['all'].values())}
+Two AI writers who had seen neither our code nor our rules wrote 120 messages like a normal week's inbox. We ran them **once** with {who}: its free daily limit was used up. "Asked again" is safe. "Wrong" costs the customer an extra message, because nothing is saved without a yes.
 
 | | Right | Asked again | Wrong |
 |---|---|---|---|
 """ + "\n".join(f"| {k} | {v['right']} | {v['missed']} | {v['wrong']} |" for k, v in messages.items()) + f"""
+
+**Every set we have, and what became of it.** Only the first try says something about messages we have never seen. "Today" shows that the causes were fixed, no more than that. No real customer has written to us yet.
+
+| Written by | First try | Today, without AI |{" Today, with AI |" if ai else ""}
+|---|---|---|{"---|" if ai else ""}
+""" + "\n".join(f"| {f['who']} | {f['right']} of {f['of']}{' (with AI)' if f['ai'] else ''} | {now[name][0]} |" + (f" {now[name][1]} |" if ai else "") for name, f in first.items()) + f"""
+
+First tries can be repeated with the code of the commit in `eval/data/first_try.json`.
 
 ## Failing TMS: 100 customers, 30% of calls fail
 Half of the failures lose the answer after the write went through. The simple agent retries without an idempotency key.

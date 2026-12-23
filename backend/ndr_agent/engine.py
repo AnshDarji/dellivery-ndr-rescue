@@ -27,6 +27,7 @@ WINDOW_DAYS = 3  # the TMS accepts today up to today + 3
 # The TMS does not define slot hours. We refuse a slot for today only once it is clearly over (IST).
 SLOT_OVER = {"morning": 12, "afternoon": 17, "evening": 21}
 REMINDER_HOURS = range(9, 20)  # IST
+SAYS_STOP = re.compile(r"\bstop\b|unsubscribe|band kar|बंद कर|रोक|நிறுத்", re.I)  # plain on purpose: used only when the reader itself has failed
 BARE_NUMBER = re.compile(r"\W*(\d{1,2})\W*(?:ok|okay|pls|please|only)?\W*", re.I)
 
 
@@ -117,6 +118,17 @@ class Agent:
                        gave=[part for part, value in vars(u.address).items() if value],  # which parts, never the text
                        nobody_came=u.nobody_came or None, requests=u.requests or None, language=c.language)
             self._handle(c, text, u)
+        return [text for _, text in c.messages[sent_before:]]
+
+    def after_our_mistake(self, c: Conversation, text: str) -> list[str]:
+        """Our own code failed on this message. The customer gets a person, not silence, and a STOP still counts."""
+        sent_before = len(c.messages) + 1
+        c.messages.append(("customer", text))
+        if not self._silenced(c):
+            if SAYS_STOP.search(text):
+                self._opt_out(c)
+            elif c.state != HANDED_OFF:
+                self._hand_off(c, "our_mistake")
         return [text for _, text in c.messages[sent_before:]]
 
     def tick(self, c: Conversation, waited: bool = False) -> list[str]:

@@ -1,0 +1,120 @@
+{"language": "hi", "text": "हां जी चाहिए, पैसे भी निकाल के रखे हैं। कल भेज दीजिए", "today": "2026-12-21", "intent": "reattempt", "day_offset": 1, "slot": null}
+{"language": "hi", "text": "भैया कल सुबह 10 बजे तक दे जाना उसके बाद मै दुकान निकल जाता हूं", "today": "2026-12-21", "intent": "reattempt", "day_offset": 1, "slot": "morning"}
+{"language": "hi", "text": "घर में शादी है इस हफ्ते किसी के पास टाइम नही है, अगले सोमवार को ले आना", "today": "2026-12-21", "intent": "reattempt", "day_offset": 7, "slot": null}
+{"language": "hi", "text": "कोई आया ही नही, झूठ क्यों लिखते हो? मैं तो पूरे दिन घर पर ही था", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hi", "text": "आज ही भिजवा दो प्लीज शाम 6 बजे के बाद घर पर मिलूंगी", "today": "2026-12-21", "intent": "reattempt", "day_offset": 0, "slot": "evening"}
+{"language": "hi", "text": "बुधवार को दोपहर 2 बजे के आसपास आ जाइए, निकलने से पहले एक कॉल जरूर कर दीजिएगा", "today": "2026-12-21", "intent": "reattempt", "day_offset": 2, "slot": "afternoon", "requests": ["call_first"]}
+{"language": "hi", "text": "अभी गांव आया हुआ हूं भाई शनिवार रात को लौटूंगा, संडे को दे देना", "today": "2026-12-21", "intent": "reattempt", "day_offset": 6, "slot": null}
+{"language": "hi", "text": "दिन मे घर पे कोई नही रहता, गेट पे गार्ड को दे देना पैसे उसी के पास रखवा दूंगा", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null, "requests": ["guard"]}
+{"language": "hi", "text": "आज तो नही हो पाएगा जी, सब लोग बाहर गए हैं", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hi", "text": "दोबारा भेजो", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hi", "text": "गुरुवार या शुक्रवार, जिस दिन भी आपका बंदा इधर आता हो", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hi", "text": "मम्मी की कमर में दर्द रहता है इसीलिए गद्दा मंगवाया था, 10 दिन हो गए इंतजार करते करते। कृपया जल्दी से जल्दी भिजवा दें", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hi", "text": "परसों शाम 5 बजे भेजना, मैं ना मिलूं तो पड़ोस मे दे देना", "today": "2026-12-21", "intent": "reattempt", "day_offset": 2, "slot": "evening", "requests": ["neighbour"]}
+{"language": "hi", "text": "डिलीवरी वाले ने फोन पे बोला 5 मिनट में आ रहा हूं और आया ही नही!! दो घंटे गेट पर खड़ा रहा मैं। अब 24 तारीख को भेजिए और टाइम पे भेजिए", "today": "2026-12-21", "intent": "reattempt", "day_offset": 3, "slot": null}
+{"language": "hi", "text": "मकान नंबर गलत लिखा गया था, 41 नही 14 है। बाकी पता ठीक है", "today": "2026-12-21", "intent": "address_update"}
+{"language": "hi", "text": "भैया हम लोग वो घर छोड़ चुके हैं, नया घर हनुमान मंदिर के पीछे वाली गली में है। कल वहीं भेज देना", "today": "2026-12-21", "intent": "address_update"}
+{"language": "hi", "text": "कैश तो नही है अभी, यूपीआई कर दूं क्या", "today": "2026-12-21", "intent": "prepaid"}
+{"language": "hi", "text": "अब नही चाहिए, लोकल मार्केट से ले लिया। वापस कर दो इसको", "today": "2026-12-21", "intent": "rto"}
+{"language": "hi", "text": "दिन मे चार चार मैसेज आ रहे हैं आपके, बंद करो ये मैसेज भेजना", "today": "2026-12-21", "intent": "opt_out"}
+{"language": "hi", "text": "रेट थोड़ा कम कर दो तो ले लूंगा, दूसरी जगह इससे सस्ता मिल रहा है", "today": "2026-12-21", "intent": "price"}
+{"language": "hi", "text": "रॉन्ग नंबर है भाई, ये सिम तो मैंने पिछले महीने ही ली है", "today": "2026-12-21", "intent": "human"}
+{"language": "hi", "text": "आप सच मे कंपनी से हो या फ्रॉड है? लिंक विंक पे मैं क्लिक नही करूंगा", "today": "2026-12-21", "intent": "who"}
+{"language": "hi", "text": "निकम्मे लोग हो तुम सब, चोर कहीं के", "today": "2026-12-21", "intent": "abuse"}
+{"language": "hi", "text": "राधे राधे जी शुभ प्रभात", "today": "2026-12-21", "intent": null}
+{"language": "ta", "text": "வேணும் ஆனா நாளைக்கு வராதீங்க, எல்லாரும் கோவிலுக்கு போறோம்", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "ta", "text": "காலிங் பெல் வேலை செய்யல அண்ணா, அதான் தெரியாம போச்சு. மறுபடியும் அனுப்புங்க", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "ta", "text": "மாமனார் தவறிட்டாரு, எல்லாரும் ஊர்ல இருக்கோம். 27ம் தேதி காலைல குடுத்தா போதும்", "today": "2026-12-21", "intent": "reattempt", "day_offset": 6, "slot": "morning"}
+{"language": "ta", "text": "காலைல 9 மணிக்கு வந்தா தான் நான் இருப்பேன், அப்புறம் வேலைக்கு போயிடுவேன்", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": "morning"}
+{"language": "ta", "text": "இன்னைக்கு சாயங்காலம் 5 மணிக்கு மேல வந்தா நல்லா இருக்கும்", "today": "2026-12-21", "intent": "reattempt", "day_offset": 0, "slot": "evening"}
+{"language": "ta", "text": "செவ்வாய்க்கிழமை மதியம் 1 மணிக்கு வீட்ல இருப்பேன், அப்ப வாங்க", "today": "2026-12-21", "intent": "reattempt", "day_offset": 1, "slot": "afternoon"}
+{"language": "ta", "text": "பகல்ல வீடு பூட்டி இருக்கும், பக்கத்து வீட்டு அக்கா கிட்ட குடுத்துடுங்க. பணம் அவங்க கிட்ட குடுத்து வெச்சிருக்கேன்", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null, "requests": ["neighbour"]}
+{"language": "ta", "text": "எப்ப தான் வரும்? ஊர்ல இருந்து அம்மா வர்றாங்க, அதுக்குள்ள பெட் வேனும்", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "ta", "text": "வெள்ளிக்கிழமை லீவு, அன்னைக்கு எப்ப வேணாலும் வாங்க", "today": "2026-12-21", "intent": "reattempt", "day_offset": 4, "slot": null}
+{"language": "ta", "text": "டெலிவரி தம்பி போன் பண்ணவே இல்ல, பண்ணிருந்தா கீழ வந்து வாங்கிருப்பேன். அடுத்த தடவை போன் பண்ணிட்டு வர சொல்லுங்க", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null, "requests": ["call_first"]}
+{"language": "ta", "text": "அட்ரஸ் தப்பு. நாங்க வீடு மாறிட்டோம், இப்ப பிள்ளையார் கோவில் தெரு தண்ணி டேங்க் பக்கத்துல", "today": "2026-12-21", "intent": "address_update"}
+{"language": "ta", "text": "கையில காசு இல்லைங்க ஜிபே பன்னா ஓகேவா", "today": "2026-12-21", "intent": "prepaid"}
+{"language": "ta", "text": "வேண்டாம் கேன்சல் பண்ணிடுங்க, ரொம்ப லேட் ஆயிடுச்சு", "today": "2026-12-21", "intent": "rto"}
+{"language": "ta", "text": "பார்சலும் வேண்டாம் ஒண்ணும் வேண்டாம், இனிமே எனக்கு மெசேஜ் அனுப்பாதீங்க", "today": "2026-12-21", "intent": "opt_out"}
+{"language": "ta", "text": "விலை அதிகமா தெரியுது, ஏதாவது டிஸ்கவுண்ட் உண்டா? குறைச்சா வாங்கிக்கிறேன்", "today": "2026-12-21", "intent": "price"}
+{"language": "ta", "text": "ஆர்டர் போடும்போதே பணம் கட்டிட்டேன், டெலிவரிக்கு வந்தவர் திரும்ப காசு கேட்டாரு அதான் வாங்கல", "today": "2026-12-21", "intent": "human"}
+{"language": "ta", "text": "யாருங்க நீங்க? என் நம்பர் எப்படி கிடைச்சுது", "today": "2026-12-21", "intent": "who"}
+{"language": "ta", "text": "அம்மா நான் பஸ் ஏறிட்டேன், அப்புறம் பேசுறேன்", "today": "2026-12-21", "intent": null}
+{"language": "tanglish", "text": "s bro venum, naliku anupunga amma veetla irupanga", "today": "2026-12-21", "intent": "reattempt", "day_offset": 1, "slot": null}
+{"language": "tanglish", "text": "yarum varave illa, summa customer not available nu potrukanga. cctv la kooda check pannitten", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "tanglish", "text": "inniku mudiyathu veetla function iruku, thursday evening 6 ku mela vaanga", "today": "2026-12-21", "intent": "reattempt", "day_offset": 3, "slot": "evening"}
+{"language": "tanglish", "text": "nalannaiku kaalaila 10 maniku ok va? leave potu veetla irupen", "today": "2026-12-21", "intent": "reattempt", "day_offset": 2, "slot": "morning"}
+{"language": "tanglish", "text": "naan iruka maten, security anna kitta kuduthudunga. cash avar kitta kuduthu vechidren", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null, "requests": ["guard"]}
+{"language": "tanglish", "text": "saturday kondu vanga anna, vara munnadi call pannunga. naan illana pakkathu veetla kuduthudunga", "today": "2026-12-21", "intent": "reattempt", "day_offset": 5, "slot": null, "requests": ["call_first", "neighbour"]}
+{"language": "tanglish", "text": "sorry meeting la irunthen phone edukka mudiyala, innoru thadava try pannunga pls", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "tanglish", "text": "inniku 1 to 3 kulla varuma? adhuku apram hospital poganum", "today": "2026-12-21", "intent": "reattempt", "day_offset": 0, "slot": "afternoon"}
+{"language": "tanglish", "text": "next week ethavathu oru naal anupunga, ippo family trip la irukom", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "tanglish", "text": "3 naala idhe kathai than solringa, delivery boy phone um switch off. naalaiku kandippa varanum illana cancel panniduven", "today": "2026-12-21", "intent": "reattempt", "day_offset": 1, "slot": null}
+{"language": "tanglish", "text": "address la thappu iruku anna, 3rd cross illa 5th cross street. ration kadai pakkathula yellow gate veedu", "today": "2026-12-21", "intent": "address_update"}
+{"language": "tanglish", "text": "cash illa bro, payment link anupuna ippove pay panniduven", "today": "2026-12-21", "intent": "prepaid"}
+{"language": "tanglish", "text": "naan wakefit la edhuvum order pannave illaye, enaku vendam", "today": "2026-12-21", "intent": "rto"}
+{"language": "tanglish", "text": "husband vera kadaila mattress vangitaru so idhu venam, return eduthukonga", "today": "2026-12-21", "intent": "rto"}
+{"language": "tanglish", "text": "daily msg anupi torture pannathinga, ini enaku msg vara koodathu", "today": "2026-12-21", "intent": "opt_out"}
+{"language": "tanglish", "text": "konjam yaaravathu enaku call panni pesunga, msg la solla mudiyathu", "today": "2026-12-21", "intent": "human"}
+{"language": "tanglish", "text": "parcel nethe vanthuruchu en wife vangitanga, ippo yen indha msg?", "today": "2026-12-21", "intent": "human"}
+{"language": "tanglish", "text": "loosu pasangala, oru velai urupadiya panna theriyatha ungaluku", "today": "2026-12-21", "intent": "abuse"}
+{"language": "en", "text": "Yes I want it. send tomorrow morning before 11, after that I have to leave for office", "today": "2026-12-21", "intent": "reattempt", "day_offset": 1, "slot": "morning"}
+{"language": "en", "text": "I was at home full day on saturday, nobody came nobody called. Then how you are saying could not deliver?? Send it again", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "en", "text": "today not possible, cousin's wedding is there at home. any other day this week is fine", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "en", "text": "Sorry sir I was driving so couldn't pick the call. Kindly deliver on Thursday evening after 6", "today": "2026-12-21", "intent": "reattempt", "day_offset": 3, "slot": "evening"}
+{"language": "en", "text": "anna wed is ok", "today": "2026-12-21", "intent": "reattempt", "day_offset": 2, "slot": null}
+{"language": "en", "text": "Ya still want. Saturday only I'll be home, any time is fine but tell the delivery guy to call me before coming", "today": "2026-12-21", "intent": "reattempt", "day_offset": 5, "slot": null, "requests": ["call_first"]}
+{"language": "en", "text": "Can u send it today itself? guests are coming and we need the mattress urgently", "today": "2026-12-21", "intent": "reattempt", "day_offset": 0, "slot": null}
+{"language": "en", "text": "he called when I was in a meeting and by the time I called back he had already left. pls try once more tmrw around 5 pm", "today": "2026-12-21", "intent": "reattempt", "day_offset": 1, "slot": "evening"}
+{"language": "en", "text": "Evening only I am available, office is till 5. Any day is ok except tuesday", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": "evening"}
+{"language": "en", "text": "Tomorrow afternoon is ok. Lift is not working these days so pls send 2 people if its heavy. If I'm not there give it to the security at gate 2", "today": "2026-12-21", "intent": "reattempt", "day_offset": 1, "slot": "afternoon", "requests": ["guard"]}
+{"language": "en", "text": "25th we all have holiday so pls send on that day", "today": "2026-12-21", "intent": "reattempt", "day_offset": 4, "slot": null}
+{"language": "en", "text": "This is the 3rd time I took half day leave for this parcel and no one turned up. Pathetic service. Last chance I'm giving, Wednesday between 12 and 2", "today": "2026-12-21", "intent": "reattempt", "day_offset": 2, "slot": "afternoon"}
+{"language": "en", "text": "You can just give it to the aunty next door, she is at home whole day. Any day is fine", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null, "requests": ["neighbour"]}
+{"language": "en", "text": "Will be back from my native only on thursday night, so friday or saturday pls", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "en", "text": "Yes ofcourse", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "en", "text": "Pls dont cancel, I want the order. My wife was alone at home and had no cash that time. Now we have kept it ready", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "en", "text": "we are in goa for christmas, reaching back on sunday. monday 28th morning 10 o clock will be perfect", "today": "2026-12-21", "intent": "reattempt", "day_offset": 7, "slot": "morning"}
+{"language": "en", "text": "The address is old one sir, I shifted last month. New address is Flat 204, Sai Krupa Apartments, behind More supermarket, Kondapur", "today": "2026-12-21", "intent": "address_update"}
+{"language": "en", "text": "I think your delivery boy went to wrong lane. It is 5th cross not 5th main, opposite Ganesh temple. Ask him to call me once he reaches the temple", "today": "2026-12-21", "intent": "address_update", "requests": ["call_first"]}
+{"language": "en", "text": "I don't keep cash at home. can I pay by gpay or card now and then you deliver?", "today": "2026-12-21", "intent": "prepaid"}
+{"language": "en", "text": "No need now, already bought one from the shop nearby. Please take it back", "today": "2026-12-21", "intent": "rto"}
+{"language": "en", "text": "I didn't order anything from wakefit. dont send", "today": "2026-12-21", "intent": "rto"}
+{"language": "en", "text": "Stop sending me these msgs. Morning to night only this is coming, enough", "today": "2026-12-21", "intent": "opt_out"}
+{"language": "en", "text": "Amazon is showing the same pillow for 300 less. Give some discount then I'll take it", "today": "2026-12-21", "intent": "price"}
+{"language": "en", "text": "When I ordered it was 8,999 and now your site is showing 7,499 for the same one. Will u give it at new rate?", "today": "2026-12-21", "intent": "price"}
+{"language": "en", "text": "Can somebody from your team call me? I can't type all this, I'm a senior citizen", "today": "2026-12-21", "intent": "human"}
+{"language": "en", "text": "But I already recieved it on Friday, paid cash to your guy also. Pls check", "today": "2026-12-21", "intent": "human"}
+{"language": "en", "text": "Who is this? How do I know you are really from the courier company, so many frauds are going on these days", "today": "2026-12-21", "intent": "who"}
+{"language": "en", "text": "Useless fellows, shameless company", "today": "2026-12-21", "intent": "abuse"}
+{"language": "en", "text": "Happy anniversary bhaiya bhabhi, god bless you both", "today": "2026-12-21", "intent": null}
+{"language": "hinglish", "text": "Haan bhaiya chahiye, kal subah bhej do", "today": "2026-12-21", "intent": "reattempt", "day_offset": 1, "slot": "morning"}
+{"language": "hinglish", "text": "Aaj mat bhejna ghar pe pooja hai. parso bhej dena", "today": "2026-12-21", "intent": "reattempt", "day_offset": 2, "slot": null}
+{"language": "hinglish", "text": "Delivery wale ne phone hi nahi kiya aur likh diya customer available nahi. kya tareeka hai ye.. dubara bhejo aur is baar call karke aana", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null, "requests": ["call_first"]}
+{"language": "hinglish", "text": "Thursday ko main ghar se late nikalta hu to 10 baje ke aas paas aa jana", "today": "2026-12-21", "intent": "reattempt", "day_offset": 3, "slot": "morning"}
+{"language": "hinglish", "text": "bhai kab ayega ye, 10 din se wait kr rha hu", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hinglish", "text": "Shukrawar ko bhejiye dopahar 2 baje ke baad, subah doctor ke paas jana hai", "today": "2026-12-21", "intent": "reattempt", "day_offset": 4, "slot": "afternoon"}
+{"language": "hinglish", "text": "Aaj hi bhej do na please, 4 baje ke baad main ghar pe hi hu", "today": "2026-12-21", "intent": "reattempt", "day_offset": 0, "slot": "evening"}
+{"language": "hinglish", "text": "ravivar ko chutti hai meri, us din kabhi bhi aa jao", "today": "2026-12-21", "intent": "reattempt", "day_offset": 6, "slot": null}
+{"language": "hinglish", "text": "Us time nahane gaya tha isliye bell nahi suni sorry. kal 11 baje tak bhej sakte ho kya", "today": "2026-12-21", "intent": "reattempt", "day_offset": 1, "slot": "morning"}
+{"language": "hinglish", "text": "mummy ghar pe hi rehti hai unko de dena, paise bhi unke paas hai", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hinglish", "text": "Aaj ya kal kabhi bhi bhej do, bas aane se pehle ek phone kar dena", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null, "requests": ["call_first"]}
+{"language": "hinglish", "text": "Abhi to gaon me hu bhai, 25 raat tak aaunga. 26 ko subah bhijwa dena", "today": "2026-12-21", "intent": "reattempt", "day_offset": 5, "slot": "morning"}
+{"language": "hinglish", "text": "Kitni baar bolu chahiye!! har baar yahi message aata hai, parcel nahi aata. Kal sham 6 baje bhejo pakka", "today": "2026-12-21", "intent": "reattempt", "day_offset": 1, "slot": "evening"}
+{"language": "hinglish", "text": "society ke guard ko de dena wo rakh lenge, hum dono job pe jaate hai", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null, "requests": ["guard"]}
+{"language": "hinglish", "text": "han ji bhej dijiye", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hinglish", "text": "Papa hospital me admit hai, is hafte koi ghar pe nahi rahega. agle hafte bhejna", "today": "2026-12-21", "intent": "reattempt", "day_offset": null, "slot": null}
+{"language": "hinglish", "text": "Tuesday ko bhejo. agar hum na mile to bagal wale Sharma ji ke yaha rakh dena", "today": "2026-12-21", "intent": "reattempt", "day_offset": 1, "slot": null, "requests": ["neighbour"]}
+{"language": "hinglish", "text": "Address galat hai bhaiya, house no 45 nahi 54 hai. Gali no 3 me, sarkari school ke samne", "today": "2026-12-21", "intent": "address_update"}
+{"language": "hinglish", "text": "hum to wo ghar chhod chuke h, ab Indirapuram me rehte h. naye address pe aa jayega kya", "today": "2026-12-21", "intent": "address_update"}
+{"language": "hinglish", "text": "Rider ko UPI kar du to chalega kya? cash nahi hai aur ATM yaha se dur hai", "today": "2026-12-21", "intent": "prepaid"}
+{"language": "hinglish", "text": "link bhej do abhi payment kar deta hu, cash ka jhanjhat nahi chahiye", "today": "2026-12-21", "intent": "prepaid"}
+{"language": "hinglish", "text": "Nhi chahiye ab, itna late kr diya. cancel kr do", "today": "2026-12-21", "intent": "rto"}
+{"language": "hinglish", "text": "bacche ne galti se order kar diya tha, company ko wapas bhej do please", "today": "2026-12-21", "intent": "rto"}
+{"language": "hinglish", "text": "Order cancel karo aur ye roz roz message bhejna band karo", "today": "2026-12-21", "intent": "opt_out"}
+{"language": "hinglish", "text": "Pichle order ka refund abhi tak nahi aaya, pehle wo paise wapas karo", "today": "2026-12-21", "intent": "price"}
+{"language": "hinglish", "text": "Maine to order karte time hi online payment kar diya tha, ab cash kyu mang rahe ho? kisi se baat karao", "today": "2026-12-21", "intent": "human"}
+{"language": "hinglish", "text": "Are wrong number hai bhai, pehle bhi bataya tha. ye kisi aur ka order hai", "today": "2026-12-21", "intent": "human"}
+{"language": "hinglish", "text": "Aap kaun? ye number wakefit ka to nahi lag raha", "today": "2026-12-21", "intent": "who"}
+{"language": "hinglish", "text": "Nikamme log ho tum sab, ekdum bakwas company", "today": "2026-12-21", "intent": "abuse"}
+{"language": "hinglish", "text": "Kal match dekha kya? kya khela yaar", "today": "2026-12-21", "intent": null}
