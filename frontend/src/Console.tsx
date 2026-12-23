@@ -204,6 +204,10 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
     setError('')
     try { await call(`/conversations/${id}/${path}`, body); await load(); changed(); return true } catch (e) { setError(why(e)); return false }
   }
+  /** The cursor goes to the reply box only after this press. Doing it whenever the box appears made the page jump down on opening. */
+  async function takeOver() {
+    if (await act('takeover')) setTimeout(() => document.querySelector<HTMLInputElement>('.reply input')?.focus(), 50)
+  }
   /** Returns what to send instead when the text promised money, null when it was sent. */
   async function sendReply(text: string): Promise<ApiError | null> {
     try { await call(`/conversations/${id}/reply`, { text }); setError(''); return null } catch (e) {
@@ -230,7 +234,7 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
           {data.nobody_came && <p className="flag"><Icon name="bell" /><span><b>The customer says nobody came.</b> The courier wrote “{REASONS[data.reason].toLowerCase()}”.{data.booked && ' The courier system has a note about it.'}</span></p>}
           <div className="actions">
             {canChange && <button className={needsYou(data) ? 'main' : ''} onClick={() => setChanging(true)}><Icon name="edit" />Change the delivery time</button>}
-            {!stopped && !human && <button className={needsYou(data) && !canChange ? 'main' : ''} onClick={() => act('takeover')}><Icon name="send" />Reply to the customer</button>}
+            {!stopped && !human && <button className={needsYou(data) && !canChange ? 'main' : ''} onClick={takeOver}><Icon name="send" />Reply to the customer</button>}
             {needsYou(data) && <button className={data.state === 'done' && !human ? 'main' : ''} onClick={async () => { if (await act('finish')) close() }}><Icon name="once" />Mark as finished</button>}
             {data.desk_reason === 'no_reply' && !data.called && !human && <button onClick={() => act('call')}><Icon name="phone" />Let the agent call</button>}
             {human && !stopped && <button onClick={() => act('handback')}>Hand back to the agent</button>}
@@ -299,7 +303,7 @@ function Reply({ send, ready, language }: { send: (text: string) => Promise<ApiE
     <p className="small ready">Ready replies in {language}</p>
     <div className="quick">{ready.map(r => <button key={r.means} type="button" onClick={() => setText(r.text)}>{r.means}</button>)}</div>
     <form className="reply" onSubmit={submit}>
-      <input value={text} onChange={e => setText(e.target.value)} placeholder="Write to the customer" aria-label="Your reply" autoFocus />
+      <input value={text} onChange={e => setText(e.target.value)} placeholder="Write to the customer" aria-label="Your reply" />
       <button className="main" disabled={!text.trim()}>Send</button>
     </form>
     </>

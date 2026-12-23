@@ -2,7 +2,7 @@
 
 **Story:** a delivery rescue agent that can prove it never books twice, never promises money and never ignores STOP, even while the systems around it fail.
 
-Working deadline: **Saturday 26 December, 23:59 IST**. The organisers' rules page says the 26th and other pages say the 27th, so we use the earlier one.
+Working deadline: **Saturday 26 December, 23:59 IST**. The submission form and its questions page say Sunday 27 December, 23:59 IST (seen on 23 December); an older rules page says the 26th. We submit on the 26th and keep the 27th as a reserve.
 
 ## How it is scored
 Half is the project: automated tests on our live link, 100 points plus up to 30 bonus, capped at 100. Half is a 20-minute AI walkthrough of the code, one attempt. **A mandatory item counts only if it works on the live link.**
@@ -74,6 +74,6 @@ Each phase ends with the `phase-gate` skill.
 Never cut: test hooks, single booking, STOP, masking, takeover, metrics, documents.
 
 ## Open questions
-- Is the deadline the 26th or the 27th? Which "tool names" must stay exact? Ask the organisers.
+- Which "tool names" must stay exact? For this task the official page names only the two test addresses, and we keep those.
 - Do the Groq and Gemini free tiers train on what they receive?
 - Who can check the Hindi and Tamil messages?

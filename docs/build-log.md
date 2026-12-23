@@ -9,6 +9,8 @@ Now each of these moments is a test (`test_manners.py`). The question also says 
 
 The team's pages had their own contradiction: "Today" said 39 orders, "Orders" said 78, because one of them also counted the judges' test chats. Those have their own list now.
 
+And on a laptop "Orders" opened and then jumped to the bottom by itself. The first order was one a person had already taken over, and the page put the cursor into its reply box. The cursor goes there only after somebody presses "Reply to the customer" now. We saw it only in a picture of the live page.
+
 ## 23 Dec — "Stop the return" became a STOP
 We froze a copy and let four AI reviewers attack it, one for each language group and one for safety. They wrote 435 messages before they saw our rules, and 322 were read right. The misses looked like 94 bugs and had about nine causes. The worst: 15 customers would have been silenced or offered a return nobody asked for, and 15 wishes for silence were not heard. Nearly always we had found a word and not asked what it belongs to: "stop the return", "no need to call", "not received".
 

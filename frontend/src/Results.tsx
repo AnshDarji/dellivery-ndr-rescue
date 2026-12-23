@@ -5,7 +5,7 @@ import { type Overview, sampleWeek } from './cities'
 
 interface Group { name: string; chats: number; rescued: number }
 interface Numbers {
-  contacted: number; contacted_within_30_min: number; rescued: number; rescued_percent: number | null
+  contacted: number; contacted_within_30_min: number; resolved: number; rescued: number; rescued_percent: number | null
   minutes_to_resolve_median: number | null; minutes_to_resolve_p90: number | null; double_bookings: number
   rupees_per_rescue: number | null; nobody_came: number; return_cost_avoided_at_most: number; groups: Record<string, number>
   by_reason: Group[]; by_language: Group[]; where: { desk: number }; visits: Overview['visits']
@@ -41,8 +41,10 @@ export function Results() {
       <Waits waits={o.waits} />
       {n && <section className="box results">
         <dl className="figures">
-          <div><dt>rescued</dt><dd>{n.rescued} of {n.contacted}</dd></div><div><dt>booked twice</dt><dd>{n.double_bookings}</dd></div>
-          <div><dt>return cost saved, at most</dt><dd>{rupees(n.return_cost_avoided_at_most)}</dd></div><div><dt>AI cost per rescue, limit ₹10</dt><dd>{n.rupees_per_rescue === null ? '–' : rupees(n.rupees_per_rescue)}</dd></div>
+          <div><dt>contacted, {n.contacted_within_30_min} within 30 minutes</dt><dd>{number(n.contacted)}</dd></div><div><dt>resolved</dt><dd>{number(n.resolved)}</dd></div>
+          <div><dt>rescued, {n.rescued} of {n.contacted}</dt><dd>{Math.round(n.rescued_percent ?? 0)}%</dd></div><div><dt>usual time to resolve, goal 2 hours</dt><dd>{length(n.minutes_to_resolve_median)}</dd></div>
+          <div><dt>booked twice</dt><dd>{n.double_bookings}</dd></div><div><dt>AI cost per rescue, limit ₹10</dt><dd>{n.rupees_per_rescue === null ? '–' : rupees(n.rupees_per_rescue)}</dd></div>
+          <div><dt>return cost saved, at most</dt><dd>{rupees(n.return_cost_avoided_at_most)}</dd></div>
         </dl>
         <FridayReport n={n} />
         <details>
