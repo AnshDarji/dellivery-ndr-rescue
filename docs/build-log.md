@@ -10,6 +10,9 @@ What broke or surprised us, why, and what we changed. Newest first.
 ## 23 Dec — The AI said no 34 times
 The first run with real keys looked good, 86 of 105 messages right, until we read the log: Groq had refused 34 of 46 questions with a 429, because its free plan allows only a few a minute. Judges who play many chats at once would have met the same. Now the other company is asked when one gives no answer: 96 right in the same fast burst, 97 at a calm pace (`eval/report.py --llm`). With 77 right without any AI, a day when both are down is worse, not broken.
 
+## 23 Dec — The rule we only kept for the machine
+In the first call the client told us that somebody on the desk had offered 10% off, and the brand sent the bill. We made such a promise impossible for the agent and forgot the desk: our own console sent "10% off" without a word. Now the team's replies are checked too. The first version looked for words, and 14 of 20 new tries got past it. The better rule is about the amount: the only sum anybody may write is the one of this order. What is stopped is on record, without the words, and a sentence that may be sent is offered in the customer's language (`test_team_promises.py`).
+
 ## 23 Dec — Two outside reviews and what survived them
 We gave our plan to two other AIs and ran their test messages instead of arguing with them. Most passed on the live site: a yes with a "but", a discount as a condition, STOP in Hindi and Tamil without the word, an order inside a trick, five to midnight. Three did not (`test_outside_review.py`):
 - **A phone number in words** ("nine eight seven six...") went to the AI unmasked. Our rule 5 was broken, by messages we had not thought of. Now four number words in a row are hidden, in every language.

@@ -28,7 +28,7 @@ from .clock import SystemClock
 from .config import Settings, brand_rules
 from .engine import ACTIVE, DONE, HANDED_OFF, OPTED_OUT, REMINDER_HOURS, Address, Agent, Conversation, Ndr
 from .fake_tms import FakeTms
-from .messages import courier_note, render
+from .messages import courier_note, promises_money, render
 from .privacy import fingerprint
 from .reader import Reader
 from .similar import Similar
@@ -50,6 +50,14 @@ class NotFound(Exception):
 
 class NotAllowed(Exception):
     pass
+
+
+class PromiseStopped(NotAllowed):
+    """A promise of money was not sent. `instead` is a sentence in the customer's language that may be sent."""
+
+    def __init__(self, instead: str):
+        super().__init__("Not sent: this promises money, or names an amount other than this order's.")
+        self.instead = instead
 
 
 def asks_after(channel: str) -> bool:
@@ -469,14 +477,22 @@ class Service:
         self._desk_step(conversation_id, step)
 
     def desk_reply(self, conversation_id: str, text: str) -> None:
+        """A person writes to the customer. Nobody may promise money, people included."""
+        instead = []
+
         def step(row, c, s):
             if c.state == OPTED_OUT:
                 raise NotAllowed("This customer said STOP. No more messages.")
             if row.mode != "human":
                 raise NotAllowed("Take over the chat first.")
+            if promises_money(text, c.ndr.cod_amount):
+                instead.append(render("no_promise", c.language))
+                return "promise_stopped", {}  # on record, but without the words
             s.add(db.MessageRow(conversation_id=row.id, sender="ops", text=text[:2000], at=self.now()))
             return "desk_replied", {}
         self._desk_step(conversation_id, step, speaks=True)
+        if instead:
+            raise PromiseStopped(instead[0])
 
     def correct_booking(self, conversation_id: str, date: dt.date, slot: str, reason: str) -> None:
         """Replace a wrong booking on purpose. The only second booking that can ever happen."""

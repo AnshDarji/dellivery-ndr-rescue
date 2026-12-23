@@ -49,6 +49,7 @@ export function describe({ kind, data }: Step): [string, string?] | null {
     case 'taken_over': return ['A person took over']
     case 'handed_back': return ['Handed back to the agent']
     case 'finished_by_team': return ['The team finished this order']
+    case 'promise_stopped': return ['A promise of money was stopped', 'A team member wrote it. It was not sent.']
     case 'desk_replied': return ['The team wrote to the customer']
     case 'booking_corrected': return ['The team changed the booking', `${day(data.old_day)} ${data.old_slot} → ${day(data.day)} ${data.slot}. ${data.why ?? ''}`]
     default: return [kind]

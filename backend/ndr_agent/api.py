@@ -24,7 +24,7 @@ from .config import ROOT, Settings
 from .digipin import digipin
 from .messages import choices, phone_keys, team_replies
 from .privacy import HideNumbers
-from .service import NotAllowed, NotFound, Service
+from .service import NotAllowed, NotFound, PromiseStopped, Service
 from .tms import TmsError, TmsRejected
 from .worker import Worker
 
@@ -143,7 +143,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
 
     @app.exception_handler(NotAllowed)
     def not_allowed(request, e):
-        return JSONResponse({"detail": str(e)}, 409)
+        return JSONResponse({"detail": str(e), **({"instead": e.instead} if isinstance(e, PromiseStopped) else {})}, 409)
 
     @app.exception_handler(TmsError)
     def tms_failed(request, e):
@@ -428,9 +428,10 @@ def _call(steps: list[dict], now: dt.datetime) -> str | None:
 
 
 def _steps(s, conversation_id: str, public: bool = False) -> list[dict]:
-    """Every decision, in order. What the desk typed as a reason stays inside the company."""
+    """Every decision, in order. What the desk typed as a reason, or was stopped from sending, stays inside the company."""
     rows = s.scalars(select(db.EventRow).where(db.EventRow.conversation_id == conversation_id).order_by(db.EventRow.id))
-    return [{"at": e.at, "kind": e.kind, "data": {k: v for k, v in e.data.items() if not (public and k == "why")}} for e in rows]
+    return [{"at": e.at, "kind": e.kind, "data": {k: v for k, v in e.data.items() if not (public and k == "why")}}
+            for e in rows if not (public and e.kind == "promise_stopped")]
 
 
 def _summary(c: db.ConversationRow, n: db.NdrRow, now: dt.datetime) -> dict:

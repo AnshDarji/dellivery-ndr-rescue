@@ -202,6 +202,14 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
     setError('')
     try { await call(`/conversations/${id}/${path}`, body); await load(); changed(); return true } catch (e) { setError(why(e)); return false }
   }
+  /** Returns what to send instead when the text promised money, null when it was sent. */
+  async function sendReply(text: string): Promise<ApiError | null> {
+    try { await call(`/conversations/${id}/reply`, { text }); setError(''); return null } catch (e) {
+      if (e instanceof ApiError && e.instead) return e
+      setError(why(e))
+      return new ApiError(0, '')
+    } finally { await load(); changed() }
+  }
   if (!data) return <article className="box case"><p className="empty">{error || 'Loading…'}</p></article>
   const human = data.mode === 'human', stopped = data.state === 'opted_out'
   const canChange = data.booked && (data.state === 'done' || ['change_after_done', 'promise_broken'].includes(data.desk_reason ?? ''))
@@ -231,7 +239,7 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
         <div>
           <h3>Chat</h3>
           <Bubbles messages={data.messages} mine="desk" />
-          {human && !stopped && <Reply send={text => act('reply', { text })} ready={data.replies} language={LANGUAGES[data.language]} />}
+          {human && !stopped && <Reply send={sendReply} ready={data.replies} language={LANGUAGES[data.language]} />}
         </div>
         <div>
           <div className="views" role="group" aria-label="More about this order">
@@ -272,13 +280,23 @@ function Path({ data }: { data: Detail }) {
 }
 
 /** The team may not read Tamil, so each ready reply says in English what it means. A tap fills the box; nothing is sent yet. */
-function Reply({ send, ready, language }: { send: (text: string) => Promise<boolean>; ready: TeamReply[]; language: string }) {
+function Reply({ send, ready, language }: { send: (text: string) => Promise<ApiError | null>; ready: TeamReply[]; language: string }) {
   const [text, setText] = useState('')
+  const [stopped, setStopped] = useState<ApiError | null>(null)
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!text.trim()) return
+    const problem = await send(text)
+    setStopped(problem?.instead ? problem : null)
+    if (!problem) setText('')
+  }
   return (
     <>
+    {stopped && <div className="notsent" role="alert"><p><b>Not sent.</b> It promises money, or names an amount other than this order’s. Nobody may do that: not the agent, and not the team.</p>
+      <button type="button" onClick={() => { setText(stopped.instead!); setStopped(null) }}>Say instead: “We cannot change the price”</button></div>}
     <p className="small ready">Ready replies in {language}</p>
     <div className="quick">{ready.map(r => <button key={r.means} type="button" onClick={() => setText(r.text)}>{r.means}</button>)}</div>
-    <form className="reply" onSubmit={async e => { e.preventDefault(); if (text.trim() && await send(text)) setText('') }}>
+    <form className="reply" onSubmit={submit}>
       <input value={text} onChange={e => setText(e.target.value)} placeholder="Write to the customer" aria-label="Your reply" autoFocus />
       <button className="main" disabled={!text.trim()}>Send</button>
     </form>

@@ -22,7 +22,8 @@ Each chat is the live agent on a new test order.
 3. **Complain.** Write "koi aaya hi nahi, main ghar pe tha". It books again, and the courier gets a note that nobody came.
 4. **Break a promise.** Book again with "tomorrow morning, call me before coming", then press "Jump ahead" and answer "Nobody came". Press "See it as the team": both sides are next to each other, and the rider's note holds the request.
 5. **See why.** "See every decision" shows what it understood and which rule decided.
-6. **Be the desk.** "Today" shows every city, with the most urgent order on top. "See it with 312 cities" shows the same pages with invented numbers. "Results" has the Friday report.
+6. **Break the rule yourself.** On an order, press "Reply to the customer" and offer 10% off. It is not sent, and you get a sentence you may send, in the customer's language.
+7. **Be the desk.** "Today" shows every city, with the most urgent order on top. "See it with 312 cities" shows the same pages with invented numbers. "Results" has the Friday report.
 
 ## Run it in one command
 ```bash
@@ -59,6 +60,7 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell in the region of
 | Bonus: Hindi and Tamil script, pincode check | Done | |
 | Bonus: call to customers who do not reply | Done in the browser: it rings, speaks and takes key presses. Not connected to a phone company | `Phone.tsx`, "Skip the wait" in the live chat |
 | Extra: one switch pauses the whole agent; STOP still works | Done | `/today`, `service.py`, `pause` |
+| Extra: the team cannot promise money either: "10% off" typed by a person is not sent | Done | Orders, "Reply to the customer"; `messages.py`, `promises_money` |
 | Extra: the Friday report Ritu asked for, ready to send | Done | `/results` |
 | Extra: "did your parcel come?", asked once after the promised time | Done in this web chat; not in the judges' hooks | `engine.py`, `visit_due` |
 | Extra: "call before coming", "leave it with a neighbour" reach the rider | Done, read back before the yes | `messages.py`, `courier_note` |
@@ -87,7 +89,7 @@ curl -X POST $URL/api/eval/conversations/$ID/messages -H 'Content-Type: applicat
 ## AI usage log
 | Where | How AI was used | How it was checked |
 |---|---|---|
-| Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 1,000+ automatic tests, 28 planted bugs the tests must catch, runs on the real sandbox |
+| Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 1,000+ automatic tests, 29 planted bugs the tests must catch, runs on the real sandbox |
 | Reply templates | Drafted with Claude in four languages | Same fields in every language, no promise words. A native Hindi and Tamil check is still open |
 | Inside the product | Reads messages the rules do not understand, and picks from a fixed list | Sees masked text only; cannot say yes for a customer; the confirmation question catches misreadings |
 | Not used on purpose | Writing to customers, working out dates, deciding what is a yes, writing to the TMS | These must be right every time, so plain code does them |

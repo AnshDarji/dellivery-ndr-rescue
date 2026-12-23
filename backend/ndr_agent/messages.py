@@ -306,6 +306,33 @@ PROMISE_WORDS = re.compile(
     r"refund|discount|cashback|coupon|\bfree\b|\boffer|\bmuft|रिफंड|छूट|डिस्काउंट|मुफ्त|தள்ளுபடி|ரீஃபண்ட்|இலவச", re.I)
 
 
+# --- what our own team may not write ---
+# Somebody on the client's desk once offered 10% off, and the brand sent them the bill. The agent has no such sentence;
+# people type freely, so their words are checked. It stops the usual ways to say it, not every possible one.
+# The strongest rule is simple: the only amount anybody may write is the amount of this order.
+_SUM = r"(?:(?:₹|rs\.?|inr) ?\d+|\d+ ?(?:₹|rs|rupees?|rupa?ya|rupa?ye|रुपये|रुपए|ரூபாய்|%|percent|per cent|प्रतिशत))"
+_AMOUNT = re.compile(r"(?:₹|\brs\.?|\binr) ?(\d[\d,]*)|(\d[\d,]*) ?(?:₹|rs\b|rupees?\b|rupa?ya\b|rupa?ye\b|रुपये|रुपए|ரூபாய்)", re.I)
+_LESS = r"(?:off|less|back|kam|wapas|vapas|कम|वापस|குறை\w*|திரும்ப|தள்ளுபடி)"
+MONEY_PROMISE = re.compile(
+    rf"refund|discount|cash ?back|coupon|voucher|money back|\bmuft\b|special (?:offer|price)|{_SUM}(?: ka| tak)? {_LESS}|{_LESS} (?:by )?{_SUM}"
+    r"|(?:reduce|lower|adjust|cut) (?:the |your )?(?:amount|price|bill|cost)|compensation|half (?:the )?price|1/2 price|wallet|cheaper|\bsast[aie]\b|सस्त[ाेी]|மலிவ|\bgift|\bon us\b"
+    r"|instead of (?:₹|rs\.? ?)?\d|\d ki jagah|\d (?:के बजाय|की जगह)"
+    r"|\bfree (?:delivery|shipping|of|gift|home)|for free|delivery (?:is |will be )?free|paise wapas|paisa wapas|(?:price|daam|rate) (?:thoda |kuch )?kam"
+    r"|रिफंड|छूट|डिस्काउंट|मुफ्त|मुफ़्त|फ्री|(?:पैसे|पैसा) वापस|(?:दाम|कीमत) (?:थोड़ा |कुछ )?कम|தள்ளுபடி|ரீஃபண்ட்|இலவச|பணம் திரும்ப", re.I)
+NOTHING_TO_PAY = re.compile(  # here the "not" is the promise
+    r"(?:don't|dont|do not|won't|need not|no need to) (?:have to |need to )?pay(?! (?:online|now|in advance|by|before))|no (?:delivery )?(?:charge|cost|fee)s?\b|without paying"
+    r"|charges? (?:nahi|nahin|nhi)|(?:चार्ज|शुल्क) नहीं|கட்டணம் (?:இல்லை|கிடையாது)", re.I)
+_REFUSES = re.compile(r"\b(?:no|not|never|cannot|can't|cant|won't|don't|unable|nahi|nahin|nhi)\b|नहीं|मत|முடியாது|இல்லை|கிடையாது|மாட்டோம்", re.I)
+
+
+def promises_money(text: str, amount: float | None = None) -> bool:
+    """`amount` is what this order costs. "I give you 10% off" does. "Sorry, no discount" does not. Each part counts alone: "not 10%, but 5% off" does."""
+    parts = re.split(r",(?!\d)|[;!?\n।]|\.(?!\d| ?\d)|\bbut\b|\blekin\b|\bpar\b|लेकिन|ஆனால்", text)
+    def another_amount(part: str) -> bool:
+        return amount is not None and any(int((a or b).replace(",", "")) != int(amount) for a, b in _AMOUNT.findall(part))
+    return any(NOTHING_TO_PAY.search(part) or not _REFUSES.search(part) and (MONEY_PROMISE.search(part) or another_amount(part)) for part in parts)
+
+
 def format_day(day: dt.date, language: str) -> str:
     weekdays, months = _DAY_NAMES[language]
     return f"{weekdays[day.weekday()]}, {day.day} {months[day.month - 1]}"

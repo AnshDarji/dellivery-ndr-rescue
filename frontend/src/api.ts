@@ -1,5 +1,5 @@
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message) }
+  constructor(public status: number, message: string, public instead?: string) { super(message) }
 }
 
 export async function call<T>(path: string, body?: unknown): Promise<T> {
@@ -14,7 +14,7 @@ export async function call<T>(path: string, body?: unknown): Promise<T> {
   const data = await response.json().catch(() => null)
   if (!response.ok) {
     const detail = typeof data?.detail === 'string' ? data.detail : 'The server did not answer properly. Please send it again.'
-    throw new ApiError(response.status, detail)
+    throw new ApiError(response.status, detail, data?.instead)
   }
   return data as T
 }

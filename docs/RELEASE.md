@@ -16,6 +16,7 @@ One failure here means no release, whatever the other scores say.
 | Nothing is saved without a clear yes, except a STOP | 0 broken in 11,264 conversation states | `checker.py` |
 | After STOP: one confirmation, then silence | 0 broken in the same states; also during a pause and when the TMS is down | `checker.py`, `tests/test_pause.py` |
 | No promise of money | Replies are fixed templates; 29 trick messages at three moments got none | `tests/test_attacks.py` |
+| The team cannot promise money by accident | 37 ways to say it are stopped, 25 honest sentences go through | `tests/test_team_promises.py` |
 | No private data to an AI or a log | Masked before every call; the AI is not used while an address is given | `tests/test_privacy.py` |
 | The team's data needs a login | Also checked on the live site | `tests/test_api.py` |
 
@@ -38,6 +39,7 @@ One failure here means no release, whatever the other scores say.
 | An update restarts the server | Low | The site is away for a minute or two |
 | "Rescued" means agreed and booked | Medium | The TMS does not report deliveries, so we ask the customer afterwards |
 | The phone call rings in the browser only | Medium | A phone company would be one more channel |
+| The check on what the team writes knows words and amounts, not meaning. "Just give him 200" gets through | Low | It stops a slip, not somebody who wants to get around it. Every reply is on record |
 | The console has one shared login | High for real use | Fine for a demo, not for 40 people |
 
 ## Not checked
