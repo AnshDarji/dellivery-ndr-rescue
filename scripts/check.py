@@ -61,6 +61,9 @@ PLANTED_BUGS = [
     ("a pause also stops STOP", "backend/ndr_agent/service.py", "if is_opt_out(m.text, question)]", "if False]"),
     ("goes on after losing its turn on a chat", "backend/ndr_agent/service.py", "if not saved:", "if False:"),
     ("the team writes while the agent does", "backend/ndr_agent/service.py", "if not lease:\n            raise", "if False:\n            raise"),
+    ("asks again for a day although the delivery is booked", "backend/ndr_agent/service.py", "if c.outcome in (REATTEMPT, RTO):", "if False:"),
+    ("handing back ends the search for a lost booking", "backend/ndr_agent/service.py", 'if mode == "agent" and c.desk_reason == "write_outcome_unknown":', "if False:"),
+    ("a booking begun before a crash stays unknown to the team", "backend/ndr_agent/service.py", " or self._was_writing(conversation_id)", ""),
     ("an order saved during a pause is never written to", "backend/ndr_agent/service.py", "or not new and self._has_chat(row)", "or not new"),
     ("always replies in English", ENGINE, "c.language = detect_language(text, c.language)", "c.language = 'en'"),
     ("saves the wrong city", ENGINE, '"city": ndr.city', '"city": "Delhi"'),
@@ -132,6 +135,11 @@ def safety_checker():
     return all(ok for ok, _ in walks), "\n".join(text for ok, text in walks if not ok)
 
 
+def random_rounds():
+    """Everything that can go wrong, mixed at random. A tenth of it runs with the ordinary tests."""
+    return run("backend/tests/test_random_rounds.py", "1000")
+
+
 def planted_bugs():
     def plant(bug):
         what, name, old, new = bug
@@ -142,7 +150,7 @@ def planted_bugs():
             source = (copy / name).read_text(encoding="utf-8")
             (copy / name).write_text(source.replace(old, new), encoding="utf-8")
             # The slow ones are left out: the ordinary tests must notice these on their own.
-            quick = ("-m", "pytest", "-q", "-x", "--ignore=tests/test_checker.py", "--ignore=tests/test_hard_chats.py")
+            quick = ("-m", "pytest", "-q", "-x", "--ignore=tests/test_checker.py", "--ignore=tests/test_hard_chats.py", "--ignore=tests/test_random_rounds.py")
             caught = not run(*quick, cwd=copy / "backend")[0] or not run("eval/run_eval.py", cwd=copy)[0]
             return None if caught else f"{what}: nothing noticed"
 
@@ -152,7 +160,7 @@ def planted_bugs():
 
 
 def main() -> int:
-    checks = [lint, tests, evals, private_data, planted_bugs_fit] + [safety_checker] * ("--fast" not in sys.argv)
+    checks = [lint, tests, evals, private_data, planted_bugs_fit] + [safety_checker, random_rounds] * ("--fast" not in sys.argv)
     with ThreadPoolExecutor(len(checks)) as pool:
         results = list(zip(checks, pool.map(lambda check: check(), checks), strict=True))
     if "--fast" not in sys.argv:

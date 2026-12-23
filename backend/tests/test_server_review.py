@@ -19,7 +19,7 @@ from ndr_agent.fake_tms import FakeTms
 from ndr_agent.messages import render
 from ndr_agent.privacy import mask
 from ndr_agent.service import NotAllowed
-from ndr_agent.tms import TmsClient
+from ndr_agent.tms import TmsClient, TmsUnavailable
 from ndr_agent.understand import REATTEMPT, Understanding, is_opt_out, understand, with_second_opinion
 
 MONDAY = dt.date(2026, 12, 21)
@@ -217,6 +217,71 @@ def test_8c_a_yes_that_really_comes_too_late_books_nothing():
     clock, fake, agent, c = at_1159()
     clock.advance(120)
     assert agent.on_message(c, "yes")[0] == render("day_unavailable", "en") and fake.events("A1") == []
+
+
+class ServerDied(BaseException):
+    pass
+
+
+def test_13_a_booking_stays_a_booking_when_the_chat_is_handed_back(service, fake):  # noqa: F811
+    cid = begin(service)
+    for text in ("tomorrow morning", "yes", "let me talk to a person"):
+        service.receive(cid, text)
+    service.set_mode(cid, "human")
+    service.set_mode(cid, "agent")
+    assert (row(service, cid).state, row(service, cid).outcome) == (engine.DONE, "reattempt")
+    assert "booked for Tuesday" in service.receive(cid, "when will it come?")[-1]
+
+
+def test_14_a_booking_that_was_on_its_way_when_our_server_died_is_told_to_the_person_who_took_over(service, fake, monkeypatch):  # noqa: F811
+    cid = begin(service)
+    service.receive(cid, "tomorrow morning")
+    monkeypatch.setattr(service, "_store", lambda *a: (_ for _ in ()).throw(ServerDied()))
+    with pytest.raises(ServerDied):
+        service.receive(cid, "yes")
+    monkeypatch.undo()
+    with service.session() as s:  # what the dead server left behind: the write had no answer yet
+        s.scalars(select(db.WriteRow)).one().status = "sending"
+        s.commit()
+    service.after_restart()
+    service.set_mode(cid, "human")
+    replies = service.receive(cid, "hello?")
+    assert ["booked for Tuesday" in reply for reply in replies] == [True] and row(service, cid).outcome == "reattempt"
+    assert service.receive(cid, "thanks, and one more thing") == [] and fake.events("AWB9") == ["REATTEMPT_SCHEDULED"]
+
+
+def test_14b_handing_back_does_not_end_the_search_for_a_lost_booking(service, clock, fake):  # noqa: F811
+    cid = begin(service)
+    service.receive(cid, "tomorrow morning")
+    fake.script = ["500-applied"] + ["500"] * 20
+    service.receive(cid, "yes")
+    fake.script = []
+    service.set_mode(cid, "human")
+    service.set_mode(cid, "agent")
+    assert row(service, cid).desk_reason == "write_outcome_unknown"
+    clock.advance(150)
+    service.run_due()
+    assert (row(service, cid).state, row(service, cid).outcome) == (engine.DONE, "reattempt")
+
+
+def test_15_an_empty_ok_to_a_question_is_asked_again(service, fake):  # noqa: F811
+    fake.script = ["empty"]
+    cid = begin(service)
+    service.receive(cid, "my address is wrong")
+    fake.script = ["empty"]
+    assert "411021" in service.receive(cid, "Flat 4, 12 MG Road, near the temple, 411021")[-1]  # not "we do not deliver there"
+    fake.script = ["empty"] * 5
+    with pytest.raises(TmsUnavailable):
+        begin(service)
+
+
+def test_16_a_booking_that_became_a_return_since_goes_to_a_person(service, fake):  # noqa: F811
+    first, second, third = begin(service), begin(service), begin(service)
+    for cid, wish in ((first, "tomorrow morning"), (second, "I want to return it"), (third, "tomorrow morning")):
+        service.receive(cid, wish)
+        reply = service.receive(cid, "yes")[-1]
+    assert row(service, third).desk_reason == "already_done_differently" and "booked for" not in reply
+    assert fake.events("AWB9") == ["REATTEMPT_SCHEDULED", "RTO_CONFIRMED"]
 
 
 def test_9a_nobody_writes_without_their_turn(service, monkeypatch):  # noqa: F811

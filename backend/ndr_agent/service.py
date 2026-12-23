@@ -34,7 +34,7 @@ from .reader import Reader
 from .similar import Similar
 from .tms import RateLimiter, TmsClient, TmsError
 from .address import holds_address
-from .understand import REATTEMPT, is_opt_out
+from .understand import REATTEMPT, RTO, is_opt_out
 
 log = logging.getLogger("ndr_agent.service")
 known_examples = lru_cache(Similar)  # read from disk once
@@ -290,8 +290,8 @@ class Service:
         c, before = from_json(conversation.data), set(agent.opted_out)
         if c.answers_get_lost:
             agent.tms = agent.tms.losing_answers()
-        # A person has the chat: stay silent, but STOP still counts.
-        if conversation.mode == "agent" or stop:
+        # A person has the chat: stay silent. But STOP still counts, and a write that our dead server had begun is finished.
+        if conversation.mode == "agent" or stop or self._was_writing(conversation_id):
             replies = step(agent, c)
         else:
             replies = []
@@ -309,6 +309,11 @@ class Service:
                 s.get(db.MessageRow, message_id).handled = True
             s.commit()
         return True
+
+    def _was_writing(self, conversation_id: str) -> bool:
+        with self.session() as s:
+            return s.scalar(select(db.WriteRow.key).where(
+                db.WriteRow.conversation_id == conversation_id, db.WriteRow.status.in_(("sending", "asked again"))).limit(1)) is not None
 
     def _opted_out(self, row: db.NdrRow) -> set[str]:
         with self.session() as s:
@@ -477,9 +482,14 @@ class Service:
     def set_mode(self, conversation_id: str, mode: str) -> None:
         def step(row, c, s):
             row.mode = mode
-            if mode == "agent" and c.state == HANDED_OFF:
-                c.state, c.desk_reason, c.misses, c.last_sent_at = ACTIVE, None, 0, self.now()
-                c.expecting = c.expecting or "want"
+            if mode == "agent" and c.desk_reason == "write_outcome_unknown":
+                c.settle_tries = 0  # first find out if the courier saved it, then talk
+            elif mode == "agent" and c.state == HANDED_OFF:
+                c.desk_reason, c.misses, c.last_sent_at = None, 0, self.now()
+                if c.outcome in (REATTEMPT, RTO):  # settled already, so we must not ask "do you still want it?"
+                    c.state = DONE
+                else:
+                    c.state, c.expecting = ACTIVE, c.expecting or "want"
             return ("taken_over" if mode == "human" else "handed_back"), {}
         self._desk_step(conversation_id, step)
 

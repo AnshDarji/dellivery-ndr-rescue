@@ -39,6 +39,8 @@ Timeline events seen: `DELIVERY_FAILED`, `REATTEMPT_SCHEDULED`, `ADDRESS_UPDATED
 
 → Our key is derived from `(tenant, ndr_id, action)` only, so each NDR can get at most one successful write per action, however many retries or bugs happen.
 
+**Measured on 23 Dec 2026**, on two deliveries we created ourselves: a booking after a confirmed return is accepted, and so is a return after a booking. The last write wins, and the old date stays in `next_attempt`. So an old booking date proves nothing without the status.
+
 ## Errors and limits
 - Random `500 INTERNAL "Upstream timeout"`: 3 of 39 calls (~8%), returned fast (~150 ms). A retry succeeded each time.
 - Rate limit: the 31st call inside a minute → `429 RATE_LIMITED`, `Retry-After: 48` (seconds). No rate-limit headers on normal responses.

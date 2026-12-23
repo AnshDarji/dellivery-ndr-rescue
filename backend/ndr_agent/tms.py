@@ -122,7 +122,7 @@ class TmsClient:
 
     # --- reads ---
     def ndr(self, awb: str) -> dict | None:
-        rows = self._call("GET", "/v1/ndr", params={"awb": awb})["data"]
+        rows = self._call("GET", "/v1/ndr", shows="data", params={"awb": awb})["data"]
         return rows[0] if rows else None
 
     def create_test_ndr(self, reason_code: str, language: str) -> dict:
@@ -132,19 +132,19 @@ class TmsClient:
     def list_ndrs(self, status: str = "open", per_page: int = 50):
         page = 1
         while page:
-            body = self._call("GET", "/v1/ndr", params={"status": status, "page": page, "per_page": per_page})
+            body = self._call("GET", "/v1/ndr", shows="data", params={"status": status, "page": page, "per_page": per_page})
             yield from body["data"]
             page = body.get("next_page")
 
     def shipment(self, awb: str) -> dict:
-        return self._call("GET", f"/v1/shipments/{awb}")
+        return self._call("GET", f"/v1/shipments/{awb}", shows="status")
 
     def pincode_ok(self, pincode: str) -> bool:
         """Remembered for an hour: with 30 calls a minute, asking twice makes someone else wait."""
         known, asked_at = self._pincodes.get(pincode, (False, -PINCODE_SECONDS))
         if self.clock.monotonic() - asked_at < PINCODE_SECONDS:
             return known
-        body = self._call("GET", f"/v1/pincodes/{pincode}")
+        body = self._call("GET", f"/v1/pincodes/{pincode}", shows="valid")
         ok = bool(body.get("valid") and body.get("serviceable"))
         self._pincodes[pincode] = ok, self.clock.monotonic()
         return ok
@@ -175,7 +175,8 @@ class TmsClient:
         return self._write(ndr_id, awb, "payment-mode", {"mode": "prepaid"}, lambda s: bool(s.get("payment_link")))
 
     def return_to_origin(self, ndr_id: str, awb: str, reason: str) -> dict:
-        return self._write(ndr_id, awb, "rto", {"reason": reason}, lambda s: s.get("status") == "RTO_CONFIRMED")
+        return self._write(ndr_id, awb, "rto", {"reason": reason}, lambda s: s.get("status") == "RTO_CONFIRMED",
+                           lambda s: s.get("status") == "REATTEMPT_SCHEDULED")
 
     def opt_out(self, ndr_id: str, awb: str) -> dict:
         return self._write(ndr_id, awb, "opt-out", {}, lambda s: s.get("opted_out") is True)
@@ -218,7 +219,8 @@ class TmsClient:
         except TmsError as e:
             raise TmsUnavailable(e.code, e.status) from e
 
-    def _call(self, method: str, path: str, again=lambda code: None, **kwargs) -> dict:
+    def _call(self, method: str, path: str, again=lambda code: None, shows: str = "", **kwargs) -> dict:
+        """`shows`: a field that the answer to this read must have. An empty "ok" tells us nothing, so we ask again."""
         waited, code, status = 0.0, "NO_RESPONSE", None
 
         def wait(seconds: float) -> bool:
@@ -243,7 +245,7 @@ class TmsClient:
                     body = resp.json()
                 except ValueError:
                     body = None
-                if status < 300 and isinstance(body, dict):
+                if status < 300 and isinstance(body, dict) and (not shows or shows in body):
                     return body | {REPLAYED: True} if resp.headers.get("Idempotent-Replay") == "true" else body
                 code = _error_code(body)
                 if status == 409 and code == "OPTED_OUT":
@@ -274,10 +276,10 @@ def _same(a, b) -> bool:
 
 
 def _other_booking(shipment: dict, date: str, slot: str) -> bool:
-    """True only if the reply clearly names another date or slot."""
+    """True only if the order clearly went another way: another date or slot, or back to the seller."""
     booked = str(shipment.get("next_attempt"))
     dates, slots = re.findall(r"\d{4}-\d\d-\d\d", booked), re.findall("morning|afternoon|evening", booked)
-    return bool(dates and date not in dates or slots and slot not in slots)
+    return shipment.get("status") == "RTO_CONFIRMED" or bool(dates and date not in dates or slots and slot not in slots)
 
 
 def _retry_after(resp: httpx.Response) -> float:

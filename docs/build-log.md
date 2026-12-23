@@ -2,6 +2,17 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — Random rounds found four bugs that 2,500 tests had missed
+The twelve bugs below all needed two things to go wrong together. So we let a program mix them: random messages, our server dies, the courier system loses answers, the team pauses the agent, takes over or hands back, and a second chat about the same order is open. After each step it checks our promises. In the first 400 rounds it found what nobody had thought of:
+- The team hands a chat back after a booking, and we ask "Do you still want your order?".
+- An answer got lost and we are still checking if the booking was saved. The team hands the chat back, and we stop checking.
+- Our server dies in the middle of a booking, and a person takes over before it is back. Nobody learns that the parcel is booked.
+- An empty "ok" to "do you deliver to this pincode?" counted as a no.
+
+Now 4,000 rounds hold every promise. The code of the same morning broke one in 25 of 400. A short version runs with every change (`test_random_rounds.py`).
+
+We also asked the real courier system what it does with a booking after a return. It accepts it: the last write wins.
+
 ## 23 Dec — An outside AI named twelve bugs in the server, and all twelve were real
 We gave it the server code and asked for bugs that it could trace line by line. Before changing anything we wrote a test for each one, and all twelve showed the bug. The worst:
 - **An old answer.** Our key makes the courier system repeat its first answer. The team had moved a booking, and a second chat still said "booked for Tuesday". We look at the order itself now.

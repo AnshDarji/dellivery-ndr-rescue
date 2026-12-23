@@ -22,6 +22,7 @@ python3 -m venv .venv && .venv/bin/pip install -e 'backend[dev]'   # set up
 .venv/bin/python eval/run_eval.py --show                            # score the sample chats and print failures
 .venv/bin/python eval/run_messages.py messages_inbox --show          # score single messages; add --llm for the AI's recorded answers
 .venv/bin/python eval/whole_chats.py chats_outside --show           # score whole chats by what the courier system holds at the end
+.venv/bin/python backend/tests/test_random_rounds.py 1000           # random chats while everything goes wrong, a minute
 .venv/bin/python eval/crash_test.py                                 # kill our server three times mid-chat, about a minute
 .venv/bin/python eval/report.py                                     # refresh the Tests page and docs/eval-report.md
 .venv/bin/python eval/run_live.py --chats 9                         # real TMS, needs a running server and .env
