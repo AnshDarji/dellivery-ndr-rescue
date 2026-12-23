@@ -1,0 +1,133 @@
+"""Finds an address in a message, whole or in parts: house and street, a known place nearby, the pincode."""
+
+import re
+from dataclasses import dataclass
+
+from .digipin import WRITTEN as DIGIPIN
+from .spelling import clean, rx, usual
+from .when import names_a_time
+from .yes import is_yes
+
+
+@dataclass
+class Address:
+    line1: str | None = None
+    landmark: str | None = None
+    pincode: str | None = None
+    bad_pincode: str | None = None  # digits that were clearly meant as a pincode but cannot be one
+    digipin: str | None = None  # the exact place, when the customer shares it
+    area: str | None = None  # an address line without a house number: many villages have none
+
+    def __bool__(self):  # `area` alone does not make a message an address
+        return any((self.line1, self.landmark, self.pincode, self.bad_pincode, self.digipin))
+
+    @property
+    def landmark_line(self) -> str | None:
+        """What the courier reads next to the street: a known place, the exact place, or both."""
+        return ", ".join(filter(None, (self.landmark, self.digipin and f"DIGIPIN {self.digipin}"))) or None
+
+
+_PIN_LABEL = r"(?:pin ?code|pin|पिन ?कोड|पिन|பின்கோடு|பின்)?\s*(?:is|:|-|no\.?)?\s*"
+_PIN = re.compile(rf"{_PIN_LABEL}(?<![\d/-])(\d{{3}} \d{{3}}|\d{{4,7}})(?![\d/-])", re.I)
+_LEAD = re.compile(
+    r"^.*?(?:(?:full|correct|new|sahi|my|mera|right)? ?address(?: is)? ?:|(?:address|location) (?:has |is |was )?(?:changed|change|shifted|updated) (?:to|hokar)|(?:address|pata|पता|एड्रेस|முகவரி) ?(?:is|hai|है)? ?[:=]|(?:address|pata) is(?! (?:wrong|correct|right|incorrect|not|the same|same|ok|fine))|(?:correct|sahi|new|naya) (?:address|pata) (?:hai )?(?=\d|flat|house|h no|plot|makan)|(?:shifted|moved) to|(?:new )?address (?:should|would|will) be|new address(?: is)?|naya address(?: hai)?|नया पता(?: है)?|புதிய முகவரி|the address is wrong\.?|wrong address\.?"
+    r"|address galat hai\.?|(?:galat|galt|glt) (?:pata|pta|address|adress) (?:hai|h)\.?|(?:house no|number) (?:is )?missing(?: tha| hai)?\.?|ghar ka number missing tha\.?"
+    r"|पता गलत है[।.]?|முகவரி தவறு\.?)\s*", re.I)
+_IT_IS = re.compile(r"^(?:it is|it's|its|which is|that is|that's|the rest is|rest is|yeh hai|address is|my address is|mera address)\s+", re.I)
+_LANDMARK = [
+    re.compile(r"^(?:(?:the |my |nearest |nearby )?landmark(?: is| hai)?|near|opposite|opp\.?|behind|beside|next to)[: ]+(.+)$", re.I),
+    re.compile(r"^(.+?) (?:ke|k) (?:paas|pass|saamne|samne|peeche|bagal)(?: mein| me)?(?: (?:mera |hamara )?(?:ghar|makan|flat))?(?: hai)?$", re.I),
+    re.compile(r"^(.+?) के (?:पास|सामने|पीछे)(?: (?:मेरा )?(?:घर|मकान))?(?: है)?$"),
+    re.compile(r"^(.+?) (?:அருகில்|அருகே|எதிரில்|எதிர்ல|பக்கத்தில்|பக்கத்துல|கிட்ட|pakkathula|pakathula|ethirla|edhirla)(?: (?:iruk\w*|veedu|வீடு|இருக்கு?))*$", re.I),
+]
+
+
+PLACE = rx("village|post|ward|thana|tehsil|taluk|district|dist|colony|nagar|gaon|gaanv|gram|tola|mohalla|muhalla|basti|bazaar|bazar|chowk|road|street|gali|lane|marg|vihar|puram|pur|theru|oor"
+            "|गाँव|गांव|ग्राम|टोला|मोहल्ला|मुहल्ला|बस्ती|बाजार|चौक|रोड|गली|मार्ग|नगर|वार्ड|थाना|जिला|कॉलोनी", "தெரு|ஊர்(?!ல)|கிராம|நகர்|சாலை|காலனி|வார்டு")
+HOME = rx("house|flat|door|plot|makan|block|tower|floor|apartments?|villa|building|residency|society|sector|phase|layout|enclave|cross|main|h no|फ्लैट|मकान", "பிளாட்|வீட்டு எண்")
+QUESTION = rx("tell me|what|who|why|how|when|which|hello|hi|hey|kya|kaun|kyu|kyun|kaise|kab|namaste|क्या|कौन|क्यों|कैसे|कब|नमस्ते|हेलो", "என்ன|யார்|ஏன்|எப்படி|எப்போ|வணக்கம்|enna|epdi|yaaru|yen")
+TALK = rx("i|i'm|i've|my|sorry|think|please|it|you|typed|wrong|oh|actually|hi|hello|the|main|maine|mera|galat|maaf|ho gaya|मैं|मैंने|मेरा|गलत|माफ", "நான்|என்|தவறு|மன்னி")
+# Not the name of a place: "leave me", "baad mein batata hoon", "don't know". On usual spellings.
+TALKING = rx("i|me|we|you|am|will|wait|later|leave|busy|know|idea|hoon|raha|rahi|rahe|batata|batati|bataunga|batao|baad|abhi|ruko|pata|nothing|none|मैं|हूँ|रहा|रही|बाद|अभी|रुको|पता|नहीं", "theriya|naan|apram|தெரிய|நான்|அப்புறம்")
+SENTENCE = r"[,\n]|(?<=[^\W\d_]{3})[.!।] +(?=[^\W\d_])"  # not after "No." or "M.G."
+HOUSE_IS = re.compile(r"^(?:the |my |mera |meri )?(?:house|flat|door|plot|makan|makaan|ghar ka) (?:number|no\.?|nambar) (?:is|hai) +(?=\S*\d)", re.I)
+LEFTOVERS = {"the", "my", "and", "is", "aur", "hai", "mera", "और", "है", "மற்றும்", "the area"}
+IN_ONE_BREATH = re.compile(r"(\d[^,\n]*?) +((?:near|opposite|opp\.?|behind|beside|next to|(?:nearest )?landmark(?: is)?:?) )", re.I)  # "12 rose road near sbi atm"
+NO_NUMBER = rx(r"no (?:house|flat|door) (?:number|no)|(?:house|flat|door|ghar ka|makan ka|makaan)? ?(?:number|no|nambar) (?:nahi|nahin|nhi|illa)|(?:don't|dont|do not) have (?:a |any )?(?:house |flat |door )?number"
+                "|नंबर नहीं|नम्बर नहीं", "எண் இல்லை|நம்பர் இல்லை")
+
+
+def _is_house_number(text: str, m: re.Match) -> bool:
+    """"Apartment 1204, Tower 3": four digits with more address after them. A pincode comes last or has its name."""
+    return m[1].isdigit() and len(m[1]) == 4 and m[0].strip() == m[1] and "pin" not in text[:m.start()][-14:].lower() \
+        and bool(re.match(r"[, ]+[^\W\d_]{3}", text[m.end():])) and not _LANDMARK[0].match(text[m.end():].strip(" ,"))
+
+
+# "pin 400001 sorry, pehle 411001 likh diya tha": a corrected mistake, not the pincode
+OLD_BEFORE = re.compile(r"\b(?:pehle|pahle|earlier|old|purana|galat|wrong|not)(?: \w+){0,2}\W*$|(?:पहले|पुराना|गलत)\W*$", re.I)
+OLD_AFTER = re.compile(r"^\W*(?:(?:was|is|galat|pehle|earlier|wrong|nahi|nhi|गलत|पहले|नहीं)\b(?! correct| right)|likh diya)", re.I)
+
+
+def parse_address(text: str) -> Address:
+    text, a = clean(text), Address()
+    if m := DIGIPIN.search(text):
+        a.digipin, text = m[1].replace("-", "").upper(), DIGIPIN.sub("", text)
+    pins = [m for m in _PIN.finditer(text) if not _is_house_number(text, m)]
+    current = [m for m in pins if not (OLD_BEFORE.search(text[:m.start(1)]) or OLD_AFTER.search(text[m.end(1):]))]
+    for m in current or pins:
+        digits = m[1].replace(" ", "")
+        if len(digits) == 6 and digits[0] != "0":
+            a.pincode, a.bad_pincode = digits, None
+        elif not a.pincode:
+            a.bad_pincode = digits
+    rest = text
+    for m in reversed(pins):
+        rest = rest[:m.start()] + rest[m.end():]
+    while (shorter := _LEAD.sub("", rest)) != rest:  # "House no is missing. Full address: ..."
+        rest = shorter
+    rest = _IT_IS.sub("", re.sub(r"\bopp\. ?", "opposite ", rest, flags=re.I))
+    line = []
+    for part in (p.strip(" .।-!") for p in re.split(SENTENCE, IN_ONE_BREATH.sub(r"\1, \2", rest))):
+        part = HOUSE_IS.sub("", _IT_IS.sub("", part))
+        if part.lower() in LEFTOVERS or is_yes(part):
+            continue
+        landmark = next((m[1] for rx in _LANDMARK if (m := rx.match(part))), None)
+        if landmark:
+            a.landmark = landmark
+        elif part:
+            line.append(part)
+    # "Sorry, I typed it wrong. Flat 9, Rose Apartments": the words before the house number are talk, not address.
+    first = next((i for i, part in enumerate(line) if re.search(r"\d", part)), 0)
+    line = [part for i, part in enumerate(line) if i >= first or not TALK.search(part)]
+    # A deliverable line needs a house number; without one this may be ordinary text, or a village.
+    is_time = line and names_a_time(usual(line[0])) and not any(place.search(", ".join(line)) for place in (PLACE, HOME))  # "24th afternoon", "come tomorrow before 11"
+    if line and re.search(r"\d", line[0]) and not is_time:
+        a.line1 = ", ".join(line)
+    elif line and not NO_NUMBER.search(rest):
+        a.area = ", ".join(line)
+    return a
+
+
+MY_HOME = rx(r"(?:live|living|stay|staying|reside|residing) (?:in|at|near|opposite|behind)|(?:house|flat|door|plot) (?:number|no)|ke (?:peeche|saamne|samne)|(?:ghar|makan|flat) (?!pe|par|me|mein|nahi|aa)\w+(?: \w+){0,4} (?:hai|mein|ke paas)"
+             "|के (?:पीछे|सामने|पास)|(?:रहता|रहती|रहते) (?:हूँ|हैं)|மாடி|வீட்டு எண்")
+
+
+def holds_address(text: str) -> bool:
+    """Such a text never goes to an outside AI. Names, numbers and places in other texts get masked."""
+    a = parse_address(text)
+    return bool(a.line1 or a.landmark or a.pincode or MY_HOME.search(usual(clean(text))))
+
+
+_NUMBER = r"\d+[a-z]?(?:/\d+)?"
+_HOME = r"flat|house|door|plot|makan|makaan|ghar|फ्लैट|फ़्लैट|मकान|घर|பிளாட்|வீட்டு"
+HOME_NUMBER = re.compile(rf"(?:{_HOME})(?: ka| का)? ?(?:number|no\.?|nambar|नंबर|எண்)?(?: is| hai| है)? ({_NUMBER})", re.I)
+NOT_NUMBER = re.compile(rf"\bnot (?:{_HOME})? ?{_NUMBER}|{_NUMBER} (?:nahi|nahin|nhi|नहीं|இல்லை)", re.I)
+
+
+def fix_number(line: str | None, text: str) -> str | None:
+    """"No, it's flat 18, not 8": the saved line with only that number changed. The customer is asked again."""
+    said = NOT_NUMBER.sub("", clean(text))
+    new, old = HOME_NUMBER.search(said), list(HOME_NUMBER.finditer(line or "")) or list(re.finditer(rf"({_NUMBER})", line or ""))
+    if not new or len(re.findall(r"\d+", said)) != 1 or len(old) != 1 or len(said.split()) > 9:
+        return None
+    return line[:old[0].start(1)] + new[1] + line[old[0].end(1):]

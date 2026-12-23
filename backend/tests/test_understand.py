@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from ndr_agent.understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, fix_number,
+from ndr_agent.address import fix_number
+from ndr_agent.understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO,
                                   detect_language, understand)
 
 MONDAY = dt.date(2026, 12, 21)

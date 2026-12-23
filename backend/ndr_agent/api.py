@@ -37,7 +37,8 @@ WAITING_ROOM = 400
 
 # Handed over by the agent, taken over by a person, or saved with a delivery still to be booked.
 NEEDS_TEAM = or_(db.ConversationRow.state == "handed_off", db.ConversationRow.mode == "human",
-                 (db.ConversationRow.state == "done") & db.ConversationRow.desk_reason.is_not(None))
+                 (db.ConversationRow.state == "done") & db.ConversationRow.desk_reason.is_not(None),
+                 db.ConversationRow.desk_reason.is_not_distinct_from("wish_after_stop"))
 
 
 class StartEval(BaseModel):

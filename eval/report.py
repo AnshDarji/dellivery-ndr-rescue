@@ -7,7 +7,6 @@
 import datetime as dt
 import json
 import sys
-import time
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -16,10 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from ndr_agent import checker, lab  # noqa: E402
-from ndr_agent.config import Settings  # noqa: E402
-from ndr_agent.reader import Reader  # noqa: E402
-from ndr_agent.similar import Similar  # noqa: E402
-from ndr_agent.understand import understand  # noqa: E402
+from recorded import Recorded, SecondReader, read_alone  # noqa: E402
 from run_eval import run_chat  # noqa: E402
 
 TODAY = dt.date(2026, 12, 21)
@@ -30,10 +26,11 @@ def rows(name: str) -> list[dict]:
     return [json.loads(line) for line in (DATA / f"{name}.jsonl").open(encoding="utf-8")]
 
 
-def chats() -> dict:
+def chats(with_ai: bool) -> dict:
+    second = SecondReader(Recorded()) if with_ai else None
     groups = defaultdict(lambda: {"right": 0, "total": 0})
     for seed, row in enumerate(rows("sample_conversations")):
-        passed = not run_chat(row, 0.08, seed)[0]
+        passed = not run_chat(row, 0.08, seed, second)[0]
         for group in ("all", f"language:{row['language']}", f"outcome:{row['gold']['action']}"):
             groups[group]["total"] += 1
             groups[group]["right"] += passed
@@ -43,32 +40,17 @@ def chats() -> dict:
     return {"all": groups["all"], "by_language": pick("language:"), "by_outcome": pick("outcome:")}
 
 
-def single_messages(reader: Reader | None, name: str) -> dict:
+def single_messages(second: SecondReader, name: str) -> dict:
     """Read one message at a time as the service does: rules, then the AI if there is one, then our examples."""
-    similar = Similar()
-    scores, cost, asked = defaultdict(Counter), 0.0, 0
+    scores = defaultdict(Counter)
     for row in rows(name):
-        got = understand(row["text"], TODAY)
-        if got.intent is None and not (got.yes or got.address.landmark or got.address.pincode):
-            use_ai = reader and not got.address.line1
-            read, call = reader.read(row["text"], TODAY) if use_ai else (None, None)
-            for _ in range(4 if use_ai else 0):  # free plans allow a few calls a minute; we measure understanding, not the plan
-                if call and call.answer:
-                    break
-                time.sleep(20)
-                read, call = reader.read(row["text"], TODAY)
-            asked, cost = asked + bool(use_ai), cost + (call.rupees if call else 0)
-            if not (call and call.answer):
-                read, _ = similar.read(row["text"], TODAY)
-            got = read or got
+        got = read_alone(row["text"], TODAY, second)
         right = got.intent == row["intent"]
         if row["intent"] == "reattempt":
             right = right and ((got.day - TODAY).days if got.day else None, got.slot) == (row["day_offset"], row["slot"])
         result = "right" if right else "missed" if got.intent is None else "wrong"
         for group in ("all", row["language"]):
             scores[group][result] += 1
-    if reader:
-        print(f"{name}: asked the LLM {asked} times, {cost:.3f} rupees in total")
     return {group: {"right": n["right"], "missed": n["missed"], "wrong": n["wrong"]} for group, n in scores.items()}
 
 
@@ -86,16 +68,14 @@ def table(title: str, scores: dict) -> str:
 
 
 if __name__ == "__main__":
-    reader = Reader(Settings.load()) if "--llm" in sys.argv else None
-    if reader and not reader.ready:
-        sys.exit("Set GROQ_API_KEY or GEMINI_API_KEY in .env first")
+    ai = Recorded() if "--llm" in sys.argv else None
     with ProcessPoolExecutor() as pool:
         walk = [pool.submit(checker.check, 3, (reason,)) for reason in ("CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "COD_NOT_READY")]
-        sample, broken = pool.submit(chats), pool.submit(lab.run, 100, 0.3)
-        messages = single_messages(reader, "messages_blind")
-        studied = sum(single_messages(None, name)["all"]["right"] for name in ("messages", "messages_fresh", "messages_unseen"))
+        sample, broken = pool.submit(chats, bool(ai)), pool.submit(lab.run, 100, 0.3)
+        messages = single_messages(SecondReader(ai), "messages_blind")
+        studied = sum(single_messages(SecondReader(None), name)["all"]["right"] for name in ("messages", "messages_fresh", "messages_unseen"))
         walks, sample, broken = [w.result() for w in walk], sample.result(), broken.result()
-    who = "our rules, then the AI for what they miss" if reader else "our rules and our own examples; the AI step is not measured yet"
+    who = "our rules and, for unclear or twisted messages, the AI" if ai else "our rules and our own examples, without the AI"
     states = {"depth": 3, "states": sum(w["states"] for w in walks), "steps_tried": sum(w["steps_tried"] for w in walks),
               "violations": sum(len(w["violations"]) for w in walks)}
     report = {"made_on": str(dt.date.today()), "chats": sample, "messages": messages, "reader": who, "checker": states}

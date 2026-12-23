@@ -95,7 +95,7 @@ def overview(session, tenant_id: str) -> dict:
     for chat in chats:
         c = by_id[chat.id] = home[chat.ndr_id]
         flow.setdefault(reason[chat.ndr_id], Counter())[result(chat)] += 1
-        c["need"] += chat.state == "handed_off" or chat.mode == "human" or chat.state == "done" and chat.desk_reason is not None
+        c["need"] += chat.state == "handed_off" or chat.mode == "human" or chat.state == "done" and chat.desk_reason is not None or chat.desk_reason == "wish_after_stop"
         if chat.outcome == "reattempt":  # each order once, by its latest answer
             visit = chat.data.get("visit")
             booked["came" if visit == "came" else "missed" if visit in ("nobody", "not_received") else "open"] += 1

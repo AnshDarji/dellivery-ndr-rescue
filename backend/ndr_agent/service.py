@@ -33,7 +33,8 @@ from .privacy import fingerprint
 from .reader import Reader
 from .similar import Similar
 from .tms import RateLimiter, TmsClient, TmsError
-from .understand import REATTEMPT, clean, is_opt_out, parse_address
+from .address import holds_address
+from .understand import REATTEMPT, is_opt_out
 
 log = logging.getLogger("ndr_agent.service")
 known_examples = lru_cache(Similar)  # read from disk once
@@ -232,12 +233,12 @@ class Service:
                         db.MessageRow.conversation_id == conversation_id, ~db.MessageRow.handled).order_by(db.MessageRow.id)).all()
                 paused = row.mode == "agent" and self.paused(row.tenant_id, row.channel)
                 if paused:  # only a STOP is heard; the rest waits for the end of the pause or for a person
-                    waiting = [m for m in waiting if is_opt_out(clean(m.text))]
+                    waiting = [m for m in waiting if is_opt_out(m.text)]
                 message = next(iter(waiting), None)
                 if message is None:
                     break
                 self._run(conversation_id, lease, lambda agent, c, m=message: agent.on_message(c, m.text), message.id,
-                          stop=is_opt_out(clean(message.text)))
+                          stop=is_opt_out(message.text))
             if not paused or row.desk_reason == "opt_out_not_saved":
                 self._run(conversation_id, lease, self._due_work)
         finally:
@@ -302,12 +303,10 @@ class Service:
         rules = brand_rules(row.brand)
         private = json.loads(self._vault.decrypt(row.private.encode()))
 
-        def read(text: str, today: dt.date):
-            """For what the rules miss: ask the AI. Without one, or when it fails, look for a similar example."""
+        def read(text: str, today: dt.date, guess: bool = True):
+            """Ask the AI. Without an answer, and only for a guess, look for a similar example of ours."""
             meaning, call = None, None
-            a = parse_address(text)
-            looks_private = a.line1 or a.landmark or a.pincode  # addresses stay with us; other numbers get masked
-            if self.reader.ready and not looks_private and self._llm_calls_today() < self.settings.llm_daily_limit:
+            if self.reader.ready and not holds_address(text) and self._llm_calls_today() < self.settings.llm_daily_limit:
                 meaning, call = self.reader.read(text, today, private)
             if call:
                 trace.append(("asked_ai", {"model": call.model, "saw": call.masked, "answer": call.answer, "ms": call.ms}))
@@ -317,6 +316,8 @@ class Service:
                     own.commit()
             if call and call.answer:  # it answered, even if only "not sure"
                 return meaning
+            if not guess:
+                return None
             meaning, example = self.similar.read(text, today)
             if example:
                 trace.append(("looks_like", {"example": example}))
@@ -465,7 +466,7 @@ class Service:
     def finish(self, conversation_id: str) -> None:
         """The team is done with this order. If the customer writes again, it comes back to the team."""
         def step(row, c, s):
-            if not (row.mode == "human" or c.state == HANDED_OFF or c.state == DONE and c.desk_reason):
+            if not (row.mode == "human" or c.state == HANDED_OFF or c.state == DONE and c.desk_reason or c.desk_reason == "wish_after_stop"):
                 raise NotAllowed("The agent is still working on this order.")
             if row.mode != "human" and c.desk_reason == "write_outcome_unknown" and c.settle_tries < MAX_SETTLE_TRIES:
                 raise NotAllowed("We are still checking if the courier system saved this. Please wait a few minutes.")
@@ -473,6 +474,8 @@ class Service:
             c.visit, c.expecting = c.visit or "closed", None  # they are done with it, so we do not ask either
             if c.state != OPTED_OUT:  # a STOP stays a STOP
                 c.state, c.outcome, c.desk_reason, c.pending = DONE, c.outcome or "by_team", None, None
+            elif c.desk_reason == "wish_after_stop":
+                c.desk_reason = None
             return "finished_by_team", {}
         self._desk_step(conversation_id, step)
 

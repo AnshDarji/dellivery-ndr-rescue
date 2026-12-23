@@ -83,7 +83,7 @@ function SignIn({ done }: { done: () => void }) {
 }
 
 const VIEWS = [['desk', 'Needs you'], ['active', 'In progress'], ['done', 'Finished'], ['', 'All']] as const
-const needsYou = (r: Row) => r.state === 'handed_off' || r.mode === 'human' || r.state === 'done' && r.desk_reason !== null
+const needsYou = (r: Row) => r.state === 'handed_off' || r.mode === 'human' || r.state === 'done' && r.desk_reason !== null || r.desk_reason === 'wish_after_stop'
 const booking = (b: Booking) => `${day(b.date)}, ${b.slot}`
 
 /** What is going on with an order, in one line. */
@@ -166,6 +166,7 @@ const HELP: Record<string, [string, string]> = {
   opt_out_not_saved: ['STOP is not saved in the courier system yet', 'We are silent already, and we keep trying to save it.'],
   promise_broken: ['The parcel did not come', 'We asked after the promised time, and the customer says they do not have it.'],
   visit_unclear: ['Please read the last message', 'We asked if the parcel came, and the answer was not clear.'],
+  wish_after_stop: ['No more messages, but they still want the parcel', 'Do not write to them. Read their last message, then phone them.'],
   no_payment_link: ['The courier system gave no payment link', 'The customer wants to pay online.'],
 }
 function headline(d: Detail): [string, string] {

@@ -2,7 +2,7 @@ import pytest
 
 from ndr_agent.digipin import digipin
 from ndr_agent.privacy import mask
-from ndr_agent.understand import parse_address
+from ndr_agent.address import parse_address
 
 
 def test_matches_the_examples_india_post_publishes():

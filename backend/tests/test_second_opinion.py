@@ -5,7 +5,7 @@ import datetime as dt
 import pytest
 
 from ndr_agent.engine import Agent, Ndr
-from ndr_agent.understand import OPT_OUT, PRICE, REATTEMPT, RTO, Understanding, clean, is_opt_out, is_twisted, understand
+from ndr_agent.understand import OPT_OUT, PRICE, REATTEMPT, RTO, Understanding, is_opt_out, is_twisted, understand
 
 MONDAY = dt.date(2026, 12, 21)
 
@@ -15,7 +15,7 @@ def talk(tms, clock):
     def start(answer, *turns):
         asked = []
 
-        def ai(text, today):
+        def ai(text, today, guess):
             asked.append(text)
             return answer
         agent = Agent(tms, clock, reader=ai)
@@ -63,16 +63,18 @@ def test_stop_and_money_are_never_decided_by_the_ai(talk, text, intent):
 
 def test_an_ai_cannot_turn_a_refused_day_into_the_old_one(talk):
     c, _, _ = talk(by_ai(REATTEMPT), "tomorrow morning", "sorry I will not be at home then, I am at the office all morning")
-    assert c.day is None and c.pending is None
+    assert c.slot is None and c.pending is None and c.expecting == "slot"  # another time on that day
 
 
 def test_what_counts_as_twisted():
-    assert is_twisted(TWISTED) and is_twisted("friday... no wait") and not is_twisted("kal shaam ko bhej do please")
+    assert all(is_twisted(text, understand(text, MONDAY)) for text in (TWISTED, "friday... no wait", "come tomorrow, I can't today", "kal nahi parso"))
+    text = "kal shaam ko bhej do please"
+    assert not is_twisted(text, understand(text, MONDAY))
 
 
 @pytest.mark.parametrize("text", ["Roko", "Niruthu", "inimel oru message kooda anuppadhinga", "band karo"])
 def test_short_words_for_stop(text):
-    assert is_opt_out(clean(text))
+    assert is_opt_out(text)
 
 
 def test_no_more_robot_answers_is_a_wish_for_a_person():

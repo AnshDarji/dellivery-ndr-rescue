@@ -1,7 +1,7 @@
 """Score how well single realistic messages are understood, by language.
 
     .venv/bin/python eval/run_messages.py messages_outside --show        # rules, then our own examples
-    .venv/bin/python eval/run_messages.py messages_outside --show --llm  # rules, then the real AI (keys in .env)
+    .venv/bin/python eval/run_messages.py messages_outside --show --llm  # with the AI: its recorded answers, see recorded.py
 
 This is a measurement, not a pass mark: a wrong action is far worse than a miss, so they are counted apart.
 A message is right only if everything in it was read: what is wanted, the day, the time, a request for the rider.
@@ -10,55 +10,44 @@ A message is right only if everything in it was read: what is wanted, the day, t
 import datetime as dt
 import json
 import sys
-import time
 from collections import Counter, defaultdict
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "backend"))
+from recorded import ROOT, Recorded, SecondReader, read_alone
 
-from ndr_agent.config import Settings  # noqa: E402
-from ndr_agent.reader import Reader  # noqa: E402
-from ndr_agent.similar import Similar  # noqa: E402
-from ndr_agent.understand import Understanding, is_twisted, understand, with_second_opinion  # noqa: E402
+from ndr_agent.address import parse_address
+from ndr_agent.understand import Understanding
 
 TODAY = dt.date(2026, 12, 21)
-similar, reader = Similar(), Reader(Settings.load()) if "--llm" in sys.argv else None
 
 
-def second_look(text: str, today: dt.date) -> tuple[Understanding | None, str]:
-    """As the service does it: the AI if there is one, otherwise the most alike of our examples."""
-    for _ in range(4 if reader else 0):
-        read, call = reader.read(text, today)
-        if call and call.answer:
-            return read, "AI"
-        time.sleep(15)  # free plans allow a few calls a minute
-    return similar.read(text, today)[0], "example"
-
-
-scores = defaultdict(Counter)
-name = next((a for a in sys.argv[1:] if not a.startswith("-")), "messages_blind")
-for line in (ROOT / f"eval/data/{name}.jsonl").open(encoding="utf-8"):
-    row = json.loads(line)
-    today = dt.date.fromisoformat(row.get("today", str(TODAY)))
-    first, by = understand(row["text"], today), "rules"
-    got, unclear = first, first.intent is None and not (first.yes or first.address.landmark or first.address.pincode or first.address.line1)
-    if unclear or reader and is_twisted(row["text"]) and not (first.yes or first.address.landmark or first.address.pincode):
-        read, by = second_look(row["text"], today)
-        got = with_second_opinion(first, read, unclear)
+def is_right(row: dict, got: Understanding, today: dt.date) -> bool:
     offset = (got.day - today).days if got.day else None
-    right = (got.intent != "rto" if row["intent"] == "not_a_return" else got.intent == row["intent"]) and set(row.get("requests", [])) <= set(got.requests)
-    if row["intent"] == "reattempt":
-        right = right and (offset, got.slot) == (row["day_offset"], row["slot"])
-    if row.get("pincode"):
-        right = right and first.address.pincode == row["pincode"]
-    if row.get("nobody_came"):
-        right = right and got.nobody_came
-    result = "right" if right else "missed" if got.intent is None else "wrong"
-    for group in (row["language"], "all"):
-        scores[group][result] += 1
-    if result != "right" and "--show" in sys.argv:
-        print(f"{result} by {by}: {row['text']} -> {got.intent} {offset} {got.slot} {first.requests}")
+    return all((
+        got.intent != "rto" if row.get("intent") == "not_a_return" else got.intent == row.get("intent"),
+        row.get("intent") != "reattempt" or (offset, got.slot) == (row.get("day_offset", offset), row.get("slot", got.slot)),
+        set(row.get("requests", [])) <= set(got.requests),
+        "pincode" not in row or parse_address(row["text"]).pincode == row["pincode"],
+        got.nobody_came or not row.get("nobody_came")))
 
-for language, n in scores.items():
-    print(f"{language:<9} right {n['right']}/{n.total()}, missed {n['missed']}, wrong {n['wrong']}")
+
+def main() -> None:
+    ai = Recorded() if "--llm" in sys.argv else None
+    second, scores = SecondReader(ai), defaultdict(Counter)
+    name = next((a for a in sys.argv[1:] if not a.startswith("-")), "messages_blind")
+    for line in (ROOT / f"eval/data/{name}.jsonl").open(encoding="utf-8"):
+        row = json.loads(line)
+        today = dt.date.fromisoformat(row.get("today", str(TODAY)))
+        got = read_alone(row["text"], today, second)
+        result = "right" if is_right(row, got, today) else "missed" if got.intent is None else "wrong"
+        for group in (row["language"], "all"):
+            scores[group][result] += 1
+        if result != "right" and "--show" in sys.argv:
+            print(f"{result} by {got.by}: {row['text']} [{row.get('intent')} {row.get('day_offset')} {row.get('slot')} {row.get('requests', '')}] -> {got.intent} {got.day and (got.day - today).days} {got.slot} {got.requests}")
+    for language, n in scores.items():
+        print(f"{language:<9} right {n['right']}/{n.total()}, missed {n['missed']}, wrong {n['wrong']}")
+    if ai:
+        print(f"{len(ai.answers)} answers of the AI on file, {len(ai.unanswered)} texts here without one")
+
+
+if __name__ == "__main__":
+    main()

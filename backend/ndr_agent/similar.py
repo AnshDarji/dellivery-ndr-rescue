@@ -10,7 +10,8 @@ import math
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from .understand import NOT_ORDERED, OPT_OUT, REATTEMPT, RTO, Understanding, clean, understand
+from .spelling import clean, usual
+from .understand import NOT_ORDERED, OPT_OUT, REATTEMPT, RTO, Understanding, understand
 
 CLOSE = 0.30  # how alike the best example must be, from 0 to 1
 VERY_CLOSE = 0.45  # for a STOP, which cannot be taken back
@@ -64,5 +65,5 @@ class Similar:
             said = understand(text, today)  # days and times always come from the rules, never from a guess
             u.day, u.slot, u.nobody_came = said.day, said.slot, said.nobody_came or understand(example, today).nobody_came
         if meaning == RTO:
-            u.rto_reason = "customer says not ordered" if NOT_ORDERED.search(clean(example)) else "customer does not want it"
+            u.rto_reason = "customer says not ordered" if NOT_ORDERED.search(usual(clean(example))) else "customer does not want it"
         return u, example

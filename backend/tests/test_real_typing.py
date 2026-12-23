@@ -5,7 +5,7 @@ import datetime as dt
 import pytest
 
 from ndr_agent.understand import (
-    ADDRESS, HUMAN, OPT_OUT, REATTEMPT, RTO, clean, is_opt_out, understand)
+    ADDRESS, HUMAN, OPT_OUT, REATTEMPT, RTO, is_opt_out, understand)
 
 MONDAY = dt.date(2026, 12, 21)
 
@@ -39,12 +39,12 @@ def test_call_first_is_heard_in_every_form(text):
 
 @pytest.mark.parametrize("text", ["ab msg mt krna", "msg bnd kro yaar", "dobara message mat karna", "inimel message panadhinga", "disturb mat karo, msg mat bhejo", "no more msgs"])
 def test_a_wish_for_silence_is_heard(text):
-    assert is_opt_out(clean(text)) and understand(text, MONDAY).intent == OPT_OUT
+    assert is_opt_out(text) and understand(text, MONDAY).intent == OPT_OUT
 
 
 @pytest.mark.parametrize("text", ["delivery band mat karna", "rider ko mat bhejna kal", "phone mt krna, seedha aa jana", "band ghar ke saamne", "call mat karna, parcel bhej do"])
 def test_other_wishes_are_not_silence(text):
-    assert not is_opt_out(clean(text))
+    assert not is_opt_out(text)
 
 
 @pytest.mark.parametrize("text, intent", [

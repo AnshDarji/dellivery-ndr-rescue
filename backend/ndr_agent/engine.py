@@ -8,12 +8,16 @@ Rules that must always hold:
 
 import copy
 import datetime as dt
+import re
 from dataclasses import dataclass, field
 
+from .address import NO_NUMBER, PLACE, QUESTION, TALKING, Address, fix_number
 from .messages import LANGUAGES, courier_note, render
+from .spelling import clean, usual
 from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
-from .understand import (ABUSE, ADDRESS, ADDRESS_FINE, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, WHO, YES_FILLER, NO_NUMBER, PLACE, QUESTION, CAME, agrees, begins_with_yes,
-                         Address, Understanding, clean, detect_language, fix_number, has_it, read_visit, understand, is_twisted, with_second_opinion)
+from .understand import (ABUSE, ADDRESS, ADDRESS_FINE, CAME, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, WHO,
+                         Understanding, detect_language, has_it, is_twisted, read_visit, understand, with_second_opinion)
+from .yes import YES_FILLER, agrees, begins_with_yes, is_no
 
 ACTIVE, DONE, HANDED_OFF, CLOSED, OPTED_OUT = "active", "done", "handed_off", "closed", "opted_out"
 
@@ -23,6 +27,7 @@ WINDOW_DAYS = 3  # the TMS accepts today up to today + 3
 # The TMS does not define slot hours. We refuse a slot for today only once it is clearly over (IST).
 SLOT_OVER = {"morning": 12, "afternoon": 17, "evening": 21}
 REMINDER_HOURS = range(9, 20)  # IST
+BARE_NUMBER = re.compile(r"\W*(\d{1,2})\W*(?:ok|okay|pls|please|only)?\W*", re.I)
 
 
 @dataclass
@@ -53,6 +58,7 @@ class Conversation:
     pincode_failures: int = 0
     written: str | None = None  # the one TMS action done, or possibly done, for this NDR
     address_saved: bool = False
+    wish_after_stop: bool = False  # "no messages, just bring it tomorrow": we are silent, the team sees it
     outcome: str | None = None
     desk_reason: str | None = None  # why a person has to look at this
     reminded: bool = False
@@ -72,7 +78,7 @@ class Agent:
                  calls: bool = True, ask_after: bool = False):
         self.tms, self.clock = tms, clock
         self.opted_out = set() if opted_out is None else opted_out  # ours, so it holds when the TMS is down
-        self.reader = reader  # for what the rules miss: reader(text, today) -> Understanding, or None if it cannot tell
+        self.reader = reader  # reader(text, today, guess) -> Understanding, or None if it cannot tell
         self.trace = trace or (lambda kind, **data: None)
         self.allowed_actions = allowed_actions or (REATTEMPT, ADDRESS, PREPAID, RTO)
         self.languages = languages or LANGUAGES
@@ -101,12 +107,12 @@ class Agent:
             c.language = detect_language(text, c.language)
             if c.language not in self.languages:
                 c.language = self.languages[0]
-            u = understand(text, self._today())
+            u = understand(self._next_to_the_question(c, text), self._today(), c.pending)
             u.yes = u.yes or c.pending is not None and agrees(text, u, c.pending, c.day, c.slot)
             if self.reader and self._may_ask(c, text, u):
                 unclear = self._is_unclear(c, text, u)
-                if unclear or is_twisted(text):
-                    u = with_second_opinion(u, self.reader(text, self._today()), unclear)
+                if unclear or is_twisted(text, u):
+                    u = with_second_opinion(u, self.reader(text, self._today(), unclear), text, unclear)
             self.trace("understood", by=u.by, intent=u.intent, day=u.day, slot=u.slot, yes=u.yes, no=u.no,
                        gave=[part for part, value in vars(u.address).items() if value],  # which parts, never the text
                        nobody_came=u.nobody_came or None, requests=u.requests or None, language=c.language)
@@ -178,6 +184,7 @@ class Agent:
     # --- routing ---
     def _handle(self, c: Conversation, text: str, u: Understanding) -> None:
         if u.intent == OPT_OUT:
+            c.wish_after_stop = u.also_wants
             return self._opt_out(c)
         if c.state == HANDED_OFF:
             if c.desk_reason not in ("no_reply", "book_delivery"):
@@ -213,7 +220,7 @@ class Agent:
             return self._commit(c)
         if intent is None and u.yes and c.expecting == "want":
             intent = REATTEMPT
-        if intent is None and u.no and c.expecting == "want" and len(text.split()) <= 3:
+        if intent is None and c.expecting == "want" and is_no(text):
             intent, u.rto_reason = RTO, "customer does not want it"
 
         if u.nobody_came and not c.nobody_came:
@@ -223,11 +230,16 @@ class Agent:
             c.address.line1 = line
             return self._ask_confirmation(c, ADDRESS)
         if intent == REATTEMPT:
-            if u.no and not (u.day or u.slot or u.nobody_came):  # "I won't be home then" rules out what was proposed
+            if u.not_then:  # "not tomorrow", "not in the morning"
+                c.day, c.slot = (None if one in u.not_then else one for one in (c.day, c.slot))
+            elif u.no and not (u.day or u.slot or u.nobody_came):  # "I won't be home then" rules out what was proposed
                 c.day = c.slot = None
             c.day, c.slot = u.day or c.day, u.slot or c.slot
-            if c.expecting in ("landmark", "pincode") and c.address and not ADDRESS_FINE.search(text):
-                return self._miss(c, None, repeat_question=True)  # first the rest of the new address, or the parcel goes to the old one
+            if u.any_time and not (c.day and c.slot):
+                self._first_free(c, u.not_then)
+            if not ADDRESS_FINE.search(usual(clean(text))) and (
+                    c.expecting in ("landmark", "pincode") and c.address or c.expecting == "line1" and not c.misses):
+                return self._miss(c, None, repeat_question=True)  # first the address, or the parcel goes to the old one. The day is remembered
             return self._continue_reattempt(c)
         if intent == ADDRESS and c.address_saved:
             return self._hand_off(c, "change_after_done")
@@ -270,7 +282,7 @@ class Agent:
             return ADDRESS
         if c.expecting == "line1" and (NO_NUMBER.search(clean(text)) or _is_village(text, u)):
             return ADDRESS
-        if c.expecting == "landmark" and u.intent is None and not begins_with_yes(text) and not (u.yes or u.no or QUESTION.search(clean(text))) and len(text.split()) <= 8:
+        if c.expecting == "landmark" and u.intent is None and not begins_with_yes(text) and not (u.yes or u.no or QUESTION.search(clean(text)) or TALKING.search(usual(clean(text)))) and len(text.split()) <= 8:
             u.address.landmark = clean(text).strip(" .।")
             return ADDRESS
         if c.address_saved and u.intent == ADDRESS and not u.address:  # "same address, tomorrow morning"
@@ -291,9 +303,15 @@ class Agent:
         """Worth a second look?"""
         if not self._may_ask(c, text, u):
             return False
-        if _is_thanks(text, u) or (u.no and (c.pending or c.expecting == "want") and len(text.split()) <= 3):
+        if _is_thanks(text, u) or is_no(text) and (c.pending or c.expecting == "want"):
             return False
         return self._intent_in_context(c, text, u) is None
+
+    def _next_to_the_question(self, c: Conversation, text: str) -> str:
+        """"24" means a date when we asked for the day, and an hour when we asked for the time."""
+        if c.expecting in ("day", "slot") and (m := BARE_NUMBER.fullmatch(text)):
+            return f"{m[1]} {'ko' if c.expecting == 'day' else 'baje'}"
+        return text
 
     # --- re-attempt ---
     def _today(self) -> dt.date:
@@ -305,6 +323,14 @@ class Agent:
             return False
         latest = SLOT_OVER[slot or "evening"]
         return day != today or self.clock.now().hour < latest
+
+    def _first_free(self, c: Conversation, not_then: set) -> None:
+        """"Any time is fine": propose the first part of the day that is free. They still have to say yes."""
+        if not c.day and c.expecting == "day":
+            days = (self._today() + dt.timedelta(days=i) for i in range(1, WINDOW_DAYS + 1))
+            c.day = next((day for day in days if self._is_bookable(day, None) and day not in not_then), None)
+        if c.day and not c.slot:
+            c.slot = next((slot for slot in SLOT_OVER if self._is_bookable(c.day, slot) and slot not in not_then), None)
 
     def _continue_reattempt(self, c: Conversation) -> None:
         c.pending = None
@@ -427,7 +453,7 @@ class Agent:
             c.settle_tries += 1
             c.desk_reason = "opt_out_not_saved"  # tick() tries again; we stay silent either way
             return
-        c.desk_reason = None
+        c.desk_reason = "wish_after_stop" if c.wish_after_stop else None
 
     def settle(self, c: Conversation) -> list[str]:
         """Finish a write whose outcome was unknown. Safe to repeat, because the key is the same."""
@@ -492,4 +518,4 @@ def _is_village(text: str, u: Understanding) -> bool:
 
 
 def _is_thanks(text: str, u: Understanding) -> bool:
-    return u.yes or all(word in YES_FILLER for word in clean(text).lower().strip(" .!").split())
+    return u.yes or all(word in YES_FILLER for word in usual(clean(text)).lower().strip(" .!").split())

@@ -36,7 +36,7 @@ const DESK: Record<string, string> = {
   pincode: 'Pincode did not work twice', change_after_done: 'Wants a change',
   book_delivery: 'A delivery still has to be booked', write_outcome_unknown: 'Courier did not confirm. We keep checking',
   already_done_differently: 'Courier has a different booking', opt_out_not_saved: 'STOP not saved with the courier yet',
-  no_payment_link: 'No payment link from the courier', promise_broken: 'The parcel did not come', visit_unclear: 'Unclear if the parcel came',
+  no_payment_link: 'No payment link from the courier', promise_broken: 'The parcel did not come', wish_after_stop: 'No more messages, but still wants the parcel', visit_unclear: 'Unclear if the parcel came',
 }
 /** The courier system's own words, in plain English. */
 export const EVENTS: Record<string, string> = {

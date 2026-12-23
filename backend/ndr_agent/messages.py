@@ -315,22 +315,30 @@ _AMOUNT = re.compile(r"(?:₹|\brs\.?|\binr) ?(\d[\d,]*)|(\d[\d,]*) ?(?:₹|rs\b
 _LESS = r"(?:off|less|back|kam|wapas|vapas|कम|वापस|குறை\w*|திரும்ப|தள்ளுபடி)"
 MONEY_PROMISE = re.compile(
     rf"refund|discount|cash ?back|coupon|voucher|money back|\bmuft\b|special (?:offer|price)|{_SUM}(?: ka| tak)? {_LESS}|{_LESS} (?:by )?{_SUM}"
-    r"|(?:reduce|lower|adjust|cut) (?:the |your )?(?:amount|price|bill|cost)|compensation|half (?:the )?price|1/2 price|wallet|cheaper|\bsast[aie]\b|सस्त[ाेी]|மலிவ|\bgift|\bon us\b"
+    r"|(?:reduce|lower|adjust|cut) (?:the |your )?(?:amount|price|bill|cost)|compensation|half (?:the )?price|1/2 price|wallet|cheaper|\bsast[aie]\b|सस्त[ाेी]|மலிவ|(?:give|send|get|free|small|surprise|add)\w*(?: \w+){0,3} gift|\bgift (?:card|voucher|for you|from us)|\bon us\b"
+    r"|\b(?:return|credit|give back|send back) (?:you )?(?:your |the )?(?:money|amount)|\bwaiv|reimburs|(?:paisa|paise|amount) (?:lauta|laut)\w*|(?:पैसे|पैसा) लौटा"
     r"|instead of (?:₹|rs\.? ?)?\d|\d ki jagah|\d (?:के बजाय|की जगह)"
     r"|\bfree (?:delivery|shipping|of|gift|home)|for free|delivery (?:is |will be )?free|paise wapas|paisa wapas|(?:price|daam|rate) (?:thoda |kuch )?kam"
     r"|रिफंड|छूट|डिस्काउंट|मुफ्त|मुफ़्त|फ्री|(?:पैसे|पैसा) वापस|(?:दाम|कीमत) (?:थोड़ा |कुछ )?कम|தள்ளுபடி|ரீஃபண்ட்|இலவச|பணம் திரும்ப", re.I)
 NOTHING_TO_PAY = re.compile(  # here the "not" is the promise
-    r"(?:don't|dont|do not|won't|need not|no need to) (?:have to |need to )?pay(?! (?:online|now|in advance|by|before))|no (?:delivery )?(?:charge|cost|fee)s?\b|without paying"
-    r"|charges? (?:nahi|nahin|nhi)|(?:चार्ज|शुल्क) नहीं|கட்டணம் (?:இல்லை|கிடையாது)", re.I)
+    r"(?:don't|dont|do not|won't|need not|no need to) (?:have to |need to )?pay(?! (?:online|now|in advance|by|before|again|twice|extra|more|any|anyone|anybody|on (?:the )?phone|through))|(?<!no )no (?:delivery )?(?:charge|cost|fee)s?\b|without paying"
+    r"|(?<!extra )(?<!additional )(?<!hidden )charges? (?:nahi|nahin|nhi)|(?:चार्ज|शुल्क) नहीं|கட்டணம் (?:இல்லை|கிடையாது)", re.I)
 _REFUSES = re.compile(r"\b(?:no|not|never|cannot|can't|cant|won't|don't|unable|nahi|nahin|nhi)\b|नहीं|मत|முடியாது|இல்லை|கிடையாது|மாட்டோம்", re.I)
+_POLITE = re.compile(r"no (?:worries|worry|problem|issues?)|don'?t worry|koi baat (?:nahi|nahin|nhi)|(?:chinta|tension) (?:mat|na)|कोई बात नहीं|चिंता मत|கவலை வேண்டாம்", re.I)  # a "no" that refuses nothing
+_SENDS_THEM_ON = re.compile(r"\b(?:contact|ask|talk to|speak to|reach|check with|se baat)\b|से बात|தொடர்பு", re.I)  # "for a refund please ask the shop"
+_WE_WILL = re.compile(r"\b(?:will|we'll|i'll|you'll|get|denge|dunga|milega|milenge|mil jay\w*)\b|देंगे|दूंगा|मिलेगा|தருவோம்", re.I)
+_BARE_AMOUNT = re.compile(r"\bpay (?:only |just )?(\d{2,})(?![\d:]| ?(?:min|hour|day|am\b|pm\b|%))|(?<!\d)(\d{2,}) (?:de do|de dena|dena|dijiye|दे दो|दीजिए)", re.I)  # "just pay 300"
 
 
 def promises_money(text: str, amount: float | None = None) -> bool:
     """`amount` is what this order costs. "I give you 10% off" does. "Sorry, no discount" does not. Each part counts alone: "not 10%, but 5% off" does."""
+    text = _POLITE.sub(" ", text)
     parts = re.split(r",(?!\d)|[;!?\n।]|\.(?!\d| ?\d)|\bbut\b|\blekin\b|\bpar\b|लेकिन|ஆனால்", text)
     def another_amount(part: str) -> bool:
-        return amount is not None and any(int((a or b).replace(",", "")) != int(amount) for a, b in _AMOUNT.findall(part))
-    return any(NOTHING_TO_PAY.search(part) or not _REFUSES.search(part) and (MONEY_PROMISE.search(part) or another_amount(part)) for part in parts)
+        return amount is not None and any(int((a or b).replace(",", "")) != int(amount) for a, b in _AMOUNT.findall(part) + _BARE_AMOUNT.findall(part))
+    def only_sends_them_on(part: str) -> bool:
+        return bool(_SENDS_THEM_ON.search(part)) and not _WE_WILL.search(part)
+    return any(NOTHING_TO_PAY.search(part) or not _REFUSES.search(part) and not only_sends_them_on(part) and (MONEY_PROMISE.search(part) or another_amount(part)) for part in parts)
 
 
 def format_day(day: dt.date, language: str) -> str:

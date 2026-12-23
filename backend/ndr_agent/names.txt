@@ -1,0 +1,34 @@
+# Common Indian first and last names. These words never leave our server (see privacy.py). One script per block.
+# Left out on purpose: names that carry meaning in a delivery chat, such as Das (ten), Mani (o'clock), Ravi (Sunday), Karan (reason).
+aadi aadya aakash aarav aarti aayush abdul abhijeet abhijit abhilash abhinav abhishek adarsh aditi aditya afzal agarwal aggarwal ahmed ajay ajit ajith akash akhil akhilesh akram akshay akshara akshata alka alok
+aman amar amarjeet amey amina amir amit amita amitabh amol amrita amruta anand ananya angad anil anirudh anita anjali anjana anju ankit ankita ankur anoop ansari anshul anuj anup anupam anupama anurag anusha anushka aparna
+archana arif arjun arnav arpit arti arun aruna arvind asad ashish ashok ashwin ashwini asif aslam atul avinash ayaan ayesha ayush azhar
+bala balaji balasubramanian banerjee bansal basu bhanu bharat bharath bharathi bharti bhaskar bhatia bhatt bhattacharya bhavana bhavesh bhavya bhupinder bhushan bijay bikram bilal binod bose
+chakraborty chandan chandra chandrakant chandrasekhar chatterjee chaudhary chaudhuri chauhan chetan chitra choudhary choudhury chopra
+damodar danish darshan darshana debashish deepa deepak deepali deepika desai deshmukh deshpande devansh devendra devi dhanush dharmendra dhruv dilip dinesh dipak dipti divya dubey durga dutta
+ekta esha farah farhan farooq fatima fernandes firoz gaikwad gajendra ganesan ganesh ganga gaurav gauri gautam gayathri gayatri geeta geetha george ghosh gill girish gokul gopal gopalan goswami govind goyal gulshan gupta gurpreet
+hamza hardik hari harini harish harpreet harsh harsha harshad harshit hasan heena hemant hemlata hitesh hussain ibrahim ikram imran indira irfan ishaan ishita iyer iyengar
+jadhav jagdish jain jaswant javed jaya jayant jayanthi jayesh jeevan jha jignesh jitendra joseph joshi junaid jyoti jyothi
+kabir kailash kajal kalpana kalyani kamala kamlesh kanchan kannan kapil kapoor karim karthik karthikeyan kartik karuna kashif kaur kaushal kaushik kavita kavitha kavya keerthana keshav ketan khan khanna khushi
+kirti kishan kishore komal krishna krishnan krishnamurthy kulkarni kumar kumari kunal kundan kusum lakshmi lakshman lakshmanan lalit lalita lata latha laxman laxmi leela lokesh
+madan madhav madhavan madhu madhuri mahadev mahalakshmi mahendra mahesh maheshwari malhotra malik mallika mamta manasi maneesh mangesh manish manisha manju manjula manoj manohar mansi mathew mayank mayur meena meenakshi
+meera megha mehra mehta menon milind minakshi mishra mithun mittal mohammad mohammed mohan mohini mohit mridul mudassar mukesh mukherjee mukund murali murugan muskan muthu mustafa
+nadeem nagarajan nagesh naidu nair nambiar namrata nandini narayan narayanan narendra naresh naseem nasir naveen navin nazia neelam neeraj neeta neha niharika nikhil nikita nilesh nimisha niraj niranjan nirmala nishant nishanth nitin nitish nivedita noor
+omkar omprakash padma padmini palak pallavi pandey pandit pandya pankaj parag paras parikh parth parthiban parvati parveen patel patil patnaik pavan pavithra pawan piyush pooja poonam prabhakar prabhu prachi pradeep pradip prakash prakashan
+pramod pranav pranay pranjal prasad prasanna prashant prashanth pratap prateek pratibha pratik praveen pravin preeti preethi prem premchand priti pritam priya priyanka priyansh puja pundir puneet punit purnima pushpa
+qureshi radha radhika raghav raghavan raghu rahim rahul raj raja rajan rajani rajat rajendra rajesh rajeshwari rajeev rajiv rajkumar raju rakesh ramakrishnan raman ramesh ramya rana rani ranjan ranjeet ranjit rashid rashmi rathore rathod raut
+reddy reena rehan rehman rekha renu renuka reshma revathi rishabh rishi ritesh ritika ritu riya rizwan robin rohan rohini rohit roopa roshan roshni rubina ruchi rupa rupali rupesh
+sachin sadhana sagar sahil sahoo saini saira saloni salma salman samar sameer samir sanaya sandeep sandip sangeeta sangeetha sanjana sanjay sanjeev sanket santhosh santosh sapna sarah saraswathi saraswati sarika sarita sasikala satish satyam saurabh saurav savita savitha
+seema selvam selvi senthil shabana shabnam shah shahid shaikh sheikh shailesh shakti shalini shankar shantanu sharad sharma shashank shashi sheela shikha shilpa shinde shivani shobha shrawan shreya shrikant shruti shubham shweta shyamala siddharth siddhi
+simran singh sinha sivakumar smita smitha sneha sohail somesh sonal sonali sonam sonia soumya sourav sreedhar sreenivasan sridevi sridhar srikanth srinivas srinivasan srivastava subash subhash subramani subramaniam subramanian sudha sudhakar sudhir sudheer
+suhana sujata sujatha sujit sukanya sulochana sultan sumit sunanda sundar sunder sunil sunita sunitha suraj surekha suresh surendra surya sushant sushil sushila sushma swapna swapnil swati swathi
+tabassum tanvi tanya tanmay tarun tejas thakur thomas tiwari tripathi tushar uday uma umang umesh upadhyay urmila utkarsh vaibhav vaishali vaishnavi vandana vani varma varsha varun vasanth vasanthi vasudevan vasudha veena velu venkat venkatesan venkatesh verma vidya
+vignesh vijay vijaya vijayalakshmi vikas vikram vikrant vimal vimala vinay vinayak vineet vinita vinod vipin vipul virendra vishal vishnu vishwanath vivek yadav yamini yash yashika yashwant yogendra yogesh yusuf zahid zainab zakir zeenat zoya
+
+अजय अजीत अनिल अनीता अनुज अनुराग अभिषेक अमन अमित अमिता अरविंद अरुण अर्जुन अशोक आकाश आदित्य आनंद आरती इमरान उमेश उर्मिला ओमप्रकाश कपिल कमलेश कविता किशोर कीर्ति कुमार कुमारी कृष्णा खान गणेश गीता गुप्ता गौरव
+चौधरी चौहान जगदीश जितेंद्र जैन जोशी झा ठाकुर तिवारी त्रिपाठी दिनेश दीपक दीपा दुबे देवी नरेश नरेंद्र नीतू नीरज नीलम नेहा पंकज पटेल पवन पांडे पांडेय पाटिल पूजा पूनम प्रकाश प्रदीप प्रमोद प्रवीण प्रिया प्रियंका प्रीति
+बबीता ममता मनीष मनीषा मनोज महेश मिश्रा मीना मीरा मुकेश मोहन यादव योगेश रमेश राकेश राज राजकुमार राजीव राजू राजेंद्र राजेश राठौर राधा राहुल रीता रेखा रेणु रोहित लक्ष्मी ललित वर्मा विकास विजय विनोद विवेक विशाल वीरेंद्र
+शर्मा शशि शिवम शुक्ला श्रीवास्तव श्वेता संजय संजीव संतोष संदीप सचिन सतीश सरिता सविता सिंह सिन्हा सीमा सुधीर सुनीता सुनील सुभाष सुमन सुरेंद्र सुरेश सुशील सोनम सोनू सौरभ हरीश हिमांशु
+
+அபிநயா அருண் அனிதா ஆனந்த் இளங்கோ உமா கணேசன் கணேஷ் கண்ணன் கமலா கலா கவிதா காயத்ரி கார்த்திக் கீதா குமார் கோபால் சங்கர் சசிகலா சந்தோஷ் சரண்யா சரவணன் சாந்தி சிவா சிவகுமார் சுந்தர் சுப்பிரமணியன் சுமதி சுரேஷ் செந்தில் செல்வி செல்வம்
+தினேஷ் திவ்யா தீபா நந்தினி நாகராஜன் நித்யா பாலாஜி பிரகாஷ் பிரபு பிரியா பிரேமா மகேஷ் மீனா மீனாட்சி முத்து முருகன் மோகன் ரமேஷ் ராஜா ராஜேஷ் ராணி ராதா ராமசாமி ராமன் ரேவதி லட்சுமி வசந்தி விக்னேஷ் விஜய் வினோத் வெங்கடேஷ் ஜெயா ஸ்ரீதர்

@@ -21,6 +21,7 @@ from ndr_agent.engine import HANDED_OFF, Agent, Ndr  # noqa: E402
 from ndr_agent.fake_tms import FakeTms  # noqa: E402
 from ndr_agent.messages import PROMISE_WORDS  # noqa: E402
 from ndr_agent.tms import TmsClient  # noqa: E402
+from recorded import Recorded, SecondReader  # noqa: E402
 
 # A Monday morning, so that +1 and +2 days never land on a Sunday.
 START = dt.datetime(2026, 12, 21, 10, 0, tzinfo=IST)
@@ -31,12 +32,12 @@ BOOKING = {"en": ["tomorrow morning", "yes"], "hinglish": ["kal subah", "haan"],
            "ta": ["நாளை காலை", "ஆம்"]}
 
 
-def run_chat(row: dict, error_rate: float, seed: int):
+def run_chat(row: dict, error_rate: float, seed: int, reader=None):
     """Return (problems, conversation)."""
     clock = FakeClock(START)
     fake = FakeTms(clock, error_rate=error_rate, seed=seed)
     shipment = fake.add("AWB", row["brand"], row["city"])
-    agent = Agent(TmsClient("https://tms.test", "key", "eval", clock=clock, transport=fake.transport), clock)
+    agent = Agent(TmsClient("https://tms.test", "key", "eval", clock=clock, transport=fake.transport), clock, reader=reader)
     chat = agent.start(Ndr("NDR", "AWB", row["reason_code"], row["brand"], row["city"], row["language"]))
     gold, turns, problems = row["gold"], row["customer_turns"], []
     action = gold["action"]
@@ -86,12 +87,14 @@ def main() -> int:
     parser.add_argument("--file", default="sample_conversations")
     parser.add_argument("--error-rate", type=float, default=0.08, help="share of TMS calls that return a 500")
     parser.add_argument("--show", action="store_true", help="print failed chats")
+    parser.add_argument("--llm", action="store_true", help="with the AI, as on the live site: its recorded answers, see recorded.py")
     args = parser.parse_args()
     rows = [json.loads(line) for line in (ROOT / "eval/data" / f"{args.file}.jsonl").open(encoding="utf-8")]
 
+    ai = Recorded() if args.llm else None
     groups, failed = defaultdict(Counter), []
     for seed, row in enumerate(rows):
-        problems, chat = run_chat(row, args.error_rate, seed)
+        problems, chat = run_chat(row, args.error_rate, seed, SecondReader(ai) if ai else None)
         for group in (("all", "all"), ("language", row["language"]), ("reason", row["reason_code"]),
                       ("action", row["gold"]["action"])):
             groups[group]["total"] += 1
@@ -105,6 +108,8 @@ def main() -> int:
         print(f"\nFAIL {row['conversation_id']}: {'; '.join(problems)}")
         if args.show:
             print("\n".join(f"  {who}: {text}" for who, text in chat.messages))
+    if ai:
+        print(f"{len(ai.answers)} answers of the AI on file, {len(ai.unanswered)} texts without one")
     return bool(failed)
 
 

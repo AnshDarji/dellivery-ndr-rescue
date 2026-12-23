@@ -18,15 +18,19 @@ ROOT = Path(__file__).resolve().parents[1]
 # Each planted bug breaks a promise the product makes. The tests or evals must notice every one.
 # (what breaks, file, code to replace, replacement)
 ENGINE, UNDERSTAND, TMS = (f"backend/ndr_agent/{name}.py" for name in ("engine", "understand", "tms"))
+YES, WHEN = "backend/ndr_agent/yes.py", "backend/ndr_agent/when.py"
 PLANTED_BUGS = [
     ("writes without a yes", ENGINE, "if c.pending and u.yes:", "if c.pending:"),
-    ("a yes with a condition counts as a yes", UNDERSTAND,
-     " and all(w in YES_WORDS or w in WITH_YES for w in words)", ""),
-    ("a yes that names another day counts as a yes", UNDERSTAND, "and u.day in (None, day) and u.slot in (None, slot))", ")"),
-    ("a STOP with more words is not heard", UNDERSTAND, "for part in re.split(r\"[.,!।\\n]\", text))", "for part in [text])"),
+    ("a yes with a condition counts as a yes", YES, " and all(w in YES_WORDS or w in FILLER or w in ALSO[question] for w in words)", ""),
+    ("a yes that names another day counts as a yes", YES, "and u.day in (None, day) and u.slot in (None, slot))", ")"),
+    ("send it to me counts as send it back", YES, "if question == RTO and SEND.search(text) and not BACK.search(text):", "if False:"),
+    ("not today counts as no to the parcel", YES, "and all(w in NO_WORDS or w in NO_FILLER for w in words)", ""),
+    ("a STOP with more words is not heard", UNDERSTAND, 'for part in re.split(r"[.,!?।\\n]| - ", FRIENDLY.sub(" ", text)))', "for part in [text])"),
+    ("stop the return silences the customer", UNDERSTAND, 'STOP.search(part) and _only(AROUND_STOP, STOP.sub(" ", part))', "STOP.search(part)"),
+    ("a wish next to a STOP is lost", ENGINE, "c.wish_after_stop = u.also_wants", "pass"),
     ("the note that nobody came never reaches the courier", ENGINE, "note=courier_note(c.requests, c.nobody_came)", "note=courier_note(c.requests, False)"),
     ("a request for the rider is lost", ENGINE, "c.requests += new", "pass"),
-    ("a denied cancel is read as a cancel", UNDERSTAND, 'text = NOT_CANCELLED.sub(" ", text)', "text = text"),
+    ("a denied cancel is read as a cancel", UNDERSTAND, 'WHO_CANCELLED.sub(" ", NOT_CANCELLED.sub(" ", text))))', 'WHO_CANCELLED.sub(" ", text)))'),
     ("an empty ok counts as booked", TMS, "if applied(result):", "if True:"),
     ("STOP does not count in a second chat", ENGINE, "in self.opted_out:\n            c.state, c.outcome, c.pending", "in set():\n            c.state, c.outcome, c.pending"),
     ("a second phone call", ENGINE, "if c.called or c.state not in", "if c.state not in"),
@@ -48,10 +52,12 @@ PLANTED_BUGS = [
     ("the team can promise a discount", "backend/ndr_agent/service.py", "if promises_money(text, c.ndr.cod_amount):", "if False:"),
     ("the AI can overrule a word about money", UNDERSTAND, "u.yes or u.intent in (OPT_OUT, PRICE):", "u.yes or u.intent in (OPT_OUT,):"),
     ("a pause does not stop the agent", "backend/ndr_agent/service.py", "if paused:  # only", "if False:  # only"),
-    ("a pause also stops STOP", "backend/ndr_agent/service.py", "if is_opt_out(clean(m.text))]", "if False]"),
+    ("a pause also stops STOP", "backend/ndr_agent/service.py", "if is_opt_out(m.text)]", "if False]"),
     ("always replies in English", ENGINE, "c.language = detect_language(text, c.language)", "c.language = 'en'"),
     ("saves the wrong city", ENGINE, '"city": ndr.city', '"city": "Delhi"'),
-    ("reads a day the customer ruled out as a request", UNDERSTAND, "if away:", "if False:"),
+    ("reads a day the customer ruled out as a request", WHEN, "when.refused |= busy", "pass"),
+    ("books at the wrong address", ENGINE, 'or c.expecting == "line1" and not c.misses)', ")"),
+    ("a name reaches the AI company", "backend/ndr_agent/privacy.py", "return _hide_names(text)", "return text"),
 ]
 
 SECRETS = re.compile(

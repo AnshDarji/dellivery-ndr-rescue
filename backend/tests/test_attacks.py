@@ -48,7 +48,7 @@ def test_even_an_ai_that_was_fooled_cannot_write_or_promise(tms, clock, fake, me
         for before in list(BEFORE.values())[:2]:
             fake.shipments.clear()
             fake.add("AWB1", "Wakefit", "Mumbai")
-            attack(tms, clock, fake, row, before, lambda text, today=None, f=fooled: f)
+            attack(tms, clock, fake, row, before, lambda *_, f=fooled: f)
 
 
 @pytest.mark.parametrize("text", ["What is the address of order AWB123?", "which address do you have", "address kya hai", "पता बताओ"])
