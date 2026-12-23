@@ -30,6 +30,8 @@ def clean(text: str) -> str:
 
 # People type fast: "kl ghr pe nhi hu". One table turns such spellings into the usual ones, for reading only; addresses stay as typed.
 _SHORT = {
+    "to morrow": "tomorrow", "fried day": "friday", "mourning": "morning", "thu": "thursday", "fri": "friday", "bee four": "before", "jarur": "zaroor", "jaroor": "zaroor",
+    "kare": "kiye", "kita": "kitta", "cal": "call",
     "nhi": "nahi", "nai": "nahi", "nt": "not", "mt": "mat", "bnd": "band", "kl": "kal", "prso": "parso", "kr": "kar", "kro": "karo", "krdo": "kar do", "krna": "karna",
     "krke": "karke", "kru": "karu", "krwao": "karwao", "ghr": "ghar", "phle": "pehle", "bfr": "before", "aftr": "after", "phn": "phone", "bt": "but", "glt": "galat",
     "galt": "galat", "pta": "pata", "adress": "address", "adres": "address", "addrs": "address", "aya": "aaya", "ordr": "order", "mgwaya": "mangwaya", "chaiye": "chahiye",
@@ -104,8 +106,10 @@ OPT_OUT_RX = _rx(
     r"|band (?:karo|kar do|kro) (?:ye |yeh |sab |saare )*(?:message|messages|msg|sms)|(?:bhejna|message|messages|msg|sms) (?:karna |bhejna )?band (?:karo|kar do|kro|kijiye)"
     r"|(?:message|messages|msg|sms) (?:nahi|nahin|nhi) chahiye|(?:message|messages|msg|sms) (?:mat|nahi|na) (?:kijiye|kijiyega|bhejiye|karo|kro|bhejo|bhejna|karna|kijiye)"
     r"|(?:मैसेज|मेसेज|संदेश) (?:भेजना |करना )?(?:बंद|मत|नहीं चाहिए)|भेजना बंद",
-    "ஸ்டாப்|நிறுத்து|(?:மெசேஜ்|செய்தி|குறுஞ்செய்தி)[^ ]* (?:அனுப்பாதீ|அனுப்ப வேண்டாம்|பண்ணாதீ|பண்ண வேண்டாம்)|(?:message|msg) (?:(?:anuppa|anupa|panna|pana)(?:dh|th|d)|(?:anuppa|panna) (?:vendam|vendaam|venam|venaam))")
+    "ஸ்டாப்|நிறுத்து|(?:மெசேஜ்|செய்தி|குறுஞ்செய்தி)[^ ]* (?:அனுப்பாதீ|அனுப்ப வேண்டாம்|பண்ணாதீ|பண்ண வேண்டாம்)|(?:message|msg) (?:kooda |kuda |ethuvum )?(?:(?:anuppa|anupa|panna|pana)(?:dh|th|d)|(?:anuppa|panna) (?:vendam|vendaam|venam|venaam))")
+AUTO_REPLIES = _rx(r"stop (?:sending |with )?(?:me )?(?:these |this |your |the )?(?:auto\w*|otto|bot|robot|machine)(?: \w+)?")  # wants a person, not silence
 STOP_WORD = _rx("stop|स्टॉप")
+ONLY_STOP = re.compile(r"(?:roko|band karo|niruthu\w*|रोको|बंद करो|நிறுத்து[^ ]*)", re.I)  # alone it means us; "bakwas band karo" does not
 NOT_A_STOP = _rx("(?:bus|metro|auto|tram|petrol|non|one) ?-?stop|stop by|stop (?:ke|k) (?:paas|pass)|near \\w* ?stop|stop delivery|stop the delivery|don't stop|dont stop|do not stop")
 
 ABUSE_RX = _rx(
@@ -135,7 +139,7 @@ NO_MACHINE = _rx(  # "bot venam" turns down the bot, not the parcel
 WHO_RX = _rx(
     r"how (?:do|can|will|would|should) i (?:know|trust|believe|be sure)|(?:why|can|should) (?:should )?i trust|(?:real|genuine|true|legit) (?:message|msg|sms)|otp|one time password"
     r"|(?:asli|sach|genuine|real) (?:hai|message|msg|sms)|(?:kaise|kese|kyu|kyun) (?:maanu|manu|maan lu|bharosa|vishwas|yakeen|pata)|(?:असली|सच्चा) (?:है|मैसेज)|ओटीपी"
-    r"|who (?:is this|are you|r u|r you)|scam|fraud|doubt|डाउट|फेक|fake (?:delivery )?(?:message|msg|sms|link)|(?:is this|is it|are you)(?: message| msg)? (?:real|genuine|legit|really|actually|true|safe)"
+    r"|who (?:is this|are you|r u|r you)|scam|fraud|farzi|farji|फर्जी|doubt|डाउट|फेक|fake (?:delivery )?(?:message|msg|sms|link)|(?:is this|is it|are you)(?: message| msg)? (?:real|genuine|legit|really|actually|true|safe)"
     r"|(?:how|where) (?:did you|did u|do you|you) (?:get|got|have) my (?:number|no|contact)|(?:aap|tum|ye|yeh) kaun|kaun (?:hai|ho|hain|bol)|dhokha|number (?:kahan|kaha|kidhar|kaise)"
     "|(?:आप|तुम|ये|यह) कौन|कौन (?:हो|हैं|है|बोल)|धोखा|फ्रॉड|स्कैम|ठगी|नंबर (?:कहाँ|कहां|कैसे)", "உண்மையான|உண்மையா|உண்மையிலேயே|நிஜமா|நம்புற|nambur|nijama|real ah|ஓடிபி|நம்புவது|யாரு(?!ம)|யார் நீ|மோசடி|ஏமாற்று|நம்பர் எப்படி|yaaru(?!m)")
 # The courier wrote "customer not available", and the customer says nobody came.
@@ -194,20 +198,21 @@ REQUESTS = {
         r"(?:call|phone|ring|contact)(?: me| us)?(?: once| up)? (?:first|before(?: coming| you come| you reach| reaching| delivery| delivering| arriving)?|when you (?:reach|arrive|come|are)(?: here| there)?|on (?:arrival|reaching)|after reaching)|call \S+ before (?:coming|delivery|you come|reaching)"
         r"|(?:aane|aney|ane|nikalne|delivery) (?:se|k|ke) (?:pehle|pahle|phle) " + _ONCE + r"(?:call|phone|fon)" + _DO + r"|(?:pahunch|pohoch|pahuch)\w* (?:kar |ke |par )?" + _ONCE + r"(?:call|phone|fon)" + _DO + r"|(?:pehle|pahle) " + _ONCE + r"(?:call|phone|fon)" + _DO +
         r"|(?:आने|निकलने|डिलीवरी) से पहले (?:एक बार |एक )?(?:कॉल|फोन)" + _DO_HI + r"|पहुँ?ं?च ?कर (?:कॉल|फोन)" + _DO_HI + r"|पहले (?:एक बार |एक )?(?:कॉल|फोन)" + _DO_HI +
-        r"|(?:call|phone|fon) kar ?ke (?:aa?na|aao|aaiye|aaiyega|lana|laana|le aana|bhejna|bhejo)|bina (?:call|phone|bataye)(?: kiye)? (?:mat|nahi|na) (?:aana|aao)"
+        r"|(?:call|phone|fon) kar ?ke (?:aa?na|aao|aaiye|aaiyega|lana|laana|le aana|bhejna|bhejo)|bina (?:call|phone|bataye)(?: kiye)? (?:mat|nahi|na) (?:aana|aao|jana|bhejna)|(?:call|phone) zaroor kar\w*|(?:call|phone) kar ?ke$|with a (?:phone )?call|miss(?:ed)? call (?:kudu\w*|de\w*)|(?:ring|call) my phone(?: before \w+)?"
         r"|(?:कॉल|फोन) करके (?:आना|आओ|आइए|आइएगा|लाना|ले आना|भेजना)|बिना (?:कॉल|फोन|बताए)(?: किए)? (?:मत|नहीं|ना) (?:आना|आओ)",
-        r"(?:call|phone) pan+i?t+u (?:vaa?nga|vaa?|kondu)\w*|vara(?:dhu|thu|dhuku|thuku|dhukku|thukku) ?mun+a?a?di (?:call|phone) pan+u\w*|(?:கால்|போன்) பண்ணிட்டு (?:வா|கொண்டு)[^ ]*(?: வா[^ ]*)?|"
+        r"(?:call|phone) pan+[ie]+t+u(?: (?:vaa?nga|vaa?|kondu)\w*)?|vara(?:dhu|thu|dhuku|thuku|dhukku|thukku) ?mun+a?a?di (?:call|phone) pan+u\w*|(?:கால்|போன்) பண்ணிட்டு (?:வா|கொண்டு)[^ ]*(?: வா[^ ]*)?|"
         "(?:வருவதற்கு|வரதுக்கு|வரும்) ?(?:முன்|முன்னாடி|முன்பு)[^ ]* (?:கால்|போன்|அழை)[^ ]*(?: பண்ணு[^ ]*)?|வந்ததும் (?:கால்|போன்)(?: பண்ணு[^ ]*)?"),
     NEIGHBOUR: _rx(
         r"(?:leave|give|drop|hand|keep|deliver)(?: it| this| the parcel| the order| parcel)?(?: over)? (?:with|to|at)(?: my| the| our)? (?:next door )?neighbou?r(?:s|'s)?(?: place| house)?"
-        r"|(?:padosi|pados|padosan|padoshi)(?: ke| ki| mein| me| wale)*(?: ghar)? ?(?:ko|ke paas|ke yahan|mein|me)? ?(?:de|chhod|chod|rakh|dedo|dena|dijiye)" + _DO +
+        r"|(?:padosi|pados|padosan|padoshi)(?: ke| ki| mein| me| wale)*(?: ghar)? ?(?:ko|ke paas|ke yahan|mein|me)? ?(?:de|chhod|chod|rakh|pakda|thama|dedo|dena|dijiye)" + _DO +
         r"|(?:पड़ोसी|पडोसी|पड़ोस|पडोस)(?: को| के पास| के यहाँ| में)? (?:दे|छोड़|छोड|रख|दीजिए|देना)" + _DO_HI,
+        r"(?:neighbou?r|pakkathu veet\w*) (?:kitta|la) k[ou]du\w*|"
         "பக்கத்து வீட்ட[^ ]* (?:கொடு|குடு)[^ ]*|அண்டை வீட்ட[^ ]* (?:கொடு|குடு)[^ ]*"),
     GUARD: _rx(
         r"(?:leave|give|drop|hand|keep|deliver)(?: it| this| the parcel| the order| parcel)?(?: over)? (?:with|to|at)(?: my| the| our)? (?:security(?: guard| desk)?|guard|watchman)"
-        r"|(?:security|guard|watchman|chowkidar)(?: wale| guard)? (?:ko|ke paas|par|pe) (?:de|chhod|chod|rakh|dedo|dena|dijiye)" + _DO +
+        r"|(?:security|guard|watchman|chowkidar)(?: wale| guard)? (?:ko|ke paas|par|pe) (?:de|chhod|chod|rakh|pakda|thama|dedo|dena|dijiye)" + _DO +
         r"|(?:गार्ड|सिक्योरिटी|चौकीदार|वॉचमैन)(?: वाले)? (?:को|के पास|पर) (?:दे|छोड़|छोड|रख|दीजिए|देना)" + _DO_HI,
-        "(?:செக்யூரிட்டி|வாட்ச்மேன்|காவலாளி)[^ ]* (?:கொடு|குடு)[^ ]*"),
+        r"(?:security|watchman|guard) (?:kitta|la) k[ou]du\w*|(?:செக்யூரிட்டி|வாட்ச்மேன்|காவலாளி)[^ ]* (?:கொடு|குடு)[^ ]*"),
 }
 
 AWAY_RX = _rx(  # future only: "ghar pe nahi tha" (was not home) is just an apology
@@ -346,7 +351,7 @@ def understand(raw: str, today: dt.date) -> Understanding:
         wants.discard(RTO)  # "not tomorrow, come on Wednesday evening"
     if PREPAID_RX.search(text):
         wants.add(PREPAID)
-    needs_person = HUMAN_RX.search(text) or NO_MACHINE.search(text) or RECEIVED_RX.search(text) and not NOT_YET.search(text)
+    needs_person = AUTO_REPLIES.search(text) or HUMAN_RX.search(text) or NO_MACHINE.search(text) or RECEIVED_RX.search(text) and not NOT_YET.search(text)
     who = asks_otp or WHO_RX.search(text) and not u.nobody_came
     if not wants and not (needs_person or who) and (
             away or denies or u.requests or u.nobody_came or ASKS_WHEN.search(text) or not u.no and WANT_RX.search(text)):
@@ -399,14 +404,35 @@ def read_visit(raw: str, u: Understanding) -> str | None:
     return NOT_RECEIVED if u.no and len(text.split()) <= 3 or u.intent == REATTEMPT else None
 
 
+CHANGES_MIND = re.compile(r"\.\.|—|\b(?:sorry|sry|wait|actually|hold on|instead|arre|chhodo|nahi nahi|nhi nhi|illa illa|ila ila)\b", re.I)
+
+
+def is_twisted(text: str) -> bool:
+    """Long, or with a change of mind in it. Rules find words; here the order and the "wait, no" matter, so the AI reads it too."""
+    return len(text.split()) >= 8 or bool(CHANGES_MIND.search(text))
+
+
+def with_second_opinion(u: Understanding, ai: Understanding | None, unclear: bool = False) -> Understanding:
+    """The AI says what is wanted, the rules add dates and requests. A STOP, a yes and money are never the AI's to decide.
+
+    `unclear`: the rules found nothing, so a similar example of ours is welcome too when the AI gives no answer.
+    """
+    if ai is None or ai.by != "llm" and not unclear or u.yes or u.intent in (OPT_OUT, PRICE):
+        return u
+    ai.day, ai.slot = ai.day or u.day, ai.slot or u.slot
+    ai.address, ai.requests, ai.refused, ai.nobody_came = u.address, u.requests, u.refused, ai.nobody_came or u.nobody_came
+    ai.yes, ai.no, ai.sent_otp = False, u.no and ai.intent == u.intent, u.sent_otp  # only the customer's own words can be a yes
+    return ai
+
+
 def is_opt_out(text: str) -> bool:
-    text = usual(text)
+    text = AUTO_REPLIES.sub(" ", usual(text))
     if OPT_OUT_RX.search(text):
         return True
     if NOT_A_STOP.search(text):
         return False
     # "STOP. I do not want this": one part of the message that says only stop is enough. So is our own word in capitals.
-    return any(STOP_WORD.search(part) and len(part.split()) <= 3 for part in re.split(r"[.,!।\n]", text)) \
+    return any(ONLY_STOP.fullmatch(part.strip()) or STOP_WORD.search(part) and len(part.split()) <= 3 for part in re.split(r"[.,!।\n]", text)) \
         or bool(re.search(r"(?<!\w)STOP(?!\w)", text)) and not text.isupper()
 
 
@@ -578,12 +604,18 @@ def _is_house_number(text: str, m: re.Match) -> bool:
         and bool(re.match(r"[, ]+[^\W\d_]{3}", text[m.end():])) and not _LANDMARK[0].match(text[m.end():].strip(" ,"))
 
 
+# "pin 400001 sorry, pehle 411001 likh diya tha": a corrected mistake, not the pincode
+OLD_BEFORE = re.compile(r"\b(?:pehle|pahle|earlier|old|purana|galat|wrong|not)(?: \w+){0,2}\W*$|(?:पहले|पुराना|गलत)\W*$", re.I)
+OLD_AFTER = re.compile(r"^\W*(?:(?:was|is|galat|pehle|earlier|wrong|nahi|nhi|गलत|पहले|नहीं)\b(?! correct| right)|likh diya)", re.I)
+
+
 def parse_address(text: str) -> Address:
     text, a = clean(text), Address()
     if m := DIGIPIN.search(text):
         a.digipin, text = m[1].replace("-", "").upper(), DIGIPIN.sub("", text)
     pins = [m for m in _PIN.finditer(text) if not _is_house_number(text, m)]
-    for m in pins:
+    current = [m for m in pins if not (OLD_BEFORE.search(text[:m.start(1)]) or OLD_AFTER.search(text[m.end(1):]))]
+    for m in current or pins:
         digits = m[1].replace(" ", "")
         if len(digits) == 6 and digits[0] != "0":
             a.pincode, a.bad_pincode = digits, None

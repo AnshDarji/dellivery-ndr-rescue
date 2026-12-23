@@ -27,7 +27,7 @@ One failure here means no release, whatever the other scores say.
 | Real chats on the live link | 26 of 26 | The same sample chats |
 | New, messy messages, with the AI | 97 of 105 right, 3 asked again, 5 wrong | We wrote them ourselves |
 | The same without any AI | 77 of 105 | |
-| Messages by an outside AI, Hindi and Tamil, first try | 90 of 120 with the AI, 79 without | The most honest number here. Written by an AI, not by customers. Now 120, after we studied them |
+| Messages by an outside AI, first try, with our AI step | 90 of 120, then 36 of 60 much harder ones | The most honest numbers here. Written by an AI, not by customers. After studying them: 119 and 58 |
 | 100 customers at once | 95% answered within 3 seconds, no errors | Test machine, without the AI step |
 
 ## Known problems

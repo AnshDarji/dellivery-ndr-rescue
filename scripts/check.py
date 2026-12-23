@@ -46,6 +46,7 @@ PLANTED_BUGS = [
     ("a broken promise counts as a rescue", "backend/ndr_agent/metrics.py", ' and c.data.get("visit") not in ("nobody", "not_received")', ""),
     ("the judges' chats get an extra question", "backend/ndr_agent/service.py", 'return channel != "eval"', "return True"),
     ("the team can promise a discount", "backend/ndr_agent/service.py", "if promises_money(text, c.ndr.cod_amount):", "if False:"),
+    ("the AI can overrule a word about money", UNDERSTAND, "u.yes or u.intent in (OPT_OUT, PRICE):", "u.yes or u.intent in (OPT_OUT,):"),
     ("a pause does not stop the agent", "backend/ndr_agent/service.py", "if paused:  # only", "if False:  # only"),
     ("a pause also stops STOP", "backend/ndr_agent/service.py", "if is_opt_out(clean(m.text))]", "if False]"),
     ("always replies in English", ENGINE, "c.language = detect_language(text, c.language)", "c.language = 'en'"),

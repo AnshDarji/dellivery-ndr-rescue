@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 from ndr_agent.config import Settings  # noqa: E402
 from ndr_agent.reader import Reader  # noqa: E402
 from ndr_agent.similar import Similar  # noqa: E402
-from ndr_agent.understand import Understanding, understand  # noqa: E402
+from ndr_agent.understand import Understanding, is_twisted, understand, with_second_opinion  # noqa: E402
 
 TODAY = dt.date(2026, 12, 21)
 similar, reader = Similar(), Reader(Settings.load()) if "--llm" in sys.argv else None
@@ -42,18 +42,18 @@ for line in (ROOT / f"eval/data/{name}.jsonl").open(encoding="utf-8"):
     row = json.loads(line)
     today = dt.date.fromisoformat(row.get("today", str(TODAY)))
     first, by = understand(row["text"], today), "rules"
-    got = first
-    if got.intent is None and not (got.yes or got.address.landmark or got.address.pincode or got.address.line1):
+    got, unclear = first, first.intent is None and not (first.yes or first.address.landmark or first.address.pincode or first.address.line1)
+    if unclear or reader and is_twisted(row["text"]) and not (first.yes or first.address.landmark or first.address.pincode):
         read, by = second_look(row["text"], today)
-        got = read or got
+        got = with_second_opinion(first, read, unclear)
     offset = (got.day - today).days if got.day else None
-    right = (got.intent != "rto" if row["intent"] == "not_a_return" else got.intent == row["intent"]) and set(row.get("requests", [])) <= set(first.requests)
+    right = (got.intent != "rto" if row["intent"] == "not_a_return" else got.intent == row["intent"]) and set(row.get("requests", [])) <= set(got.requests)
     if row["intent"] == "reattempt":
         right = right and (offset, got.slot) == (row["day_offset"], row["slot"])
     if row.get("pincode"):
         right = right and first.address.pincode == row["pincode"]
     if row.get("nobody_came"):
-        right = right and (got.nobody_came or first.nobody_came)
+        right = right and got.nobody_came
     result = "right" if right else "missed" if got.intent is None else "wrong"
     for group in (row["language"], "all"):
         scores[group][result] += 1

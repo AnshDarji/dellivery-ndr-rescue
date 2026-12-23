@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from .messages import LANGUAGES, courier_note, render
 from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
 from .understand import (ABUSE, ADDRESS, ADDRESS_FINE, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, WHO, YES_FILLER, NO_NUMBER, PLACE, QUESTION, CAME, agrees, begins_with_yes,
-                         Address, Understanding, clean, detect_language, fix_number, has_it, read_visit, understand)
+                         Address, Understanding, clean, detect_language, fix_number, has_it, read_visit, understand, is_twisted, with_second_opinion)
 
 ACTIVE, DONE, HANDED_OFF, CLOSED, OPTED_OUT = "active", "done", "handed_off", "closed", "opted_out"
 
@@ -103,11 +103,10 @@ class Agent:
                 c.language = self.languages[0]
             u = understand(text, self._today())
             u.yes = u.yes or c.pending is not None and agrees(text, u, c.pending, c.day, c.slot)
-            if self.reader and self._is_unclear(c, text, u):
-                read = self.reader(text, self._today())
-                if read:
-                    read.requests, read.sent_otp = u.requests, u.sent_otp
-                    read.yes, u = False, read  # only the customer's own words can be a yes
+            if self.reader and self._may_ask(c, text, u):
+                unclear = self._is_unclear(c, text, u)
+                if unclear or is_twisted(text):
+                    u = with_second_opinion(u, self.reader(text, self._today()), unclear)
             self.trace("understood", by=u.by, intent=u.intent, day=u.day, slot=u.slot, yes=u.yes, no=u.no,
                        gave=[part for part, value in vars(u.address).items() if value],  # which parts, never the text
                        nobody_came=u.nobody_came or None, requests=u.requests or None, language=c.language)
@@ -280,15 +279,19 @@ class Agent:
             return REATTEMPT
         return u.intent
 
-    def _is_unclear(self, c: Conversation, text: str, u: Understanding) -> bool:
-        """Worth a second look? Never while an address is being given."""
+    def _may_ask(self, c: Conversation, text: str, u: Understanding) -> bool:
+        """Never while an address is being given, and never about a yes."""
         if c.state not in (ACTIVE, HANDED_OFF) or c.expecting in ("line1", "landmark", "pincode"):
             return False
         if u.address.landmark or u.address.pincode:
             return False
-        if c.pending and begins_with_yes(text):  # "yes, thanks a lot": ask again rather than change the subject
+        return not (c.pending and begins_with_yes(text)) and not u.yes  # "yes, thanks a lot": ask again rather than change the subject
+
+    def _is_unclear(self, c: Conversation, text: str, u: Understanding) -> bool:
+        """Worth a second look?"""
+        if not self._may_ask(c, text, u):
             return False
-        if u.yes or _is_thanks(text, u) or (u.no and (c.pending or c.expecting == "want") and len(text.split()) <= 3):
+        if _is_thanks(text, u) or (u.no and (c.pending or c.expecting == "want") and len(text.split()) <= 3):
             return False
         return self._intent_in_context(c, text, u) is None
 

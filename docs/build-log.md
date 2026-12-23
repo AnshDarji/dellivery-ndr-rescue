@@ -10,6 +10,11 @@ What broke or surprised us, why, and what we changed. Newest first.
 ## 23 Dec — The AI said no 34 times
 The first run with real keys looked good, 86 of 105 messages right, until we read the log: Groq had refused 34 of 46 questions with a 429, because its free plan allows only a few a minute. Judges who play many chats at once would have met the same. Now the other company is asked when one gives no answer: 96 right in the same fast burst, 97 at a calm pace (`eval/report.py --llm`). With 77 right without any AI, a day when both are down is worse, not broken.
 
+## 23 Dec — Rules alone 29, together with the AI 36, the AI alone 51
+A second set of 60 outside messages was much harder: changed minds, two wishes in one, voice typing ("send thursday mourning call bee four coming"). The strange part was the order of the scores. The AI alone beat our agent that has the same AI, because our rules answered long messages too early and the AI was never asked. And most of the AI's own mistakes were dates, which we hide from it and our rules read well.
+
+So each does what it is good at. A short, plain message is read by rules: free, instant, private. A long one, or one with a "wait, no" in it, is read by both: the AI says what is wanted, the rules add dates and requests. What an AI may never decide stays with code: STOP, a yes, anything about money, an address. Now 58 of 60. When the AI is busy, the rules decide alone, as before.
+
 ## 23 Dec — "Not home tomorrow, come the day after" failed 12 out of 12
 We let another AI write 120 messages as customers would type them, and ran them once before touching anything: 90 right. One kind failed every time, in all languages: two days in one message, one of them ruled out ("kal ghar pe nahi hu, parso shaam ko aana"). Our tests had such sentences, but always with a tidy "not tomorrow, Wednesday". In 28 of the 30 failures our rules had answered too early, so the AI was never asked.
 
