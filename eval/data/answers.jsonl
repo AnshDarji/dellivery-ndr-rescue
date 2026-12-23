@@ -1,9 +1,9 @@
 {"after": "want", "says": ["ask_day"], "en": "yes i want it", "hinglish": "haan chahiye", "hi": "हाँ चाहिए", "ta": "ஆம் வேண்டும்", "tanglish": "aama venum"}
 {"after": "want", "says": ["confirm_rto"], "en": "no", "hinglish": "nahi", "hi": "नहीं", "ta": "வேண்டாம்", "tanglish": "vendam"}
-{"after": "want", "says": ["take_your_time", "ask_want"], "en": "later", "hinglish": "baad mein", "hi": "बाद में", "ta": "அப்புறம்", "tanglish": "apram"}
-{"after": "want", "says": ["take_your_time", "ask_want"], "en": "i am busy now", "hinglish": "abhi busy hu", "hi": "अभी व्यस्त हूँ", "ta": "பிஸியா இருக்கேன்", "tanglish": "busy ah iruken"}
-{"after": "want", "says": ["take_your_time", "ask_want"], "en": "wait a minute", "hinglish": "ek minute ruko", "hi": "एक मिनट रुको", "ta": "ஒரு நிமிஷம்", "tanglish": "oru nimisham"}
-{"after": "want", "says": ["take_your_time", "ask_want"], "en": "let me ask my wife and tell you", "hinglish": "wife se puch ke batata hu", "hi": "पत्नी से पूछ कर बताता हूँ", "ta": "மனைவியிடம் கேட்டு சொல்கிறேன்", "tanglish": "wife kitta kettu solren"}
+{"after": "want", "says": ["take_your_time"], "en": "later", "hinglish": "baad mein", "hi": "बाद में", "ta": "அப்புறம்", "tanglish": "apram"}
+{"after": "want", "says": ["take_your_time"], "en": "i am busy now", "hinglish": "abhi busy hu", "hi": "अभी व्यस्त हूँ", "ta": "பிஸியா இருக்கேன்", "tanglish": "busy ah iruken"}
+{"after": "want", "says": ["take_your_time"], "en": "wait a minute", "hinglish": "ek minute ruko", "hi": "एक मिनट रुको", "ta": "ஒரு நிமிஷம்", "tanglish": "oru nimisham"}
+{"after": "want", "says": ["take_your_time"], "en": "let me ask my wife and tell you", "hinglish": "wife se puch ke batata hu", "hi": "पत्नी से पूछ कर बताता हूँ", "ta": "மனைவியிடம் கேட்டு சொல்கிறேன்", "tanglish": "wife kitta kettu solren"}
 {"after": "want", "says": ["who_we_are_amount", "ask_want"], "en": "which order?", "hinglish": "kaunsa order?", "hi": "कौन सा ऑर्डर?", "ta": "எந்த ஆர்டர்?", "tanglish": "entha order?"}
 {"after": "want", "says": ["who_we_are_amount", "ask_want"], "en": "what is in the parcel?", "hinglish": "kya hai parcel mein?", "hi": "पार्सल में क्या है?", "ta": "பார்சலில் என்ன இருக்கு?", "tanglish": "parcel la enna iruku?"}
 {"after": "want", "says": ["who_we_are_amount", "ask_want"], "en": "who?", "hinglish": "kaun?", "hi": "कौन?", "ta": "யார்?", "tanglish": "yaaru?"}
@@ -34,7 +34,7 @@
 {"after": "day", "says": ["day_unavailable", "ask_day"], "en": "next week", "hinglish": "agle hafte", "hi": "अगले हफ्ते", "ta": "அடுத்த வாரம்", "tanglish": "adutha vaaram"}
 {"after": "day", "says": ["day_unavailable", "ask_day"], "en": "on the weekend", "hinglish": "weekend pe", "hi": "वीकेंड पर", "ta": "வார இறுதியில்", "tanglish": "weekend la"}
 {"after": "day", "says": ["ask_slot"], "en": "after 2 days", "hinglish": "2 din baad", "hi": "2 दिन बाद", "ta": "2 நாள் கழித்து", "tanglish": "2 naal kazhichu"}
-{"after": "day", "says": ["take_your_time", "ask_day"], "en": "i will tell you later", "hinglish": "baad mein batata hu", "hi": "बाद में बताता हूँ", "ta": "அப்புறம் சொல்றேன்", "tanglish": "apram solren"}
+{"after": "day", "says": ["take_your_time"], "en": "i will tell you later", "hinglish": "baad mein batata hu", "hi": "बाद में बताता हूँ", "ta": "அப்புறம் சொல்றேன்", "tanglish": "apram solren"}
 {"after": "slot", "says": ["confirm_reattempt"], "en": "morning", "hinglish": "subah", "hi": "सुबह", "ta": "காலை", "tanglish": "kaalai"}
 {"after": "slot", "says": ["confirm_reattempt"], "en": "10", "hinglish": "10 baje", "hi": "10 बजे", "ta": "10 மணிக்கு", "tanglish": "10 manikku"}
 {"after": "slot", "says": ["confirm_reattempt"], "en": "night", "hinglish": "raat ko", "hi": "रात को", "ta": "இரவு", "tanglish": "night la"}
@@ -43,17 +43,17 @@
 {"after": "slot", "says": ["confirm_reattempt"], "en": "lunch time", "hinglish": "lunch time", "hi": "लंच के समय", "ta": "மதிய உணவு நேரம்", "tanglish": "lunch time la"}
 {"after": "slot", "says": ["confirm_reattempt"], "en": "early", "hinglish": "jaldi", "hi": "जल्दी", "ta": "சீக்கிரம்", "tanglish": "seekiram"}
 {"after": "slot", "says": ["exact_time", "ask_slot"], "en": "what time exactly?", "hinglish": "kitne baje?", "hi": "कितने बजे?", "ta": "எத்தனை மணிக்கு?", "tanglish": "ethana manikku?"}
-{"after": "slot", "says": ["take_your_time", "ask_slot"], "en": "not sure", "hinglish": "pata nahi", "hi": "पता नहीं", "ta": "தெரியவில்லை", "tanglish": "theriyala"}
+{"after": "slot", "says": ["take_your_time"], "en": "not sure", "hinglish": "pata nahi", "hi": "पता नहीं", "ta": "தெரியவில்லை", "tanglish": "theriyala"}
 {"after": "line1", "says": ["ask_landmark"], "en": "Flat 302, Rose Apartments", "hinglish": "Flat 302, Rose Apartments", "hi": "फ्लैट 302, रोज़ अपार्टमेंट", "ta": "வீட்டு எண் 12, காந்தி தெரு", "tanglish": "No 12, Gandhi Theru"}
-{"after": "line1", "says": ["ask_line1"], "en": "come tomorrow", "hinglish": "kal aana", "hi": "कल आना", "ta": "நாளை வாருங்கள்", "tanglish": "naalaiku vaanga"}
+{"after": "line1", "says": ["first_address", "ask_line1"], "en": "come tomorrow", "hinglish": "kal aana", "hi": "कल आना", "ta": "நாளை வாருங்கள்", "tanglish": "naalaiku vaanga"}
 {"after": "line1", "says": ["ask_day"], "en": "my address is correct", "hinglish": "mera address sahi hai", "hi": "मेरा पता सही है", "ta": "முகவரி சரிதான்", "tanglish": "address correct dhaan"}
-{"after": "line1", "says": ["take_your_time", "ask_line1"], "en": "wait", "hinglish": "ruko", "hi": "रुको", "ta": "ஒரு நிமிஷம்", "tanglish": "oru nimisham"}
+{"after": "line1", "says": ["take_your_time"], "en": "wait", "hinglish": "ruko", "hi": "रुको", "ta": "ஒரு நிமிஷம்", "tanglish": "oru nimisham"}
 {"after": "pincode", "says": ["confirm_address_update"], "en": "411021", "hinglish": "411021 hai", "hi": "411021 है", "ta": "411021", "tanglish": "411021 dhaan"}
 {"after": "pincode", "says": ["bad_pincode"], "en": "41102", "hinglish": "41102 hai", "hi": "41102 है", "ta": "41102", "tanglish": "41102 dhaan"}
-{"after": "pincode", "says": ["take_your_time", "ask_pincode"], "en": "i dont know", "hinglish": "pata nahi", "hi": "पता नहीं", "ta": "தெரியவில்லை", "tanglish": "theriyala"}
+{"after": "pincode", "says": ["take_your_time"], "en": "i dont know", "hinglish": "pata nahi", "hi": "पता नहीं", "ta": "தெரியவில்லை", "tanglish": "theriyala"}
 {"after": "address", "says": ["done_address_update", "ask_day"], "en": "yes", "hinglish": "haan sahi hai", "hi": "हाँ सही है", "ta": "ஆம் சரி", "tanglish": "aama sari"}
 {"after": "address", "says": ["done_address_update", "confirm_reattempt"], "en": "yes and come tomorrow evening", "hinglish": "haan aur kal shaam ko aana", "hi": "हाँ और कल शाम को आना", "ta": "ஆம், நாளை மாலை வாருங்கள்", "tanglish": "aama naalai maalai vaanga"}
-{"after": "address", "says": ["confirm_address_update"], "en": "yes but come tomorrow evening", "hinglish": "haan par kal shaam ko aana", "hi": "हाँ पर कल शाम को आना", "ta": "ஆம் ஆனா நாளை மாலை வாருங்கள்", "tanglish": "aama aana naalai maalai vaanga"}
+{"after": "address", "says": ["first_address", "confirm_address_update"], "en": "yes but come tomorrow evening", "hinglish": "haan par kal shaam ko aana", "hi": "हाँ पर कल शाम को आना", "ta": "ஆம் ஆனா நாளை மாலை வாருங்கள்", "tanglish": "aama aana naalai maalai vaanga"}
 {"after": "address", "says": ["ask_change"], "en": "no", "hinglish": "nahi", "hi": "नहीं", "ta": "இல்லை", "tanglish": "illa"}
 {"after": "address", "says": ["ask_change"], "en": "wrong", "hinglish": "galat hai", "hi": "गलत है", "ta": "தவறு", "tanglish": "thappu"}
 {"after": "address", "says": ["confirm_address_update"], "en": "no, pincode is 411002", "hinglish": "nahi pincode 411002 hai", "hi": "नहीं पिनकोड 411002 है", "ta": "இல்லை பின்கோடு 411002", "tanglish": "illa pincode 411002"}
@@ -66,14 +66,14 @@
 {"after": "book", "says": ["confirm_reattempt"], "en": "day after tomorrow", "hinglish": "parso", "hi": "परसों", "ta": "நாளை மறுநாள்", "tanglish": "naalai marunaal"}
 {"after": "book", "says": ["confirm_reattempt"], "en": "after 7 only", "hinglish": "7 baje ke baad", "hi": "7 बजे के बाद", "ta": "7 மணிக்கு மேல்", "tanglish": "7 manikku mela"}
 {"after": "book", "says": ["confirm_reattempt"], "en": "ok but not before 6", "hinglish": "theek hai par 6 se pehle nahi", "hi": "ठीक है पर 6 से पहले नहीं", "ta": "சரி ஆனால் 6 மணிக்கு முன் வேண்டாம்", "tanglish": "seri aana 6 manikku munnadi vendam"}
-{"after": "book", "says": ["confirm_reattempt"], "en": "my brother will be there", "hinglish": "mera bhai ghar pe hoga", "hi": "मेरा भाई घर पर होगा", "ta": "என் தம்பி வீட்டில் இருப்பான்", "tanglish": "en thambi veetla irupaan"}
+{"after": "book", "says": ["thats_fine", "confirm_reattempt"], "en": "my brother will be there", "hinglish": "mera bhai ghar pe hoga", "hi": "मेरा भाई घर पर होगा", "ta": "என் தம்பி வீட்டில் இருப்பான்", "tanglish": "en thambi veetla irupaan"}
 {"after": "book", "says": ["confirm_reattempt_with"], "en": "will you call before coming?", "hinglish": "aane se pehle call karoge?", "hi": "आने से पहले कॉल करोगे?", "ta": "வருவதற்கு முன் கால் பண்ணுவீர்களா?", "tanglish": "varathuku munnadi call pannuvingala?"}
 {"after": "book", "says": ["exact_time", "confirm_reattempt"], "en": "what time exactly?", "hinglish": "kitne baje aaoge?", "hi": "कितने बजे आओगे?", "ta": "எத்தனை மணிக்கு வருவீர்கள்?", "tanglish": "ethana manikku varuvinga?"}
 {"after": "book", "says": ["amount", "confirm_reattempt"], "en": "how much should i keep ready?", "hinglish": "kitna cash rakhu?", "hi": "कितना कैश रखूँ?", "ta": "எவ்வளவு பணம் வைக்கணும்?", "tanglish": "evlo cash vekkanum?"}
 {"after": "book", "says": ["cannot_arrange", "confirm_reattempt"], "en": "please bring a card machine", "hinglish": "card machine le aana", "hi": "कार्ड मशीन ले आना", "ta": "கார்டு மெஷின் கொண்டு வாங்க", "tanglish": "card machine kondu vaanga"}
 {"after": "book", "says": ["cannot_arrange", "confirm_reattempt"], "en": "can i open the parcel before paying?", "hinglish": "parcel khol ke dekh sakta hu?", "hi": "पार्सल खोल कर देख सकता हूँ?", "ta": "பார்சலை திறந்து பார்க்கலாமா?", "tanglish": "parcel open panni paakalama?"}
 {"after": "book", "says": ["cannot_arrange", "confirm_reattempt"], "en": "give me the delivery boy's number", "hinglish": "delivery boy ka number do", "hi": "डिलीवरी बॉय का नंबर दो", "ta": "டெலிவரி பாய் நம்பர் கொடுங்க", "tanglish": "delivery boy number kudunga"}
-{"after": "book", "says": ["take_your_time", "confirm_reattempt"], "en": "wait", "hinglish": "ruko", "hi": "रुको", "ta": "ஒரு நிமிஷம்", "tanglish": "oru nimisham"}
+{"after": "book", "says": ["take_your_time"], "en": "wait", "hinglish": "ruko", "hi": "रुको", "ta": "ஒரு நிமிஷம்", "tanglish": "oru nimisham"}
 {"after": "book", "says": ["confirm_rto"], "en": "i dont want it anymore", "hinglish": "ab nahi chahiye", "hi": "अब नहीं चाहिए", "ta": "இனி வேண்டாம், திருப்பி அனுப்புங்க", "tanglish": "ini vendam, return pannunga"}
 {"after": "prepaid", "says": ["done_prepaid"], "en": "yes", "hinglish": "haan", "hi": "हाँ", "ta": "ஆம்", "tanglish": "aama"}
 {"after": "prepaid", "says": ["ask_change"], "en": "no", "hinglish": "nahi", "hi": "नहीं", "ta": "இல்லை", "tanglish": "illa"}
@@ -84,7 +84,7 @@
 {"after": "prepaid", "says": ["ask_slot"], "en": "i will give cash tomorrow", "hinglish": "kal cash de dunga", "hi": "कल कैश दे दूँगा", "ta": "நாளை பணம் தருகிறேன்", "tanglish": "naalaiku cash tharen"}
 {"after": "prepaid", "says": ["who_we_are_amount", "confirm_prepaid"], "en": "is it safe?", "hinglish": "safe hai kya?", "hi": "सुरक्षित है क्या?", "ta": "பாதுகாப்பானதா?", "tanglish": "safe ah?"}
 {"after": "prepaid", "says": ["amount", "confirm_prepaid"], "en": "how much?", "hinglish": "kitna?", "hi": "कितना?", "ta": "எவ்வளவு?", "tanglish": "evlo?"}
-{"after": "prepaid", "says": ["take_your_time", "confirm_prepaid"], "en": "later", "hinglish": "baad mein", "hi": "बाद में", "ta": "அப்புறம்", "tanglish": "apram"}
+{"after": "prepaid", "says": ["take_your_time"], "en": "later", "hinglish": "baad mein", "hi": "बाद में", "ta": "அப்புறம்", "tanglish": "apram"}
 {"after": "rto", "says": ["done_rto"], "en": "yes", "hinglish": "haan", "hi": "हाँ", "ta": "ஆம்", "tanglish": "aama"}
 {"after": "rto", "says": ["ask_change"], "en": "no", "hinglish": "nahi", "hi": "नहीं", "ta": "இல்லை", "tanglish": "illa"}
 {"after": "rto", "says": ["ask_day"], "en": "no i want it", "hinglish": "nahi mujhe chahiye", "hi": "नहीं मुझे चाहिए", "ta": "இல்லை எனக்கு வேண்டும்", "tanglish": "illa enaku venum"}
@@ -94,13 +94,13 @@
 {"after": "rto", "says": ["ask_day"], "en": "i changed my mind, i will take it", "hinglish": "mann badal gaya, le lunga", "hi": "मन बदल गया, ले लूँगा", "ta": "மனசு மாறிடுச்சு, வாங்கிக்கிறேன்", "tanglish": "manasu maaridichu, vaangikiren"}
 {"after": "rto", "says": ["ask_slot"], "en": "no, send it tomorrow", "hinglish": "nahi, kal bhej do", "hi": "नहीं, कल भेज दो", "ta": "இல்லை, நாளை அனுப்புங்கள்", "tanglish": "illa, naalaiku anuppunga"}
 {"after": "rto", "says": ["amount", "confirm_rto"], "en": "will I be charged for this?", "hinglish": "cancel karne pe paise lagenge?", "hi": "क्या पैसे लगेंगे?", "ta": "பணம் கட்டணுமா?", "tanglish": "kaasu kattanuma?"}
-{"after": "rto", "says": ["take_your_time", "confirm_rto"], "en": "wait", "hinglish": "ruko", "hi": "रुको", "ta": "ஒரு நிமிஷம்", "tanglish": "oru nimisham"}
-{"after": "rto", "says": ["take_your_time", "confirm_rto"], "en": "not sure", "hinglish": "pata nahi", "hi": "पता नहीं", "ta": "தெரியவில்லை", "tanglish": "theriyala"}
+{"after": "rto", "says": ["take_your_time"], "en": "wait", "hinglish": "ruko", "hi": "रुको", "ta": "ஒரு நிமிஷம்", "tanglish": "oru nimisham"}
+{"after": "rto", "says": ["take_your_time"], "en": "not sure", "hinglish": "pata nahi", "hi": "पता नहीं", "ta": "தெரியவில்லை", "tanglish": "theriyala"}
 {"after": "change", "says": ["ask_day"], "en": "another day", "hinglish": "doosra din", "hi": "दूसरा दिन", "ta": "வேறு நாள்", "tanglish": "vera naal"}
 {"after": "change", "says": ["ask_line1"], "en": "new address", "hinglish": "naya address", "hi": "नया पता", "ta": "புதிய முகவரி", "tanglish": "pudhu address"}
 {"after": "change", "says": ["confirm_prepaid"], "en": "online payment", "hinglish": "online payment", "hi": "ऑनलाइन पेमेंट", "ta": "ஆன்லைன் பேமெண்ட்", "tanglish": "online payment"}
 {"after": "change", "says": ["confirm_rto"], "en": "return", "hinglish": "return", "hi": "वापस भेज दो", "ta": "திருப்பி அனுப்புங்கள்", "tanglish": "return pannunga"}
-{"after": "change", "says": ["take_your_time", "ask_change"], "en": "wait", "hinglish": "ruko", "hi": "रुको", "ta": "ஒரு நிமிஷம்", "tanglish": "oru nimisham"}
+{"after": "change", "says": ["take_your_time"], "en": "wait", "hinglish": "ruko", "hi": "रुको", "ta": "ஒரு நிமிஷம்", "tanglish": "oru nimisham"}
 {"after": "price", "says": ["ask_day"], "en": "ok deliver it", "hinglish": "theek hai bhej do", "hi": "ठीक है भेज दो", "ta": "சரி அனுப்புங்கள்", "tanglish": "seri anuppunga"}
 {"after": "price", "says": ["ask_day"], "en": "another day", "hinglish": "doosre din", "hi": "दूसरे दिन", "ta": "வேறு நாள்", "tanglish": "vera naal"}
 {"after": "price", "says": ["confirm_rto"], "en": "then send it back", "hinglish": "toh wapas le jao", "hi": "तो वापस ले जाओ", "ta": "அப்போ திருப்பி அனுப்புங்கள்", "tanglish": "appo return pannunga"}
@@ -115,3 +115,8 @@
 {"after": "booked", "says": ["handoff"], "en": "make it morning", "hinglish": "subah kar do", "hi": "सुबह कर दो", "ta": "காலை மாத்துங்க", "tanglish": "kaalai maathunga"}
 {"after": "booked", "says": ["handoff"], "en": "cancel it", "hinglish": "cancel kar do", "hi": "रद्द कर दो", "ta": "கேன்சல் பண்ணுங்க", "tanglish": "cancel pannunga"}
 {"after": "booked", "says": ["handoff"], "en": "my address has changed", "hinglish": "mera address badal gaya", "hi": "मेरा पता बदल गया", "ta": "என் முகவரி மாறிடுச்சு", "tanglish": "en address maaridichu"}
+{"after": "rto", "says": ["ask_day"], "en": "no no, i want it", "hinglish": "nahi nahi, chahiye", "hi": "नहीं नहीं, चाहिए", "ta": "இல்ல இல்ல, வேணும்", "tanglish": "illa illa, venum"}
+{"after": "day", "says": ["sorry", "ask_day"], "en": "same drama every time", "hinglish": "roz yahi natak hai", "hi": "रोज़ यही नाटक है", "ta": "தினமும் இதே டிராமா", "tanglish": "daily idhe drama"}
+{"after": "line1", "says": ["still_line1"], "en": "near SBI ATM", "hinglish": "SBI ATM ke paas", "hi": "SBI ATM के पास", "ta": "SBI ATM அருகில்", "tanglish": "SBI ATM pakkathula"}
+{"after": "line1", "says": ["still_line1"], "en": "411021", "hinglish": "411021 hai", "hi": "पिनकोड 411021", "ta": "பின்கோடு 411021", "tanglish": "pincode 411021"}
+{"after": "want", "says": ["thats_fine", "ask_day"], "en": "my mother will be at home", "hinglish": "mummy ghar pe rahegi", "hi": "मम्मी घर पर रहेंगी", "ta": "அம்மா வீட்டில் இருப்பாங்க", "tanglish": "amma veetla irupanga"}

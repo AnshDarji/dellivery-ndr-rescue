@@ -134,3 +134,66 @@ def test_the_note_for_the_rider_survives_a_new_time(way, note, change):
 
 def test_a_plain_no_takes_the_note_back():  # they may not want that note, and could not get rid of it otherwise
     assert play("book", "en", "call before coming", "no", "tomorrow evening")[0] == ["confirm_reattempt"]
+
+
+def test_wait_keeps_our_question_open_and_is_answered_once():
+    assert play("book", "en", "wait")[0] == ["take_your_time"]
+    assert play("book", "en", "wait", "one minute")[0] == []  # saying it twice would only disturb them
+    assert play("book", "en", "wait", "yes")[0] == ["done_reattempt"]
+    assert play("rto", "hinglish", "ruko", "haan")[1].events("A1") == ["RTO_CONFIRMED"]
+
+
+@pytest.mark.parametrize("way, texts", [
+    ("en", ("I am out of town", "I will be back on Sunday", "Monday morning")), ("tanglish", ("naan oorla illa", "sunday thaan varuven", "monday kaalai")),
+    ("hinglish", ("main bahar hoon", "sunday ko wapas aaunga", "somwar subah"))])
+def test_monday_is_not_today_for_somebody_who_is_away(way, texts):  # it is Monday, and they come back on Sunday
+    assert play("want", way, *texts)[0] == ["day_unavailable", "ask_day"]
+    assert play("want", way, "Monday morning")[0] == ["confirm_reattempt"]  # without that, Monday means today
+
+
+def test_after_three_days_that_do_not_work_a_person_looks_for_one():
+    assert play("day", "en", "next week", "1 January")[0] == ["day_unavailable", "ask_day"]
+    assert play("day", "en", "next week", "1 January", "next month")[0] == ["handoff"]
+    assert play("day", "en", "next week", "1 January", "ok tomorrow morning")[0] == ["confirm_reattempt"]
+
+
+def test_an_accepted_day_after_one_that_does_not_work():
+    assert play("day", "en", "Friday", "ok Thursday 4 pm")[0] == ["confirm_reattempt"]
+
+
+def test_parts_of_an_address_in_any_order_are_progress():
+    assert play("line1", "hinglish", "mandir ke samne wali gali", "411021", "haan")[0] == ["still_line1"]
+    assert play("line1", "hinglish", "mandir ke samne wali gali", "411021", "haan", "house no 12, gandhi nagar")[0] == ["confirm_address_update"]
+    assert play("line1", "en", "ok", "ok", "ok")[0] == ["handoff"]  # three times nothing is something else
+
+
+STREET = "12 MG Road, Indiranagar, near SBI Bank, 560038"
+
+
+@pytest.mark.parametrize("texts, line", [
+    ((STREET, "yes but flat 4"), "Flat 4, 12 MG Road, Indiranagar"), ((STREET, "no, it's flat 4"), "Flat 4, 12 MG Road, Indiranagar"),
+    ((STREET, "haan par flat 4 hai"), "Flat 4, 12 MG Road, Indiranagar"), (("Flat 8, 12 MG Road, near SBI Bank, 560038", "no, flat 4"), "Flat 4, 12 MG Road"),
+    ((STREET + ". come tomorrow evening",), "12 MG Road, Indiranagar"), ((STREET + ", kal shaam ko aana",), "12 MG Road, Indiranagar")])
+def test_a_flat_or_a_day_does_not_spoil_the_street(texts, line):
+    assert play("line1", "en", *texts, "yes")[1].shipments["A1"]["address"]["line1"] == line
+
+
+@pytest.mark.parametrize("text", ["yes, go ahead and book it", "yes, please book it for me", "yes, sure, please go ahead and book", "sure why not", "sure, please do"])
+def test_more_ways_to_say_yes(text):
+    assert play("book", "en", text)[0] == ["done_reattempt"]
+
+
+def test_ji_alone_may_only_mean_i_am_listening():
+    for way, text in (("hinglish", "ji"), ("hi", "जी")):
+        assert play("rto", way, text)[1].events("A1") == [] and play("book", way, text)[1].events("A1") == ["REATTEMPT_SCHEDULED"]
+
+
+@pytest.mark.parametrize("texts, says", [
+    (("yaar sonnadhu vendam nu? naalaiku vaanga",), ["ask_slot"]), (("naan refuse pannave illa",), ["ask_day"]), (("வேண்டாம்னு யார் சொன்னா? எனக்கு வேணும்",), ["ask_day"]),
+    (("நான் வேணாம்னு சொல்லவே இல்ல",), ["ask_day"]), (("naan vendam nu sollave illa",), ["ask_day"]), (("vendam illa venum",), ["ask_day"]),
+    (("naalaiku kaalaila vaanga", "vendaam pa, naalanaiku"), ["confirm_reattempt"]), (("naalanniku maalai vaanga",), ["confirm_reattempt"]),
+    (("கொஞ்சம் பொறுங்க",), ["take_your_time"]), (("கொஞ்சம் இருங்க",), ["take_your_time"]), (("konjam irunga",), ["take_your_time"]),
+    (("எவ்ளோ காசு?",), ["amount", "ask_want"]), (("இருபத்தி ரெண்டாம் தேதி",), ["ask_slot"]), (("irupathi moonam thethi saayangalam",), ["confirm_reattempt"]),
+    (("naalaiku kaalaila vaanga", "aamaa, aana 11 manikku mela"), ["confirm_reattempt"]), (("vendam",), ["confirm_rto"]), (("vendam, naalaiku varadheenga",), ["confirm_rto"])])
+def test_tamil_as_it_is_spoken(texts, says):
+    assert play("want", "tanglish", *texts)[0] == says

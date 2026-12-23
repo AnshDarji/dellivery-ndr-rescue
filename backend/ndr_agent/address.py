@@ -101,8 +101,8 @@ def parse_address(text: str) -> Address:
     line = []
     for part in (p.strip(" .।-!") for p in re.split(SENTENCE, IN_ONE_BREATH.sub(r"\1, \2", rest))):
         part = HOUSE_IS.sub("", _IT_IS.sub("", part))
-        if part.lower() in LEFTOVERS or is_yes(part):
-            continue
+        if part.lower() in LEFTOVERS or is_yes(part) or line and names_a_time(usual(part)) and not (PLACE.search(part) or HOME.search(part)):
+            continue  # also "come tomorrow evening" after the street
         landmark = next((m[1] for rx in _LANDMARK if (m := rx.match(part))), None)
         if landmark:
             a.landmark = LANDMARK_ENDS.sub("", landmark)
@@ -147,4 +147,15 @@ def fix_number(line: str | None, text: str) -> str | None:
     new, old = HOME_NUMBER.search(said), list(HOME_NUMBER.finditer(line or "")) or list(re.finditer(rf"({_NUMBER})", line or ""))
     if not new or len(re.findall(r"\d+", said)) != 1 or len(old) != 1 or len(said.split()) > 9:
         return None
+    if re.match("flat|फ्लैट|பிளாட்", new[0], re.I) and not HOME_NUMBER.search(line):  # "12 MG Road" keeps its 12
+        return f"Flat {new[1]}, {line}"
     return line[:old[0].start(1)] + new[1] + line[old[0].end(1):]
+
+
+ONLY_A_NUMBER = set("yes yeah ok okay haan han ha ji but par lekin magar it is its it's the my mera only hai h bhai sir please sorry actually हाँ जी पर लेकिन है ஆம் ஆனா aama seri aana".split())
+
+
+def only_a_number(text: str) -> bool:
+    """"Yes, but flat 4": nothing but the number, so the street we have stays."""
+    said = clean(text)
+    return bool(HOME_NUMBER.search(said)) and all(w in ONLY_A_NUMBER for w in re.sub(r"[.,!।]", " ", HOME_NUMBER.sub(" ", said).lower()).split())

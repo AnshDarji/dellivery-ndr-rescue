@@ -41,6 +41,10 @@ class Understanding:
     greets: bool = False  # nothing but a hello
     asks: list[str] = field(default_factory=list)  # fair questions, by the name of the sentence that answers them
     not_ready: bool = False  # "wait", "let me ask my wife"
+    complains: bool = False  # "the same drama every day": a sorry, not "I can only help with"
+    somebody_there: bool = False  # "my brother will be at home"
+    away: bool = False  # not there now, or back on a later day
+    by_name: bool = False  # the day was said as a weekday: "Monday"
     asks_when: bool = False  # "where is my parcel?"
     refuses: bool = False  # some "no" or "stop" is left that is not about a day, a call or money
     also_wants: bool = False  # next to a STOP: "no messages, just bring it tomorrow". The team should see that
@@ -184,7 +188,7 @@ NOT_CANCELLED = rx(  # "I didn't cancel", "don't send it back": the opposite. Re
     rf"|{_BACK_HI} (?:karne |karna |bhejne )?(?:ko |ki |ke liye |karne )?(?:mat|nahi|na) (?:kar|kiya|karo|karna|karein|kijiye|chahiye|bhej|bola|kaha|boli)\w*|{_BACK_HI} (?:karne |bhejne )?ki zarurat nahi|{_BACK_HI} (?:mat|na|nahi(?= *(?:[.,!]|$)))"
     r"|(?:रद्द|कैंसल|वापस|मना|रिफ्यूज|रिटर्न) (?:करने (?:को |की )?)?(?:मत|नहीं|जरूरत नहीं) ?(?:कर|किया|कीजिए|भेज|चाहिए|बोला|कहा)?[^ .,!]*",
     r"(?:ரத்து|திருப்பி|கேன்சல்|ரிட்டர்ன்|cancel|return|thiruppi|thirupi)(?: [^ ]+)? (?:வேண்டாம்|vendam|பண்ணல|செய்யல|அனுப்பல|சொல்லல|pannala|anuppala|sollala)|(?:கேன்சல்|ரிட்டர்ன்|திருப்பி|ரத்து) வேண்டாம்"
-    r"|மறுக்க(?:வில்லை|ல)|திருப்பி அனுப்பச் சொல்லல|(?:வேண்டாம்|vendam)(?:னு|ன்னு| ?nu| endru)? ?(?:சொல்லல|sollala)")
+    r"|மறுக்க(?:வில்லை|ல)|திருப்பி அனுப்பச் சொல்லல|(?:வேண்டாம்|வேணாம்|vendam)(?:னு|ன்னு| ?nu| endru)? ?(?:(?:naan|நான்) )?(?:சொல்லல|sollala)|(?:வேண்டாம்|vendam)(?:னு|ன்னு| ?nu)? (?:யார்|யாரு|yaaru?) (?:சொன்ன|sonn)[^ ]*|(?:yaaru?|யார்|யாரு) (?:sonn|சொன்ன)[^ ]* (?:vendam|வேண்டாம்|வேணாம்)(?: ?nu|னு)?|(?:refuse|மறுக்க|cancel) (?:pannala|பண்ணல)|vendam illa(?= ve)|வேண்டாம் இல்லை(?= வே)")
 STILL_OPEN = rx("yet|still|abhi tak|abhi bhi|अभी तक|अभी भी", "இன்னும்|innum")  # "you have not cancelled it yet"
 OTHERS = re.compile(r"\b(?:you|they|he|she|courier|rider|boy|guy|aap|aapne|usne|unhone|tumne)\b[^.,?!]{0,14}$", re.I)
 OR_ELSE = rx(rf"(?:otherwise|or else|else|if not|nahi toh?|warna|varna|नहीं तो|वरना)(?!{LETTER})[^.!?]*", r"illana[^.!?]*|illati[^.!?]*|இல்லனா[^.!?]*|இல்லாட்டி[^.!?]*")  # "send it tomorrow, otherwise cancel": the wish comes first
@@ -213,9 +217,13 @@ NOT_READY = rx(  # "wait", "busy now", "let me ask at home": no answer yet, and 
     r"wait|(?:one|just a|give me a|a) (?:minute|min|sec|second|moment)|1 (?:minute|min|sec)|hold on|later|busy|in a meeting|driving|let me (?:check|think|see|ask|confirm)|(?:i|we) will (?:tell|let you know|inform|reply|check|confirm|update|call you|text you|message you)|thinking"
     r"|ruko|rukiye|ruk jao|ek (?:minute|min|second|sec)|baad mein|thodi der|soch(?:ke|na|ta|ti| ke| kar| raha| rahi)|bata(?:ta|ti|unga|ungi)(?: hoon)?|puch(?:ke|kar|na| ke| kar)|dekh(?:ta|ti|unga|ungi)(?: hoon)?|meeting mein"
     r"|रुको|रुकिए|एक मिनट|बाद में|थोडी देर|व्यस्त|सोच(?:कर|ना|ता|ती| कर| के| रहा| रही)|बता(?:ता|ती|ऊँगा|ऊंगा|ऊँगी|ऊंगी)(?: हूँ)?|पूछ ?(?:कर|के)|मीटिंग में",
-    "ஒரு (?:நிமிஷ|நிமிட|செகண்ட்)|அப்புறம்|பிறகு|பிஸி|வெயிட்|யோசி|சொல்(?:றேன்|கிறேன்|லுறேன்)|கேட்டு|oru (?:nimi?sh?[ai]m|nimidam|min)|ap+[au]*ram|yosi|sol+u?ren|ket+u ")
+    "(?:கொஞ்சம் )?(?:பொறுங்க|பொறுமை)|கொஞ்சம் (?:பொறு|இரு)|konjam (?:poru|iru|wait)|ஒரு (?:நிமிஷ|நிமிட|செகண்ட்)|அப்புறம்|பிறகு|பிஸி|வெயிட்|யோசி|சொல்(?:றேன்|கிறேன்|லுறேன்)|கேட்டு|oru (?:nimi?sh?[ai]m|nimidam|min)|ap+[au]*ram|yosi|sol+u?ren|ket+u ")
 DONT_KNOW = re.compile(  # nothing else: "no idea who ordered this" says more
     r"\W*(?:(?:i |i am )?(?:do not know|no idea|not sure)|(?:mujhe |abhi )*pata nahi|(?:मुझे |अभी )*पता नहीं|(?:enaku |enakku )?theriya(?:la|lai|vil+ai)|(?:எனக்கு )?தெரிய(?:வில்லை|ல|லை))(?: (?:yet|now|abhi|exactly|sir|bro|yaar|bhai|hai|है|अभी))*\W*", re.I)
+COMPLAINS = rx(  # about us, but no insult
+    r"(?:same|every ?day|daily|always|again and again)(?: \w+){0,2} (?:drama|story|problem|excuse|nonsense|thing)|(?:fed up|sick of|tired of)|(?:bad|poor|pathetic|terrible|worst|horrible|useless) (?:service|experience)|disappointed|frustrat\w*|irritat\w*|not happy|harass\w*"
+    r"|(?:roz|har baar|hamesha|daily|phir|wahi)(?: \w+){0,2} (?:natak|drama|kahani|problem|bahana)|natak|(?:ghatiya|bekar|bekaar|kharab|third class|bakwas) service|pareshan (?:ho gaya|ho gayi|kar diya|hoon)|tang (?:aa gaya|aa gayi)|mazaak"
+    r"|नाटक|(?:घटिया|बेकार|खराब) सर्विस|परेशान (?:हो गया|हो गयी|हो गई|कर दिया|हूँ)|तंग आ|मजाक", "டிராமா|மோசமான சர்வீஸ்|கடுப்பா|வெறுத்து|தொல்லையா|(?:daily|dhinamum|eppavum) (?:idhe|same)|kadupp|mosamana service")
 WHICH_ORDER = rx(  # we tell them the shop and the amount
     r"(?:which|what) (?:order|parcel|item|product|package)(?! (?:amount|value|total|price|status|number|id))|what (?:is|was) (?:in )?(?:it|the (?:order|parcel|item|product|package))(?! (?:amount|value|total|price|status|number|id))|what(?: is|'s)? (?:in|inside)(?: the| my)? (?:order|parcel|package|box)|what did i order|what is this(?= *(?:$|[?.,!]|for|about|message))|(?:ye|yeh) kya hai|kya hai (?:ye|yeh)|(?:यह|ये) क्या है|idhu enna|enna idhu|இது என்ன|என்ன இது"
     r"|kaun ?s[aei] (?:order|parcel|saman|samaan|item|product)|(?:order|parcel|packet|isme|isme(?:in)?) (?:mein |ke andar )?kya hai|kya hai (?:parcel|order|packet|isme)\w*|kya (?:order kiya|mangwaya)|kis ?(?:ka|cheez ka) (?:order|parcel)"
@@ -250,7 +258,7 @@ EXCHANGE = rx(  # not ours to decide, so a person looks
     r"|(?:damaged?|broken|torn|defective|leaking)|(?:phat[ai]|toot[ai]|tut[ai]|kharab) (?:hua|hui|tha|thi|hai|nikla)|(?:फटा|टूटा|खराब) (?:हुआ|था|है|निकला)|(?:साइज|कलर|रंग) (?:बदल|दूसरा|गलत)[^ ]*", "உடைஞ்ச|கிழிஞ்ச|டேமேஜ்|odanj|kizhinj")
 SOMEBODY_THERE = rx(  # somebody else takes it: good news, not off topic
     r"(?:mother|father|mom|mum|dad|wife|husband|brother|sister|son|daughter|parents|family|roommate|flatmate|someone|somebody|maid) (?:is|will|can)(?: be)? (?:at |there |)?(?:home|there|receive|take|collect|pay|available)"
-    r"|(?:mummy|mumma|maa|papa|bhai|bhaiya|behen|biwi|wife|husband|ghar wale|ghar pe koi|koi) (?:(?!nahi)\w+ ){0,5}(?:le lenge|le legi|le lega|le lengi|rahenge|rahegi|rahega|rahengi|(?:ghar|home|wahan) (?:pe |par |mein |me )?(?:hoga|hogi|honge|hai|hain))|(?:मम्मी|पापा|भाई|पत्नी|बीवी|घर वाले|कोई)(?: (?!नहीं)[^ ]+){0,4} (?:ले लेंगे|ले लेगी|ले लेगा|रहेंगे|रहेगी|रहेगा|घर (?:पर |पे |में )?(?:होगा|होगी|होंगे|है|हैं))", r"(?:amma|appa|anna|akka|thambi|thangachi|wife|husband|paiyan|ponnu|அம்மா|அப்பா|அண்ணன்|அக்கா|தம்பி|தங்கை|மனைவி|கணவர்|பையன்|பொண்ணு)(?: [^ ]+){0,3} (?:vaangi\w*|irupp?\w*|வாங்கி[^ ]*|இருப்ப[^ ]*)")
+    r"|(?:mummy|mumma|maa|papa|bhai|bhaiya|behen|biwi|wife|husband|ghar wale|ghar pe koi|koi) (?:(?!nahi)\w+ ){0,5}(?:le lenge|le legi|le lega|le lengi|rahenge|rahegi|rahega|rahengi|(?:ghar|home|wahan) (?:pe |par |mein |me )?(?:hoga|hogi|honge|hai|hain))|(?:मम्मी|पापा|भाई|पत्नी|बीवी|घर वाले|कोई)(?: (?!नहीं)[^ ]+){0,4} (?:ले लेंगे|ले लेगी|ले लेगा|रहेंगे|रहेंगी|रहेगी|रहेगा|घर (?:पर |पे |में )?(?:होगा|होगी|होंगे|है|हैं))", r"(?:amma|appa|anna|akka|thambi|thangachi|wife|husband|paiyan|ponnu|அம்மா|அப்பா|அண்ணன்|அக்கா|தம்பி|தங்கை|மனைவி|கணவர்|பையன்|பொண்ணு)(?: [^ ]+){0,3} (?:vaangi\w*|irupp?\w*|வாங்கி[^ ]*|இருப்ப[^ ]*)")
 GREETING = set("hi hii hiii hello helo hlo hey heyy hai namaste namaskar namaskaram vanakkam salam salaam sir madam mam ji bhai bhaiya anna akka there good morning afternoon evening gm "
                "नमस्ते नमस्कार हेलो हैलो हाय जी भाई भैया सर வணக்கம் ஹலோ ஹாய் அண்ணா சார்".split())
 SAYS_HELLO = set("hi hii hiii hello helo hlo hey heyy namaste namaskar namaskaram vanakkam salam salaam gm नमस्ते नमस्कार हेलो हैलो हाय வணக்கம் ஹலோ ஹாய்".split())
@@ -280,10 +288,10 @@ NOT_WANTED = rx(
 WEAK_NO = rx(_WEAK_NO)
 CANCELS = rx("cancel|return|wapas|रद्द|कैंसल|वापस|रिटर्न", "ரத்து|திருப்பி|கேன்சல்|ரிட்டர்ன்")
 WANTS_IT = rx(  # the parcel itself, said plainly
-    r"want (?:it|this|that|my \w+|the \w+|this order)(?! (?:to )?(?:be )?(?:cancel|return|sent back|taken back|back|money))|(?:mujhe|parcel|order|saman|samaan) chahiye(?! (?:hi |bhi |to |toh )?nahi)|(?:parcel|order) (?:de do|bhej do|venum)|enak+u venum"
+    r"want (?:it|this|that|my \w+|the \w+|this order)(?! (?:to )?(?:be )?(?:cancel|return|sent back|taken back|back|money))|(?:mujhe|parcel|order|saman|samaan) chahiye(?! (?:hi |bhi |to |toh )?nahi)|(?:parcel|order) (?:de do|bhej do|venum)|venum(?! ?(?:illa|na|naa|ah))|(?<=[,.!] )(?:mujhe )?chahiye(?! (?:hi |bhi |to |toh )?nahi)|(?<=[,.!।] )(?:मुझे )?चाहिए(?! (?:ही |भी |तो )?नहीं)|(?<=[,.!] )i want (?:it|this)"
     r"|(?<!not )(?:will|can|would) (?:take|accept|keep|receive)(?: (?:it|this|that|delivery|(?:the|my) (?:order|parcel|package|delivery))(?! (?:back|away))|(?= *(?:$|[.,!])))|(?<!not )bring (?:it|(?:the|my) (?:order|parcel|package))(?! back)"
     r"|(?<!nahi )(?:le|rakh) (?:lunga|lungi|lenge|leta hoon|leti hoon)|(?<!mat )(?<!nahi )le (?:aao|aana|aaiye|aaiyega)|(?<!नहीं )(?:ले|रख) (?:लूँगा|लूंगा|लूँगी|लूंगी|लेंगे)|(?<!मत )(?<!नहीं )ले (?:आओ|आना|आइए|आइएगा)"
-    "|(?:मुझे|पार्सल|ऑर्डर|सामान) चाहिए(?! (?:ही |भी |तो )?नहीं)|(?:पार्सल|ऑर्डर|सामान) (?:दे दो|भेज दो)", "(?:பார்சல்|ஆர்டர்|எனக்கு) வேண்டும்|(?:வாங்கி|எடுத்து)க்(?:க[ிு]?றேன்|கிறோம்|கொள்கிறேன்|கலாம்)|கொண்டு வா|(?:vaangi|eduthu)k(?:k?[iua]ren|kolgiren|alam)|kondu va+(?:nga|rungal)")
+    "|(?:मुझे|पार्सल|ऑर्डर|सामान) चाहिए(?! (?:ही |भी |तो )?नहीं)|(?:पार्सल|ऑर्डर|सामान) (?:दे दो|भेज दो)", "வேண்டும்(?! என்றா)|(?:வாங்கி|எடுத்து)க்(?:க[ிு]?றேன்|கிறோம்|கொள்கிறேன்|கலாம்)|கொண்டு வா|(?:vaangi|eduthu)k(?:k?[iua]ren|kolgiren|alam)|kondu va+(?:nga|rungal)")
 
 # --- everything else ---
 AWAY = rx(  # no day named, only "I won't be there then"
@@ -407,8 +415,10 @@ def _understand(raw: str, today: dt.date, question: str | None) -> Understanding
     when = read_when(WHO_CANCELLED.sub(" ", NOT_CANCELLED.sub(" ", said)), today)
     u.day, u.slot, u.not_then, u.days, u.any_time = when.day, when.slot, when.refused, when.days, bool(ANY_TIME.search(said))
     left = NOT_NOW.sub(" ", NOT_GOT.sub(" ", NOBODY_CAME.sub(" ", read_when(text, today).rest)))  # without the days they turned down: "not needed today"
+    left = re.sub(r"\s+", " ", left)
     u.refuses = bool(REFUSAL.search(left))
     away = not (u.day or u.slot) and bool(AWAY.search(said))
+    u.away, u.by_name, u.somebody_there, u.complains = away or when.back, when.by_name, bool(SOMEBODY_THERE.search(said)), bool(COMPLAINS.search(said))
     u.too_far, u.asks_when, u.not_ready = not u.day and bool(TOO_FAR.search(said)), bool(ASKS_WHEN.search(said)), bool(NOT_READY.search(said) or DONT_KNOW.fullmatch(said))
     u.asks = [name for name, pattern in QUESTIONS.items() if pattern.search(said) and not (name == "exact_time" and u.any_time)]
     words = re.sub(r"[.,!?।]", " ", usual(written).lower()).split()
@@ -435,6 +445,8 @@ def _understand(raw: str, today: dt.date, question: str | None) -> Understanding
             u.rto_reason = "customer does not want it"
     if REATTEMPT in wants and (u.nobody_came or when.wish and u.day and u.slot and not CANCELS.search(left)):
         wants.discard(RTO)  # "he cancelled it without coming, send it on Wednesday", "nahi chahiye... accha bhej do kal subah"
+    if question == REATTEMPT and u.day and u.rto_reason == "customer does not want it" and not CANCELS.search(left):
+        wants = {REATTEMPT}  # "vendam, day after tomorrow" to "tomorrow morning?": no to that day
     if RTO in wants and CANCELS.search(left) and not (when.wish or u.nobody_came or when.refused):
         wants.discard(REATTEMPT)  # "I thought Saturday, but now cancel it"
     if "amount" not in u.asks and (PAYS_CASH.search(said) or JUST_CASH.fullmatch(said) or NO_ONLINE.search(said) or AT_THE_DOOR.search(said)):  # "no UPI, I will give cash": another delivery
@@ -447,7 +459,7 @@ def _understand(raw: str, today: dt.date, question: str | None) -> Understanding
     if not wants and (u.address.landmark or len(PLACE.findall(said)) > 1):  # "near the metro station", "village ..., post ..., district ..."
         wants.add(ADDRESS)
     if not wants and not (needs_person or who) and (
-            away or keeps or comes_home or when.refused or no_calls or u.requests or u.refused or u.nobody_came or u.any_time or NOT_GOT.search(said) or NOT_NOW.search(said) or u.asks_when or SOMEBODY_THERE.search(said) or ANOTHER_DAY.search(said) or AGAIN.search(said)
+            away or keeps or comes_home or when.refused or no_calls or u.requests or u.refused or u.nobody_came or u.any_time or NOT_GOT.search(said) or NOT_NOW.search(said) or u.asks_when or u.somebody_there or ANOTHER_DAY.search(said) or AGAIN.search(said)
             or WANTS_IT.search(left)
             or JUST_BRING_IT.search(left) and not NEGATE.search(left) or not u.no and WANT.search(said)):
         wants.add(REATTEMPT)
@@ -529,7 +541,7 @@ def with_second_opinion(u: Understanding, ai: Understanding | None, text: str = 
 
 # --- language ---
 _LOAN = set("yes please sorry today tomorrow correct wrong send deliver pay not on".split())  # every Indian language borrows these
-_HINGLISH = rx("hai|haan|nahi|kal|parso|subah|shaam|dopahar|mein|kya|karo|kar|bhej|bhejo|bhaiya|ghar|mera|tha|ko|ho|chahiye|theek|sahi|aaj|batao|mujhe|tum|galat|ke|do(?! not)|toh|phir|mat|wapas|ji|abhi"
+_HINGLISH = rx("hai|haan|nahi|kal|parso|subah|shaam|dopahar|mein|kya|karo|kar|bhej|bhejo|bhaiya|ghar|mera|tha|ko|ho|chahiye|theek|sahi|aaj|batao|mujhe|tum|galat|ke|(?<!please )do(?! not)|toh|phir|mat|wapas|ji|abhi"
                "|hoon|baad|raha|rahi|aana|aao|jao|bhai|pe|kyu|kab|kaun|wala|dena|lena|kiya|gaya|aaya|liye|aur|yaar|matlab|samajh|kitna|kitne|kitni|kaise|pata|paise|paisa|dhanyavaad|shukriya"
                r"|(?:kar|d|l|de|le|a|aa|ja|rah|bhej|bol|bata|dekh|rakh|mil|ho|sak|chal|mangwa|puch|khol)(?:u|oo)ng[ai]|(?:kar|d|l|aay|jaay|rah|bhej|rakh|dekh)eng[ei]")  # karunga, denge
 _TANGLISH = rx(r"aama|seri|illa|ippo|innaiku|ap+u?ram|evlo|ep+a?di|yaaru|yen|dhaan|en(?:dh|th)a|pan(?:n?ren|n?iten|nanum|ninga)|var(?:en|uven|um|ala|anum)|thar(?:en|uven|anum)|solren|iruk\w*|mudi(?:nj\w*|yala|yum)|\w+inga",

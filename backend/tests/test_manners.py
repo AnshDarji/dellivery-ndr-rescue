@@ -77,7 +77,7 @@ def test_an_exchange_or_a_damaged_parcel_is_for_a_person(text):
 @pytest.mark.parametrize("text", ["my mother will receive it", "someone will be at home", "papa le lenge", "wife ghar pe hai wo le legi"])
 def test_somebody_else_at_home_is_good_news(text):
     c, _ = chat(text)
-    assert answers(c)[-1].startswith(("Which day", "Kis din")) and len(answers(c)) == 1
+    assert answers(c)[0] == render("thats_fine", c.language) and answers(c)[1].startswith(("Which day", "Kis din")) and len(answers(c)) == 2
 
 
 def test_the_same_sentence_never_comes_twice_in_a_row():

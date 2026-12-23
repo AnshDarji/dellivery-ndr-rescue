@@ -161,6 +161,7 @@ export function Desk() {
 const HELP: Record<string, [string, string]> = {
   customer_asked: ['Customer asked to talk to a person', 'The agent stepped back at once.'],
   not_understood: ['We could not understand this customer', 'We asked again and did not guess.'],
+  no_day_fits: ['No free day suits this customer', 'They asked for three days we cannot book. Please find one together.'],
   pincode: ['The pincode did not work twice', 'The address has not been changed.'],
   no_reply: ['The customer did not reply', 'We sent one message and one reminder. If they answer later, the agent carries on.'],
   book_delivery: ['A delivery still has to be booked', 'The first part is saved. The new delivery is not booked yet.'],

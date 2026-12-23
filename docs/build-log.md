@@ -2,6 +2,13 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — "Back on Sunday, so Monday" was booked for today
+An outside AI read our transcripts as the customer. On a Monday, somebody wrote "I am back on Sunday" and then "Monday morning", and we booked that same Monday. Now Monday is only today if nobody told us that they are away. After three days that do not work, a person looks for one.
+
+It also found replies that push or ignore people. "Wait" got "take your time" and at once the same question again. A customer who sent a landmark and then a pincode was handed over as "not understood". "The same drama every day" got a list of our services. Each of these is a test now (`test_answers.py`).
+
+Its own Hindi and Tamil proposals were checked by three separate reviewers, who rejected some: one Tamil word for "chat" also means "whip". Two testers then wrote 230 more chats. "Yes, but flat 4" had replaced the whole street, and "who said I do not want it?" in Tamil was read as a no. Not one of them is a customer, and that limit stays.
+
 ## 23 Dec — The rules said two pages, and ours had three
 We went through the official list line by line, with an outside AI as the judge.
 - **The discovery note may have two pages. Printed, ours had three.** It has two now, and a test counts.

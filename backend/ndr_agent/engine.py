@@ -11,7 +11,7 @@ import datetime as dt
 import re
 from dataclasses import dataclass, field
 
-from .address import NO_NUMBER, PLACE, QUESTION, TALKING, Address, fix_number
+from .address import NO_NUMBER, PLACE, QUESTION, TALKING, Address, fix_number, only_a_number
 from .messages import LANGUAGES, courier_note, render
 from .spelling import clean, rx, usual
 from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
@@ -56,6 +56,8 @@ class Conversation:
     rto_reason: str = ""
     misses: int = 0
     settle_tries: int = 0
+    bad_days: int = 0  # days they wanted that cannot be booked
+    away: bool = False  # they told us that they are not there now
     pincode_failures: int = 0
     written: str | None = None  # the one TMS action done, or possibly done, for this NDR
     address_saved: bool = False
@@ -232,8 +234,9 @@ class Agent:
             if c.pending == ADDRESS:  # "yes, and come tomorrow evening"
                 c.day, c.slot = u.day or c.day, u.slot or c.slot
             return self._commit(c)
-        if intent is None and u.not_ready:
-            return self._miss(c, "take_your_time", repeat_question=True)
+        if intent is None and u.not_ready:  # our question stays open. Asking it again at once would push them
+            said = next((said for who, said in reversed(c.messages) if who == "agent"), "")
+            return None if said in TAKE_YOUR_TIME else self._say(c, "take_your_time")
         if intent is None and u.yes and c.expecting in ("want", "pay"):
             intent = REATTEMPT if c.expecting == "want" else PREPAID
         if intent is None and c.expecting == "want" and is_no(text):
@@ -242,10 +245,15 @@ class Agent:
         if u.nobody_came and not c.nobody_came:
             c.nobody_came = True
             self._say(c, "nobody_came")
-        if c.pending == ADDRESS and u.no and intent in (None, ADDRESS) and (line := fix_number(c.address.line1, text)):
+        if c.pending == ADDRESS and (u.no or only_a_number(text)) and intent in (None, ADDRESS, REATTEMPT) and (line := fix_number(c.address.line1, text)):
             c.address.line1 = line
             return self._ask_confirmation(c, ADDRESS)
+        c.away = c.away or u.away
         if intent == REATTEMPT:
+            if u.somebody_there and not (u.day or u.slot or u.requests or u.nobody_came):
+                self._say(c, "thats_fine")
+            if c.away and u.by_name and u.day == self._today():  # "back on Sunday", "Monday then" is not today
+                u.day += dt.timedelta(days=7)
             if u.not_then:  # "not tomorrow", "not in the morning"
                 c.day, c.slot = (None if one in u.not_then else one for one in (c.day, c.slot))
             elif u.no and not (u.day or u.slot or u.nobody_came):  # "I won't be home then" rules out what was proposed
@@ -254,14 +262,14 @@ class Agent:
             if c.pending == ADDRESS and u.no and not ADDRESS_FINE.search(usual(clean(text))):  # "no, it's wrong, come tomorrow"
                 c.address, c.pending, c.expecting = Address(), None, "line1"
                 return self._miss(c, None, repeat_question=True)
-            if u.too_far:
-                c.day = None
-                self._say(c, "day_unavailable")
+            if u.too_far and self._cannot_come(c):
+                return None
             if u.any_time and not (c.day and c.slot):
                 self._first_free(c, u.not_then)
             if not ADDRESS_FINE.search(usual(clean(text))) and (c.pending == ADDRESS and not u.no
                     or c.expecting in ("landmark", "pincode") and c.address or c.expecting == "line1" and not c.misses):
-                return self._miss(c, None, repeat_question=True)  # first the address, or the parcel goes to the old one. The day is remembered
+                known = c.day and self._is_bookable(c.day, c.slot)  # first the address, or the parcel goes to the old one. The day is remembered
+                return self._miss(c, "first_address" if known else None, repeat_question=True)
             return self._continue_reattempt(c)
         if intent == ADDRESS and c.address_saved:
             return self._hand_off(c, "change_after_done")
@@ -293,10 +301,10 @@ class Agent:
             c.expecting = "change"
             c.address = c.address if c.address_saved else Address()
             return self._miss(c, "ask_change")
-        if c.expecting in ("day", "slot") and _is_thanks(text, u):
+        if u.greets or u.complains:
+            return self._miss(c, "hello" if u.greets else "sorry", repeat_question=True)
+        if c.expecting and _is_thanks(text, u):  # "ok", while we wait for an answer
             return self._miss(c, None, repeat_question=True)
-        if u.greets:
-            return self._miss(c, "hello", repeat_question=True)
         self._set_outcome(c, "redirect")
         said_it_already = c.misses > 0 and (c.pending or c.expecting)  # the same sentence twice in a row sounds like a wall
         return self._miss(c, None if said_it_already else "redirect", repeat_question=True)
@@ -394,6 +402,15 @@ class Agent:
         if c.day and not c.slot:
             c.slot = next((slot for slot in SLOT_OVER if self._is_bookable(c.day, slot) and slot not in not_then), None)
 
+    def _cannot_come(self, c: Conversation) -> bool:
+        """Says so. True after the third day that does not work: then a person looks for one with them."""
+        c.day, c.bad_days = None, c.bad_days + 1
+        if c.bad_days >= MAX_MISSES:
+            self._hand_off(c, "no_day_fits")
+            return True
+        self._say(c, "day_unavailable")
+        return False
+
     def _continue_reattempt(self, c: Conversation) -> None:
         c.pending = None
         if c.day and c.day.weekday() == 6 and self._today() <= c.day <= self._today() + dt.timedelta(days=WINDOW_DAYS):
@@ -401,9 +418,8 @@ class Agent:
             c.day = next((d for d in near if self._is_bookable(d, c.slot)), None)
             if c.day:
                 self._say(c, "sunday", day=c.day)
-        if c.day and not self._is_bookable(c.day, c.slot):
-            c.day = None
-            self._say(c, "day_unavailable")
+        if c.day and not self._is_bookable(c.day, c.slot) and self._cannot_come(c):
+            return None
         if c.day and c.slot:
             return self._ask_confirmation(c, REATTEMPT)
         c.misses, c.expecting = 0, "slot" if c.day else "day"
@@ -418,7 +434,8 @@ class Agent:
             c.address.line1 = new.line1 or c.address.line1
         c.address.area = new.area or c.address.area
         c.address.digipin = new.digipin or c.address.digipin
-        if not c.address.line1 and (c.misses or c.address.digipin) and c.expecting == "line1":
+        asked_before = c.misses or c.address.digipin or c.address.landmark or c.address.pincode
+        if not c.address.line1 and asked_before and c.expecting == "line1":
             c.address.line1 = c.address.area  # no house number even when asked for it
         c.address.landmark = new.landmark or c.address.landmark
         if new.bad_pincode:
@@ -436,7 +453,7 @@ class Agent:
         if missing is None:
             return self._ask_confirmation(c, ADDRESS)
         # Asking for the same thing twice running is not progress.
-        c.misses = c.misses + 1 if missing == c.expecting else 0
+        c.misses = c.misses + 1 if missing == c.expecting and not (new.landmark or new.pincode or new.digipin) else 0  # but a pincode sent early is
         if c.misses >= MAX_MISSES:
             return self._hand_off(c, "not_understood")
         c.expecting = missing
@@ -551,7 +568,8 @@ class Agent:
             days = [self._today() + dt.timedelta(days=i) for i in range(WINDOW_DAYS + 1)]
             self._say(c, "ask_day", last=[d for d in days if d.weekday() != 6][-1])
         elif c.expecting in ("line1", "landmark", "pincode"):
-            self._say(c, f"ask_{c.expecting}")
+            has_more = c.expecting == "line1" and (c.address.landmark or c.address.pincode)
+            self._say(c, "still_line1" if has_more else f"ask_{c.expecting}")
         elif question := {"want": "ask_want", "pay": "ask_cod", "change": "ask_change"}.get(c.expecting):
             self._say(c, question)
 
@@ -585,6 +603,7 @@ def _is_village(text: str, u: Understanding) -> bool:
     return bool(u.address.area and u.intent is None and PLACE.search(clean(text)) and not QUESTION.search(clean(text)))
 
 
+TAKE_YOUR_TIME = {render("take_your_time", language) for language in LANGUAGES}
 WISHES = rx(r"good (?:night|day|morning|evening|afternoon)|(?:happy|merry) (?:new year|christmas|xmas|holidays|diwali|pongal)|(?:have a )?(?:nice|good|great) (?:day|evening|one)|god bless(?: you)?|take care|see you|शुभ (?:रात्रि|दिन)", "இனிய ")
 THANKS = YES_WORDS | YES_FILLER | set("bro yaar da pa dear boss madam mam uncle aunty didi beta thambi team welcome bye tata nice super awesome cool same to accha acha achha भाई अच्छा ப்ரோ அண்ணா அண்ணே அக்கா தம்பி சார் மேடம்".split())
 

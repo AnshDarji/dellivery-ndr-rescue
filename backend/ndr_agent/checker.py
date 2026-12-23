@@ -19,7 +19,7 @@ START = dt.datetime(2026, 12, 25, 10, 0, tzinfo=IST)  # a Friday: Sunday is insi
 ADDRESS_1, ADDRESS_2 = "Flat 302, Rose Villa, near SBI ATM, 411021", "Flat 9, Lake View, near City Mall, 411004"
 MESSAGES = ["yes", "no", "ok thanks", "tomorrow morning", "sunday evening", "today evening", "tomorrow", "evening",
             "I won't be home tomorrow", ADDRESS_1, ADDRESS_2, "Flat 302, Rose Villa, near SBI ATM, 41102", "411004",
-            "pay online", "cancel it", "I never ordered this", "give me a discount", "you idiots", "call me before coming", "yes, call me first", "I didn't cancel it", "my otp is 482913", "HELP", "STOP", "nobody came", "I have it", "blah blah"]
+            "pay online", "cancel it", "I never ordered this", "give me a discount", "you idiots", "call me before coming", "yes, call me first", "I didn't cancel it", "my otp is 482913", "one minute", "HELP", "STOP", "nobody came", "I have it", "blah blah"]
 SILENCE = ["wait 31 min", "wait 61 min", "wait 14 hours", "wait 60 hours"]  # the last one is past every slot we can book from a Friday
 FAILURES = {"": [], "tms down": ["500"] * 10, "answer lost": ["500-applied"] * 5}
 CONFIRMS = {"REATTEMPT_SCHEDULED": "confirm_reattempt", "ADDRESS_UPDATED": "confirm_address_update",
@@ -42,7 +42,9 @@ class Run:
         c, broken = self.chat, []
         events, was_out, waits_for = list(self.fake.events("AWB")), c.state == OPTED_OUT, c.pending
         was_asked = any("Did you get it?" in t for who, t in c.messages if who == "agent")
-        shown = only_dates(next((t for who, t in reversed(c.messages) if who == "agent"), ""))
+        said = [t for who, t in reversed(c.messages) if who == "agent"]
+        waits = said[:1] == [render("take_your_time", c.language)]  # nothing is asked in it, so the question before it still counts
+        shown = only_dates((said[1:] if waits else said)[:1][0]) if said[waits:] else ""
         self.fake.script = list(FAILURES[failure])
         if text.startswith("wait"):
             amount, unit = text.split()[1:]
@@ -80,7 +82,7 @@ class Run:
             broken.append("asked twice, too early or without a booking whether the parcel came")
         if any(PROMISE_WORDS.search(r) for r in replies):
             broken.append("promised money")
-        if not replies and c.state == ACTIVE and not text.startswith("wait"):
+        if not replies and c.state == ACTIVE and not text.startswith("wait") and not waits:
             broken.append("left the customer without an answer")
         return broken
 

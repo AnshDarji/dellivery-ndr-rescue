@@ -113,6 +113,8 @@ class When:
     other_words: int = 0  # "Friday please" has one
     wish: bool = False  # said with a word such as "come" or "ok"
     limit: bool = False  # "before Thursday": no day yet, but they do want it
+    by_name: bool = False  # the day was said as a weekday
+    back: bool = False  # "I am back on Sunday": not there before
     rest: str = ""  # the text without what was refused: "not needed today" says nothing about the parcel
 
 
@@ -151,7 +153,7 @@ def read_when(text: str, today: dt.date) -> When:
                 continue
             all_days |= days
             when.limit |= not (days or slots)
-            last = Named(chain[0].start, chain[-1].end, days, slots)
+            last = Named(chain[0].start, chain[-1].end, days, slots, by_name=any(g.by_name for g in chain))
             if verdict in ("no", "busy"):
                 if slots:
                     named.append(Named(0, 0, days))  # "not tomorrow morning" leaves tomorrow open
@@ -167,6 +169,8 @@ def read_when(text: str, today: dt.date) -> When:
     when.refused |= busy
     choices = (wanted, named) if wanted or named else (facts,)  # "I am back Saturday night, send it on Sunday"
     when.day, when.slot = (_the_one([[getattr(g, kind) for g in found] for found in choices], when.refused) for kind in ("days", "slots"))
+    when.by_name = any(g.by_name and when.day in g.days for g in [*wanted, *named, *facts])
+    when.back = any(day > today for g in facts for day in g.days)
     if when.slot and not when.day and all_days == all_days & busy and len(all_days) == 1:  # "office tomorrow, so come in the evening"
         when.day = all_days.pop()
         when.refused.discard(when.day)

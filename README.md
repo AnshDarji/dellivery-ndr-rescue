@@ -51,7 +51,7 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell in the region of
 |---|---|---|
 | M1 Discovery note | Done | `docs/discovery.md` |
 | M2 TMS client: retries, rate limit, pagination, no double booking | Done | `tms.py`, `tests/test_tms.py` |
-| M3 Conversation: 5 failure reasons, 4 languages, confirm, one reminder | Done, 411 whole chats and 585 single answers as tests | `engine.py`, `messages.py` |
+| M3 Conversation: 5 failure reasons, 4 languages, confirm, one reminder | Done, 411 whole chats and 610 single answers as tests | `engine.py`, `messages.py` |
 | M4 Write-back and timeline | Done | Console, "History" and "Courier" |
 | M5 Console: filters, chat, takeover, metrics | Done, with ready replies in the customer's language | `/today`, `/cities`, `/console` |
 | M6 Safety: masking, no promises, STOP | Done | `privacy.py`, `checker.py` |
@@ -77,13 +77,13 @@ Numbers and their limits are in [`docs/eval-report.md`](docs/eval-report.md), ma
 - 300 of 300 sample chats end correctly. They reuse a few sentences and we built our rules from them, so this proves the flow, not our understanding of real people.
 - **120 new messages by writers who had never seen our work, run once: 92 right with our rules alone**, 9 asked again, 19 wrong. The version of the same morning got 76. We fixed the causes, and now all 120 are right, which only shows that the fixes work.
 - **60 whole chats by an outside AI that had read our code and was told to break us: 57 ended right on the first try**, with our rules alone. The three causes are fixed (`eval/whole_chats.py`).
-- 585 everyday answers to our own questions, such as "later", "kitne baje?" or "I will pay cash", in five ways of writing: 302 got the right next sentence without the AI, now all do (`tests/test_answers.py`). We wrote these ourselves.
+- 585 everyday answers to our own questions, such as "later", "kitne baje?" or "I will pay cash", in five ways of writing: 302 got the right next sentence without the AI, now all do, and 25 more were added (`tests/test_answers.py`). We wrote these ourselves.
 - We killed our own server three times during 60 chats: 60 ended with the right booking, nobody was booked twice (`eval/crash_test.py`).
 - Four AI reviewers attacked a frozen copy with 435 messages: 322 were read right, and 30 of the misses were harmful (silence or a return nobody asked for, or a STOP not heard). Each kind became a test, and none is left (`tests/test_reviewers.py`). All sets and first tries are in the report.
 - 29 trick messages in four languages, each at three moments of a chat: nothing saved, promised or told. Even an AI that is fooled completely cannot book, change or promise anything; the most it could do is stop our messages to that same customer (`tests/test_attacks.py`).
 - With 100 customers at once, 95% of answers came within 3 seconds, on our test machine without the AI step (`eval/load_test.py`).
 - 32,000 random chats: no crash, nothing saved without a yes (`RANDOM_CHATS=4000 pytest tests/test_never_stuck.py`). A short version runs with every change.
-- A checker visits 12,813 conversation states and finds no broken safety rule.
+- A checker visits 14,376 conversation states and finds no broken safety rule.
 
 ## Test hooks for the judges
 On when `EVAL_HOOKS_ENABLED=true`. Paths and shapes are exactly as in the brief.

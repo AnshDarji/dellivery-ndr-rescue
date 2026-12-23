@@ -19,7 +19,7 @@ FILLER = YES_FILLER | set("bro yaar da pa thing sounds works for me book done ac
                           "would will be suits suit nice ye yeh yahi wahi यही वही mera meri sakte sakta hain ho beta uncle aunty didi baba looks look very much so the order parcel "
                           "dhanyavaad dhanyavad dhanyawad shukriya bahut बेटा दीदी अंकल मैडम करो भाई जी अच्छा बहुत शुक्रिया यह बुक "
                           "பண்ணலாம் செய்யலாம் pannalam pannungal பண்ணுங்கள் செய்யுங்கள் உள்ளது இந்த பண்ணுங்க பண்ணிடுங்க பா pannunga pannidunga nga".split())
-PLAIN = YES_FILLER | set("bro yaar da pa madam mam boss dear anna akka thambi beta uncle aunty didi baba accha acha achha ye yeh yahi wahi ho hain i agree same nga of course pannunga pannidunga "
+PLAIN = YES_FILLER | set("bro yaar da pa madam mam boss dear anna akka thambi beta uncle aunty didi baba accha acha achha ye yeh yahi wahi ho hain i agree same nga of course and pannunga pannidunga "
                          "भाई जी अच्छा यह यही वही बेटा दीदी अंकल मैडम பா அண்ணா சார் பண்ணுங்க பண்ணிடுங்க பண்ணுங்கள் செய்யுங்க செய்யுங்கள்".split())  # to a return, only these may stand next to a yes
 DELIVER = set("send deliver come bring kardo bhej bhejo bhejna bhejiye bhejiyega dijiye dena dedo aana aao aaiye aaiyega aa jao jana lana le laiye rahega cash ready dunga dungi de "
               "भेजो भेजिए भेजिये भेजना भेज दीजिए दे देना आना आओ आइए आइये ले लाना anuppungal anuppunga anupunga anuppalam vaanga varalam va kudunga kondu "
@@ -55,12 +55,15 @@ def is_yes(text: str, question: str | None = None) -> bool:
 
     A return cannot be undone. "Yes, I will take it" and "yes, the parcel please" want the parcel, so there only plain words may stand next to a yes.
     """
-    text = NOW_FINE.sub("", usual(text))
+    text = re.sub(r"\bwhy not\b", " ", NOW_FINE.sub("", usual(text)), flags=re.I)
     if "?" in text or IS_QUESTION.match(text) or JOKING.search(FRIENDLY.sub(" ", text)):
         return False
     if question in DO_IT and DO_IT[question].search(text):
-        return all(w in YES_WORDS or w in PLAIN or w in ALSO[question] for w in _words(DO_IT[question].sub(" ", text)))
+        around = PLAIN if question == RTO else PLAIN | FILLER
+        return all(w in YES_WORDS or w in around or w in ALSO[question] for w in _words(DO_IT[question].sub(" ", text)))
     words = _words(text)
+    if question == RTO and set(words) <= {"ji", "jee", "जी"}:  # may only mean "I am listening"
+        return False
     clear = any(w in YES_WORDS for w in words) or YES_PHRASES.search(" ".join(words))
     around = PLAIN if question == RTO else FILLER | ALSO[question]
     return bool(clear) and all(w in YES_WORDS or w in around for w in words)
@@ -79,7 +82,7 @@ def begins_with_yes(text: str) -> bool:
 
 
 BUT = rx("but|instead|actually|wait|change|except|unless|if|later|first|only|before|hold on|lekin|magar|par|ruko|ruk|baad|pehle|agar|now|right now"
-         "|लेकिन|मगर|पर|रुको|रुकिए|अगर|बाद में|पहले|(?:seri|aama|sari) aana", "ஆனா|பிறகு|முதல்ல|இரு|மாற்ற")
+         "|लेकिन|मगर|पर|रुको|रुकिए|अगर|बाद में|पहले|(?:seri|aama|sari),? +aana", "ஆனா|பிறகு|முதல்ல|இரு|மாற்ற")
 
 
 def agrees(text: str, u, question: str, day, slot) -> bool:

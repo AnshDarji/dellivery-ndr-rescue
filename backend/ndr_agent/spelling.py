@@ -91,6 +91,11 @@ PATTERNS = [
     (rx("இல்ல[ேை]?(?:ங்க)?"), "இல்லை"),
     (rx(rf"(வர|அனுப்ப|பண்ண|கொடுக்க|குடுக்க|சொல்ல|செய்ய|எடுக்க|நிறுத்த)(?:ாத(?:[ீிே])?(?:ர்கள்|ங்கள்|ங்க)?|(?:க் ?)?கூடாது{LETTER}*)"), r"\1 வேண்டாம்"),
     (rx("(வர|அனுப்ப|பண்ண|கொடுக்க|குடுக்க|சொல்ல|செய்ய|போட|வாங்க)(?:வே இல்லை|வில்லை|லை|லே|ல)"), r"\1ல"),
+    (rx("", "எவ்ளோ|எவ்ளவு|எவ்வளோ"), "எவ்வளவு"),
+    (rx("வேணாம்(?=னு)|வேணாம்(?=ன்னு)"), "வேண்டாம்"),
+    # "irupathi moonam thethi": the twenties, as they are spoken
+    (rx("", rf"(?:இருபத்தி|இருபத்து|irupath?t?h?[iu]) ?(?:(ஒ|on)|(ரெ|இர|re|ira)|(மூ|moo|mu)|(நா|naa|na)|(அஞ்|ஐ|anj|ain)|(ஆ|aa)){LETTER}* (?:தேதி|the?a?t?h?d?h?[iy])"),
+     lambda m: f"{21 + next(i for i, g in enumerate(m.groups()) if g)} தேதி"),
     # "not before 6" is after 6, and a weekend begins on Saturday
     (rx(r"not (?:come |deliver |send )?before (\d{1,2})"), r"after \1"),
     (rx(r"(\d{1,2}) (?:baje )?(?:se |ke )?pehle (?:nahi|mat)"), r"\1 baje ke baad"),

@@ -32,7 +32,7 @@ export const OUTCOMES: Record<string, string> = {
   no_reply: 'No reply', by_team: 'Finished by the team', open: 'In progress',
 }
 const DESK: Record<string, string> = {
-  no_reply: 'No reply after one reminder', customer_asked: 'Asked for a person', not_understood: 'We could not understand them',
+  no_reply: 'No reply after one reminder', customer_asked: 'Asked for a person', not_understood: 'We could not understand them', no_day_fits: 'No free day suits them',
   pincode: 'Pincode did not work twice', change_after_done: 'Wants a change',
   book_delivery: 'A delivery still has to be booked', write_outcome_unknown: 'Courier did not confirm. We keep checking',
   already_done_differently: 'Courier has a different booking', opt_out_not_saved: 'STOP not saved with the courier yet',
