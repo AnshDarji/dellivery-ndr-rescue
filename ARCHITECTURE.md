@@ -55,13 +55,14 @@ A wrong yes books a delivery nobody wanted, so this is plain code, never the AI.
 ## When nobody replies
 One reminder after 30 minutes. An hour later the team gets the order, and the agent makes **one** phone call, by day only, never after STOP. The call speaks the same fixed templates with the voice of the customer's own device, and every key sends an ordinary reply through the same path as the chat. So a call can do nothing a chat cannot. Today it rings in the open web page; a phone company would be one more channel.
 
-## An exact place
+## After the booking, and pages for every city
 **After the booking.** When the promised time is over, `tick` asks once whether the parcel came (`engine.py`, `visit_due`): by day only, never after STOP, not in the judges' chats. "No" becomes `promise_broken`, which the desk list puts on top, and it is no longer counted as a rescue. An unclear answer goes to a person.
 
 **Notes for the rider.** Three requests (call first, neighbour, guard) are read as codes, repeated in the question, and written as our own fixed words (`courier_note`). The customer's own words never travel, because they can hold a name or a number.
 
 **Pages for any number of cities.** `metrics.overview` adds up every order by city. Fewer than 5 answers are shown as a count. Outside the first page each town is drawn from its pincode (`frontend/src/town.ts`). The 312-city sample is made in the browser and never saved.
 
+## An exact place
 `digipin.py` turns the phone's position into India Post's DIGIPIN, about 4 by 4 metres, with their published method. It travels as an ordinary message, is confirmed like any address, and is saved in the landmark, the only free text the TMS has. Places the phone is unsure about (over 100 metres) are refused. Masked before any AI call.
 
 ## Data
