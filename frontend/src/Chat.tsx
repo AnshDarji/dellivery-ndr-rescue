@@ -7,7 +7,7 @@ import { skyOf, skyline } from './town'
 
 export interface Message { id: number; from: 'customer' | 'agent' | 'ops'; text: string; at: string }
 export interface ChatData {
-  brand: string; city: string; pincode: string | null; state: string; pending: boolean; expecting: string | null; language: string; with_person: boolean
+  brand: string; city: string; pincode: string | null; state: string; pending: boolean; expecting: string | null; language: string; with_person: boolean; paused: boolean
   outcome: string | null; day: string | null; slot: string | null; messages: Message[]; steps: Step[]
   choices: string[]; wants_place: boolean; call: 'ringing' | 'answered' | 'declined' | 'missed' | null; keys: PhoneKey[]
 }
@@ -185,7 +185,7 @@ export function Chat({ id }: { id: string }) {
       <main className="chatpage">
         <section className="box" aria-label="Customer chat">
           <div className="banner" style={{ background: skyOf(chat.pincode) }}><svg viewBox="-215 -88 430 102" aria-hidden="true" dangerouslySetInnerHTML={{ __html: skyline(chat.pincode, 470) }} /></div>
-          <header><a href="/" aria-label="Back to start">‹</a><div><h1>{chat.brand} delivery</h1><span>{chat.with_person ? 'You are talking to our team' : 'by Dellivery'}</span></div></header>
+          <header><a href="/" aria-label="Back to start">‹</a><div><h1>{chat.brand} delivery</h1><span>{chat.with_person ? 'You are talking to our team' : chat.paused ? 'Our team will answer you here' : 'by Dellivery'}</span></div></header>
           <ChatBox live={live} chat={chat} />
         </section>
         <section className="box" aria-label="Your order">

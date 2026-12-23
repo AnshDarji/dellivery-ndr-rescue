@@ -112,11 +112,24 @@ function How() {
 }
 
 /** Do not take our word for it: this is read from the courier system itself. */
-function CourierRecord({ id }: { id: string }) {
+function CourierRecord({ id, steps }: { id: string; steps: ChatData['steps'] }) {
   const [record, setRecord] = useState<{ awb: string; events: { at: string; event: string }[] } | null>(null)
   useEffect(() => { call<typeof record>(`/chat/${id}/courier`).then(setRecord, () => {}) }, [id])
   if (!record) return null
   const booked = record.events.filter(e => e.event === 'REATTEMPT_SCHEDULED').length
+  const sent = steps.filter(s => s.kind === 'tms_write'), again = sent.filter(s => s.data.status === 'asked again').length
+  // The proof, step by step: the same booking was sent several times, and the record holds one.
+  if (again && booked) return (
+    <div className="record proof">
+      <h3>What just happened</h3>
+      <ol>
+        <li><b>We sent the booking.</b> No answer came back. Saved or not? We could not know.</li>
+        {Array.from({ length: again }, (_, i) => <li key={i}><b>We sent it again, with the same key.</b> {i < again - 1 ? 'No answer again.' : 'This time an answer came back.'}</li>)}
+        <li><b>We read the courier system’s own record: {booked === 1 ? '1 booking.' : `${booked} bookings.`}</b></li>
+      </ol>
+      <p>The key {String(sent[0].data.key).replace('ndr-', '')} tells the courier system that it is the same booking. Order {record.awb}.</p>
+    </div>
+  )
   return (
     <div className="record">
       <h3>The courier system’s own record</h3>
@@ -177,7 +190,7 @@ function Try() {
         </div>
         <div>
           <Progress chat={live.chat} />
-          {id && live.chat?.steps.some(s => s.kind === 'tms_write' && s.data.status === 'confirmed') && <CourierRecord key={live.chat.steps.length} id={id} />}
+          {id && live.chat?.steps.some(s => s.kind === 'tms_write' && s.data.status === 'confirmed') && <CourierRecord key={live.chat.steps.length} id={id} steps={live.chat.steps} />}
           {id && live.chat && <Silence live={live} chat={live.chat} />}
           {id && <p className="after"><button onClick={() => setId(null)}>Start again</button><a href={`/chat/${id}#decisions`}>See every decision</a><a href={`/console/${id}`}>See it as the team</a></p>}
         </div>

@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { REASONS, call, deskReason, rupees, why } from './api'
 import { type Answers, type CityStat, GOAL, type Overview, SLOTS, type Slot, ZONES, enough, misses, percent, sampleWeek, total, weakest, zoneOf } from './cities'
+import { PauseButton, usePause } from './Console'
 import { Icon, Tick, Town, cityName } from './parts'
 import { skyOf, skyline, stateOf } from './town'
 
@@ -70,23 +71,23 @@ interface Metrics { minutes_to_resolve_median: number | null; rupees_per_rescue:
 
 /** Three things only: the one headline, what to do first, and whether we keep our promises. */
 export function Today() {
-  const [data, error] = useOverview(), waiting = useWaiting('')
+  const [data, error] = useOverview(), waiting = useWaiting(''), pause = usePause(), paused = !sample && pause?.paused
   const [metrics, setMetrics] = useState<Metrics | null>(null)
   useEffect(() => { if (!sample) call<Metrics>('/metrics').then(setMetrics, () => {}) }, [])
   if (!data) return <p className="empty">{error || 'Counting…'}</p>
   const { cities } = data, bad = cities.filter(misses), need = cities.reduce((n, c) => n + c.need, 0), answers = total(cities)
-  const headline = bad.length ? `${bad.length} of ${cities.length} cities need you` : need ? `${number(need)} ${need === 1 ? 'order needs' : 'orders need'} you` : 'Nothing needs you right now'
+  const headline = bad.length ? `${bad.length} of ${cities.length} cities need you` : need ? `${number(need)} ${need === 1 ? 'order needs' : 'orders need'} you` : paused ? 'The agent is paused' : 'Nothing needs you right now'
   const list: [string, string, string, string][] = sample ? bad.map(c => [c.name, c.name, trouble(c), cityLink(c.name)])
     : waiting.map(w => [w.id, `${w.brand}, ${rupees(w.cod_amount)}`, `${reason(w)}, ${cityName(w.city)}`, `/console/${w.id}`])
   return (
     <main className="wrap narrow">
       <SampleNote />
-      <div className="pagehead"><h1>{headline}</h1></div>
+      <div className="pagehead"><h1>{headline}</h1>{!sample && pause && !paused && <PauseButton />}</div>
       <section className="box today">
         <div>
           <h2>Do these first</h2>
           {list.length ? <ol className="dofirst">{list.slice(0, 4).map(([key, title, detail, href], i) => <li key={key}><div><b>{title}</b><small>{detail}</small></div><a className={`button ${i ? '' : 'main'}`} href={href} aria-label={`Open ${title}`}>Open</a></li>)}</ol>
-            : <p className="lead">The agent is handling every chat.</p>}
+            : <p className="lead">{paused ? 'New messages wait for you, or for the end of the pause.' : 'The agent is handling every chat.'}</p>}
           {list.length > 4 && <a className="more-link" href={sample ? '/cities?sample' : '/console'}>See all {list.length}</a>}
         </div>
         <div className="kept-side">

@@ -195,6 +195,8 @@ AWAY_RX = _rx(  # future only: "ghar pe nahi tha" (was not home) is just an apol
 CLAUSE = re.compile(r"[,.;।]| but | lekin | magar | लेकिन | मगर | ஆனா(?:ல்)? ", re.I)
 ADDRESS_FINE = _rx(
     r"address (?:is |toh |to |bhi )?(?:correct|right|fine|ok|same|sahi|theek|wahi)|same address|(?:पता|एड्रेस) (?:तो |भी )?(?:सही|ठीक|वही)", "முகவரி (?:சரி|அதே)|அதே முகவரி|address sari")
+ASKS_ADDRESS = _rx(  # we never tell an address, and asking for one is not a wish to change it
+    r"(?:what|which)(?:'s| is| was)? (?:the |my |your )?address|(?:tell|give|show|send) me (?:the |my )?address|address (?:kya hai|batao|bata do)|पता (?:क्या है|बताओ|बताइए)")
 ADDRESS_CUE = _rx(
     "address|pincode|pin code|pin|landmark|house no|flat no|makan|pata galat|ghar ka number|पता|पिनकोड|पिन|मकान", "முகவரி|பின்கோடு")
 WANT_RX = _rx("want it|want this|want this order|still want|i want|chahiye|venum|चाहिए", "வேண்டும்")
@@ -281,7 +283,8 @@ def understand(raw: str, today: dt.date) -> Understanding:
             u.day = find_day(YESTERDAY.sub("", text), today)
         away = u.no = not (u.day or u.slot)
 
-    u.address = parse_address(text)
+    asks_address = ASKS_ADDRESS.search(text)
+    u.address = Address() if asks_address else parse_address(text)
     # "aaj nahi, kal": two days named and one left over is a choice, even without a word like "come".
     named = [rx for _, rx in RELATIVE_DAYS] + WEEKDAYS
     chosen = u.day is not None and (sum(len(rx.findall(text)) for rx in named) > 1 or bool(_next_day(text)))
@@ -290,7 +293,7 @@ def understand(raw: str, today: dt.date) -> Understanding:
     wants = set()
     if ADDRESS_FINE.search(text) and not u.address and not u.no:
         wants.add(REATTEMPT)
-    elif ADDRESS_CUE.search(text) or (u.address.line1 and (u.address.pincode or u.address.landmark)):
+    elif not asks_address and ADDRESS_CUE.search(text) or (u.address.line1 and (u.address.pincode or u.address.landmark)):
         wants.add(ADDRESS)
     elif several or u.day and u.slot or ((u.day or u.slot) and (cue or words <= 2)):
         wants.add(REATTEMPT)

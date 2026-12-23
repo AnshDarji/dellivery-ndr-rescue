@@ -24,6 +24,7 @@ python3 -m venv .venv && .venv/bin/pip install -e 'backend[dev]'   # set up
 .venv/bin/python eval/crash_test.py                                 # kill our server three times mid-chat, about a minute
 .venv/bin/python eval/report.py                                     # refresh the Tests page and docs/eval-report.md
 .venv/bin/python eval/run_live.py --chats 9                         # real TMS, needs a running server and .env
+.venv/bin/python eval/load_test.py                                  # speed with 10, 50 and 100 customers, under a minute
 (cd frontend && npm ci && npm run build)                            # web pages, served by the backend
 ```
 

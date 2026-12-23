@@ -20,7 +20,7 @@ from dataclasses import asdict
 from functools import lru_cache
 
 from cryptography.fernet import Fernet
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 
 from . import db
@@ -40,6 +40,7 @@ known_examples = lru_cache(Similar)  # read from disk once
 
 LEASE_SECONDS = 300  # longer than the slowest message, which may wait for the TMS several times
 MAX_SETTLE_TRIES = 5
+PUBLIC_PAUSE = dt.timedelta(minutes=15)
 POLLING_RESERVE = 10  # TMS calls per minute that polling leaves for customers
 
 
@@ -87,6 +88,27 @@ class Service:
 
     def now(self) -> dt.datetime:
         return self.clock.now()
+
+    # --- the pause switch ---
+    def pause(self, on: bool) -> None:
+        """Stop the agent for our own orders: no messages, no calls, no writes. STOP still works, and people can go on.
+
+        A step that is already running ends first: breaking off a write would leave us not knowing if it was saved.
+        On the public test site a pause ends by itself, so one visitor cannot switch the agent off for the next.
+        """
+        with self.session() as s:
+            until = self.now() + PUBLIC_PAUSE if self.settings.eval_hooks else None
+            if on:
+                s.merge(db.PauseRow(tenant_id=self.home_tenant, until=until))
+            else:
+                s.execute(delete(db.PauseRow).where(db.PauseRow.tenant_id == self.home_tenant))
+            s.commit()
+
+    def paused(self, tenant_id: str, channel: str = "") -> db.PauseRow | None:
+        """The judges' own test chats are never paused."""
+        with self.session() as s:
+            row = s.get(db.PauseRow, tenant_id)
+        return row if row and channel != "eval" and (row.until is None or row.until > self.now()) else None
 
     # --- TMS access ---
     def tenant_for(self, api_key: str) -> str:
@@ -150,6 +172,8 @@ class Service:
         return self.start(row, channel)
 
     def start(self, row: db.NdrRow, channel: str, answers_get_lost: bool = False) -> tuple[str, list[str]]:
+        if self.paused(row.tenant_id, channel):
+            raise NotAllowed("The team has paused the agent. Please try again in a few minutes.")
         conversation_id, trace = secrets.token_hex(16), []
         agent = self._agent(row, self._opted_out(row), conversation_id, trace, channel)
         c = agent.start(Ndr(row.ndr_id, row.awb, row.reason_code, row.brand, row.city, row.language, row.contact, row.cod_amount))
@@ -195,14 +219,19 @@ class Service:
         try:
             while True:
                 with self.session() as s:
-                    message = s.scalars(select(db.MessageRow).where(
-                        db.MessageRow.conversation_id == conversation_id, ~db.MessageRow.handled)
-                        .order_by(db.MessageRow.id).limit(1)).first()
+                    row = s.get(db.ConversationRow, conversation_id)
+                    waiting = s.scalars(select(db.MessageRow).where(
+                        db.MessageRow.conversation_id == conversation_id, ~db.MessageRow.handled).order_by(db.MessageRow.id)).all()
+                paused = row.mode == "agent" and self.paused(row.tenant_id, row.channel)
+                if paused:  # only a STOP is heard; the rest waits for the end of the pause or for a person
+                    waiting = [m for m in waiting if is_opt_out(clean(m.text))]
+                message = next(iter(waiting), None)
                 if message is None:
                     break
                 self._run(conversation_id, lease, lambda agent, c, m=message: agent.on_message(c, m.text), message.id,
                           stop=is_opt_out(clean(message.text)))
-            self._run(conversation_id, lease, self._due_work)
+            if not paused or row.desk_reason == "opt_out_not_saved":
+                self._run(conversation_id, lease, self._due_work)
         finally:
             self._free(lease)
 
@@ -362,6 +391,8 @@ class Service:
         The webhook can lose events and rows move between pages while we read, so every sweep reads
         everything and our own table decides what is new.
         """
+        if self.paused(self.home_tenant):
+            return 0  # what failed meanwhile is still new to us afterwards
         client = self.tms(self.home_tenant).with_log(lambda **w: None)
         client.reserve = POLLING_RESERVE
         client.max_wait, client.MAX_ATTEMPTS = 900, 20  # nobody is waiting; giving up would mean starting over
@@ -387,6 +418,8 @@ class Service:
             row = s.get(db.ConversationRow, conversation_id)
             if not row or row.channel != "web":
                 raise NotFound("No such demo chat")
+        if self.paused(row.tenant_id, row.channel):
+            raise NotAllowed("The team has paused the agent.")
         lease = self._take_lease(conversation_id, wait=True)
         try:
             self._run(conversation_id, lease, lambda agent, c: agent.tick(c, waited=True))

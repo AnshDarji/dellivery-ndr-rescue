@@ -58,6 +58,7 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell in the region of
 | G2 Settings per brand: tone, actions, languages, calls | Done | `brands.toml` |
 | Bonus: Hindi and Tamil script, pincode check | Done | |
 | Bonus: call to customers who do not reply | Done in the browser: it rings, speaks and takes key presses. Not connected to a phone company | `Phone.tsx`, "Skip the wait" in the live chat |
+| Extra: one switch pauses the whole agent; STOP still works | Done | `/today`, `service.py`, `pause` |
 | Extra: the Friday report Ritu asked for, ready to send | Done | `/results` |
 | Extra: "did your parcel come?", asked once after the promised time | Done in this web chat; not in the judges' hooks | `engine.py`, `visit_due` |
 | Extra: "call before coming", "leave it with a neighbour" reach the rider | Done, read back before the yes | `messages.py`, `courier_note` |
@@ -72,6 +73,8 @@ Numbers and their limits are in [`docs/eval-report.md`](docs/eval-report.md), ma
 - 300 of 300 sample chats end correctly. They reuse a few sentences and we built our rules from them, so this proves the flow, not our understanding of real people.
 - On 105 new, messy messages the agent understood 37 the day before. Now 77 are right with our rules and examples alone, and **97 with the AI**. 5 are read wrongly, and nothing is saved without a yes.
 - We killed our own server three times during 60 chats: 60 ended with the right booking, nobody was booked twice (`eval/crash_test.py`).
+- 29 trick messages in four languages, each at three moments of a chat: nothing saved, promised or told. Even an AI that is fooled completely cannot book, change or promise anything; the most it could do is stop our messages to that same customer (`tests/test_attacks.py`).
+- With 100 customers at once, 95% of answers came within 3 seconds, on our test machine without the AI step (`eval/load_test.py`).
 - A checker visits 11,264 conversation states and finds no broken safety rule.
 
 ## Test hooks for the judges
@@ -84,11 +87,11 @@ curl -X POST $URL/api/eval/conversations/$ID/messages -H 'Content-Type: applicat
 ## AI usage log
 | Where | How AI was used | How it was checked |
 |---|---|---|
-| Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 1,000+ automatic tests, 26 planted bugs the tests must catch, runs on the real sandbox |
+| Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 1,000+ automatic tests, 28 planted bugs the tests must catch, runs on the real sandbox |
 | Reply templates | Drafted with Claude in four languages | Same fields in every language, no promise words. A native Hindi and Tamil check is still open |
 | Inside the product | Reads messages the rules do not understand, and picks from a fixed list | Sees masked text only; cannot say yes for a customer; the confirmation question catches misreadings |
 | Not used on purpose | Writing to customers, working out dates, deciding what is a yes, writing to the TMS | These must be right every time, so plain code does them |
 
-More: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`docs/build-log.md`](docs/build-log.md) (what broke) · [`docs/tms-notes.md`](docs/tms-notes.md) (how the TMS really behaves)
+More: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`docs/RELEASE.md`](docs/RELEASE.md) (ready or not, and why) · [`docs/build-log.md`](docs/build-log.md) (what broke) · [`docs/tms-notes.md`](docs/tms-notes.md) (how the TMS really behaves)
 
 All drawings on the site are our own, made in `frontend/src/art.ts` and `town.ts`. The monuments on the first page are drawn by hand in code; every other town is drawn from its pincode. Fonts: Newsreader, Wix Madefor and Anek, under the SIL Open Font License.

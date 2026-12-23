@@ -20,7 +20,45 @@ export function TeamOnly({ children }: { children: ReactNode }) {
   const [error, setError] = useState('')
   const check = () => { call('/counts').then(() => setSignedIn(true), e => e instanceof ApiError && e.status === 401 ? setSignedIn(false) : setError(why(e))) }
   useEffect(check, [])
-  return <><Scene /><Header team={signedIn === true} />{signedIn === null ? <p className="empty">{error || 'Opening…'}</p> : signedIn ? children : <SignIn done={check} />}</>
+  return <><Scene /><Header team={signedIn === true} />{signedIn === null ? <p className="empty">{error || 'Opening…'}</p> : signedIn ? <><PauseNote />{children}</> : <SignIn done={check} />}</>
+}
+
+interface PauseState { paused: boolean; until: string | null; waiting: string[] }
+const setPause = (on: boolean) => call('/pause', { on }).then(() => location.reload())
+
+export function usePause(): PauseState | null {
+  const [now, setNow] = useState<PauseState | null>(null)
+  useEffect(() => {
+    const load = () => { call<PauseState>('/pause').then(setNow, () => {}) }
+    load()
+    const timer = setInterval(load, 10000)
+    return () => clearInterval(timer)
+  }, [])
+  return now
+}
+
+/** On every team page while the agent is paused, so nobody forgets it. */
+function PauseNote() {
+  const now = usePause()
+  const [error, setError] = useState('')
+  if (!now?.paused) return null
+  const n = now.waiting.length
+  return (
+    <div className="wrap"><p className="samplenote" role="status"><b>Agent paused</b>
+      <span>It sends nothing and books nothing. STOP still works.{n > 0 && <> {n} {n === 1 ? 'customer waits' : 'customers wait'} for an answer: <a href={`/console/${now.waiting[0]}`}>open the first</a>.</>}{now.until && ` On this test site it starts again at ${time(now.until)}.`}{error && ` ${error}`}</span>
+      <button onClick={() => setPause(false).catch(e => setError(why(e)))}>Start it again</button></p></div>
+  )
+}
+
+/** The switch for a bad day. One question first, because it stops the agent for everybody. */
+export function PauseButton() {
+  const [asking, setAsking] = useState(false)
+  const [error, setError] = useState('')
+  if (!asking) return <button onClick={() => setAsking(true)}>Pause the agent</button>
+  return (
+    <p className="askpause"><span>{error || 'Stop all messages, calls and bookings?'}</span>
+      <button className="main" onClick={() => setPause(true).catch(e => setError(why(e)))}>Yes, pause</button><button onClick={() => setAsking(false)}>No</button></p>
+  )
 }
 
 function SignIn({ done }: { done: () => void }) {

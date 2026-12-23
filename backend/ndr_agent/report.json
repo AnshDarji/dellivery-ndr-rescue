@@ -108,5 +108,37 @@
   "finished": 60,
   "exactly_right": 60,
   "booked_twice": 0
- }
+ },
+ "load": [
+  {
+   "customers": 10,
+   "messages": 40,
+   "p50": 0.2,
+   "p95": 0.4,
+   "p99": 0.5,
+   "per_second": 45,
+   "errors": 0,
+   "booked_once": 10
+  },
+  {
+   "customers": 50,
+   "messages": 200,
+   "p50": 0.5,
+   "p95": 1.5,
+   "p99": 2.3,
+   "per_second": 61,
+   "errors": 0,
+   "booked_once": 50
+  },
+  {
+   "customers": 100,
+   "messages": 400,
+   "p50": 1.0,
+   "p95": 3.0,
+   "p99": 4.3,
+   "per_second": 62,
+   "errors": 0,
+   "booked_once": 100
+  }
+ ]
 }

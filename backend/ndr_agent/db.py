@@ -115,6 +115,13 @@ class OptOutRow(Base):
     at: Mapped[dt.datetime]
 
 
+class PauseRow(Base):
+    """While this row exists, and until its end if it has one, the agent does nothing for this account."""
+    __tablename__ = "pauses"
+    tenant_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    until: Mapped[dt.datetime | None]
+
+
 class LlmCallRow(Base):
     __tablename__ = "llm_calls"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

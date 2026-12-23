@@ -72,6 +72,14 @@ def single_messages(reader: Reader | None, name: str) -> dict:
     return {group: {"right": n["right"], "missed": n["missed"], "wrong": n["wrong"]} for group, n in scores.items()}
 
 
+def speed(levels: list[dict]) -> str:
+    lines = [f"| {n['customers']} | {n['p50']} s | {n['p95']} s | {n['p99']} s | {n['errors']} | {n['booked_once']} |" for n in levels]
+    return "\n".join(["", "## Speed, when many customers write at once",
+                      "Made by `eval/load_test.py` on a 4-core cloud machine with a copy of the courier system that takes 0.2 seconds per call. "
+                      "Without the AI step, and not on the live server, which is smaller. Nobody waits for more than one message at a time.", "",
+                      "| Customers at once | Half answered within | 95% within | 99% within | Errors | Booked once |", "|---|---|---|---|---|---|", *lines, ""])
+
+
 def table(title: str, scores: dict) -> str:
     lines = [f"| {title} | Right |", "|---|---|"] + [f"| {k} | {v['right']} of {v['total']} |" for k, v in scores.items()]
     return "\n".join(lines)
@@ -92,8 +100,9 @@ if __name__ == "__main__":
               "violations": sum(len(w["violations"]) for w in walks)}
     report = {"made_on": str(dt.date.today()), "chats": sample, "messages": messages, "reader": who, "checker": states}
     path = ROOT / "backend/ndr_agent/report.json"
-    if path.exists() and (crash := json.loads(path.read_text(encoding="utf-8")).get("crash")):
-        report["crash"] = crash  # made by eval/crash_test.py
+    if path.exists():  # made by eval/crash_test.py and eval/load_test.py
+        before = json.loads(path.read_text(encoding="utf-8"))
+        report |= {name: before[name] for name in ("crash", "load") if name in before}
     path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
 
     ours, simple = broken["ours"], broken["simple"]
@@ -131,5 +140,6 @@ Half of the failures lose the answer after the write went through. The simple ag
 ## Safety checker: {states['violations']} broken promises
 {states['states']:,} conversation states and {states['steps_tried']:,} steps, {states['depth']} steps deep, over {len(checker.MESSAGES)} messages, silence, and a TMS that is down or loses answers. It covers those messages in every order, not every possible sentence.
 """
+    text += speed(report["load"]) if "load" in report else ""
     (ROOT / "docs/eval-report.md").write_text(text, encoding="utf-8")
     print(json.dumps({"chats": sample["all"], "messages": messages["all"], "lab": broken, "checker": states}))

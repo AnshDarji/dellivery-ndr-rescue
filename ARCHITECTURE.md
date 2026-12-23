@@ -47,6 +47,9 @@ The TMS gives the same answer to a repeated `Idempotency-Key` and books again fo
 
 `checker.py` visits every state it can reach within three steps, including a TMS that is down or loses answers, and tests these rules in each one.
 
+## The pause switch
+On a bad day one person can stop the agent for all our orders: no messages, calls or bookings. Customers' messages wait in the table and are handled when the pause ends, or a person takes the chat over. STOP is always handled. A write that has started is finished, because breaking it off would leave us not knowing if it was saved. On the public test site a pause ends after 15 minutes, and the judges' test chats go on.
+
 ## What counts as a yes
 A wrong yes books a delivery nobody wanted, so this is plain code, never the AI.
 - A clear yes-word and nothing else: "haan ji", "perfect", "👍".

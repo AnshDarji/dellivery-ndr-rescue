@@ -10,6 +10,9 @@ What broke or surprised us, why, and what we changed. Newest first.
 ## 23 Dec — The AI said no 34 times
 The first run with real keys looked good, 86 of 105 messages right, until we read the log: Groq had refused 34 of 46 questions with a 429, because its free plan allows only a few a minute. Judges who play many chats at once would have met the same. Now the other company is asked when one gives no answer: 96 right in the same fast burst, 97 at a calm pace (`eval/report.py --llm`). With 77 right without any AI, a day when both are down is worse, not broken.
 
+## 23 Dec — A switch we did not have
+We could take over one chat but not stop the agent. The first idea, a simple on and off, had two holes. A customer who wrote "yes" and then STOP during a pause had the STOP waiting behind the yes, so STOP now jumps the queue. And our console login is public, so one visitor could have switched the agent off for every judge after them: on the test site a pause ends after 15 minutes, and the judges' own test chats are never paused (`test_pause.py`).
+
 ## 23 Dec — We stopped at "booked", and the pages stopped at seven cities
 **The promise.** The tools we read about stop at the new booking, or trust the courier's word that it arrived. So did ours. Now the agent asks once, after the promised time: did you get it? A "no" goes to the top of the desk's list, next to what we promised and what the courier's record says, and it no longer counts as a rescue. Our own numbers got worse and truer.
 

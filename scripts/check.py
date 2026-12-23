@@ -45,6 +45,8 @@ PLANTED_BUGS = [
     ("asks about a delivery before its time is over", ENGINE, "if due and (waited or due <= self.clock.now()):", "if due:"),
     ("a broken promise counts as a rescue", "backend/ndr_agent/metrics.py", ' and c.data.get("visit") not in ("nobody", "not_received")', ""),
     ("the judges' chats get an extra question", "backend/ndr_agent/service.py", 'return channel != "eval"', "return True"),
+    ("a pause does not stop the agent", "backend/ndr_agent/service.py", "if paused:  # only", "if False:  # only"),
+    ("a pause also stops STOP", "backend/ndr_agent/service.py", "if is_opt_out(clean(m.text))]", "if False]"),
     ("always replies in English", ENGINE, "c.language = detect_language(text, c.language)", "c.language = 'en'"),
     ("saves the wrong city", ENGINE, '"city": ndr.city', '"city": "Delhi"'),
     ("reads a day the customer ruled out as a request", UNDERSTAND, "if away:", "if False:"),

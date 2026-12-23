@@ -65,6 +65,10 @@ class Answer(BaseModel):
     answered: bool
 
 
+class Pause(BaseModel):
+    on: bool
+
+
 class Login(BaseModel):
     username: str
     password: str
@@ -182,6 +186,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             return {"brand": row.data["ndr"]["brand"], "city": order.city, "pincode": order.pincode, "state": row.state, "pending": bool(row.data["pending"]),
                     "choices": answers, "call": call, "keys": phone_keys(row.language, answers) if call else [],
                     "wants_place": live and row.data["expecting"] in ("line1", "landmark"), "language": row.language, "with_person": row.mode == "human",
+                    "paused": row.mode == "agent" and bool(service.paused(row.tenant_id, row.channel)),
                     "outcome": row.outcome, "day": row.data["day"], "slot": row.data["slot"],
                     "messages": _messages(s, conversation_id), "steps": steps}
 
@@ -241,6 +246,22 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
     @app.post("/api/logout")
     def logout(response: Response):
         response.delete_cookie("session")
+
+    @app.get("/api/pause", dependencies=[Depends(desk)])
+    def pause_now():
+        """Is the agent paused, until when, and which customers have written since?"""
+        pause = service.paused(service.home_tenant)
+        with service.session() as s:
+            waiting = s.scalars(select(db.ConversationRow.id).join(db.MessageRow, db.MessageRow.conversation_id == db.ConversationRow.id).where(
+                ~db.MessageRow.handled, db.ConversationRow.mode == "agent", db.ConversationRow.state != "opted_out", db.ConversationRow.channel != "eval",
+                db.ConversationRow.tenant_id == service.home_tenant).group_by(db.ConversationRow.id)
+                .order_by(func.min(db.MessageRow.id))).all() if pause else []
+        return {"paused": bool(pause), "until": pause.until if pause else None, "waiting": list(waiting)}
+
+    @app.post("/api/pause", dependencies=[Depends(desk)])
+    def set_pause(body: Pause):
+        service.pause(body.on)
+        return pause_now()
 
     @app.get("/api/conversations", dependencies=[Depends(desk)])
     def conversations(state: str = "", reason: str = "", language: str = "", brand: str = "", city: str = "", search: str = ""):
