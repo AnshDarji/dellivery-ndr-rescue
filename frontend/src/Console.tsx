@@ -3,7 +3,7 @@ import { ApiError, EVENTS, LANGUAGES, OUTCOMES, REASONS, REQUESTS, VISITS, ago, 
 import { Bubbles, type Message } from './Chat'
 import { Header, Icon, Scene, Tick, Town, cityName } from './parts'
 import { type Step, StepLine, actionName, describe } from './Steps'
-import { skyOf, skyline, stateOf } from './town'
+import { stateOf } from './town'
 
 interface Row {
   id: string; awb: string; brand: string; reason: string; city: string; language: string; attempt: number; cod_amount: number
@@ -167,18 +167,17 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
   if (!data) return <article className="box case"><p className="empty">{error || 'Loading…'}</p></article>
   const human = data.mode === 'human', stopped = data.state === 'opted_out'
   const canChange = data.booked && (data.state === 'done' || ['change_after_done', 'promise_broken'].includes(data.desk_reason ?? ''))
-  const [title, detail] = headline(data)
+  const [title, detail] = headline(data), answered = data.booked && data.visit && data.visit !== 'closed'
   return (
     <article className="box case" aria-label={`Order ${data.awb}`}>
       <button className="back" onClick={close}>‹ All orders</button>
-      <div className="banner" style={{ background: skyOf(data.pincode) }}><svg viewBox="-280 -84 560 98" preserveAspectRatio="xMidYMax slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: skyline(data.pincode, 620) }} /></div>
       <p className="meta small"><span>{data.brand}, {cityName(data.city)}{stateOf(data.pincode) && stateOf(data.pincode) !== cityName(data.city) ? `, ${stateOf(data.pincode)}` : ''}</span><span>Order {data.awb}</span><span>{rupees(data.cod_amount)} cash on delivery</span><span>Phone {data.phone}</span></p>
       {changing && data.booked ? <Change booked={data.booked} cancel={() => setChanging(false)} save={async body => { const ok = await act('correct', body); if (ok) setChanging(false); return ok }} />
         : <>
-          <Path data={data} />
+          {!answered && <Path data={data} />}
           <h2>{title}</h2>
           <p className="lead">{detail}</p>
-          {data.visit && data.visit !== 'closed' && data.booked && <BothSides data={data} />}
+          {answered && <BothSides data={data} />}
           {data.requests.length > 0 && <p className="flag calm"><Icon name="phone" /><span><b>For the rider:</b> {data.requests.map(r => REQUESTS[r]).join(', ')}.{data.booked ? ' This is in the courier’s note.' : ''}</span></p>}
           {data.nobody_came && <p className="flag"><Icon name="bell" /><span><b>The customer says nobody came.</b> The courier wrote “{REASONS[data.reason].toLowerCase()}”.{data.booked && ' The courier system has a note about it.'}</span></p>}
           <div className="actions">

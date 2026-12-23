@@ -39,13 +39,13 @@ const P: Record<string, Part> = {
 const KIT: Record<Land, string[]> = { coast: ['light', 'house', 'palm', 'flat', 'palm', 'shop', 'tank', 'clock', 'boat'], hills: ['hut', 'pine', 'hut', 'pine', 'clock', 'house', 'pine', 'hall'], desert: ['fort', 'house', 'tank', 'shop', 'wind', 'palm', 'flat', 'clock'], river: ['house', 'tree', 'flat', 'arch', 'shop', 'tree', 'clock', 'hall', 'ghat', 'bridge', 'boat', 'hut'], plain: ['house', 'tree', 'tank', 'shop', 'mill', 'flat', 'clock', 'wind', 'hall', 'tree'] }
 const FIRST: Record<Land, string[]> = { coast: ['light', 'palm'], hills: ['hut', 'pine'], desert: ['fort'], river: ['bridge', 'arch', 'ghat', 'boat', 'ghat'], plain: ['tank', 'mill', 'clock', 'hall', 'wind'] }
 
-function row(pin: string, width: number, size: number, wide: boolean): string {
+function row(pin: string, width: number, size: number, wide: boolean, gap = wide ? 20 : 4): string {
   const k = luck(pin), land = landOf(pin), big = size > 1 ? ['tower', 'office', 'flat'] : size > 0 ? ['flat', 'office'] : [], first = FIRST[land][Math.floor(k() * FIRST[land].length)]
-  const bag = [...KIT[land], ...big, ...(size > 1 ? big : [])]; let list: string[] = [], used = 0; const add = (n: string) => { list.push(n); used += P[n][0] + 4 }
+  const bag = [...KIT[land], ...big, ...(size > 1 ? big : [])]; let list: string[] = [], used = 0; const add = (n: string) => { list.push(n); used += P[n][0] + gap }
   add(first); if (size) add(big[0]); if (size > 1 && !wide && used < 66) add('office')
   for (let i = 0; i < 260; i++) { const n = bag[Math.floor(k() * bag.length)]; if (list.slice(wide ? -4 : -1).includes(n) || (list.includes(n) && !wide) || (['fort', 'bridge', 'arch', 'ghat', 'light', 'clock', 'wind', 'tank'].includes(n) && (list.includes(n) && list.lastIndexOf(n) > list.length - 9 || !wide))) continue; if (used + P[n][0] <= width) add(n) }
   if (!wide && k() > .5) list = [...list.slice(1), list[0]]
-  let x = -(used - 4) / 2; return list.map(n => { const s = P[n][1](x, k, [A, B, C, '#fff'][Math.floor(k() * 3.4)]); x += P[n][0] + 4; return s }).join('')
+  let x = -(used - gap) / 2; return list.map(n => { const s = P[n][1](x, k, [A, B, C, '#fff'][Math.floor(k() * 3.4)]); x += P[n][0] + gap; return s }).join('')
 }
 const back = (pin: string, w: number): string => { const k = luck(pin + 'b'), land = landOf(pin), h = w / 2; let o = ''
   if (land === 'hills') for (let x = -h - 10; x < h; x += 34) { const snow = ['17', '18', '19', '24', '26'].includes(pin.slice(0, 2)) || pin.startsWith('737'), t = snow ? 50 + k() * 30 : 34 + k() * 22; o += !snow ? p(`M${x - 14} 0Q${x + 4} ${-t} ${x + 22} ${-t}T${x + 58} 0z`, k() > .5 ? B : '#c3d6ff') : p(`M${x - 8} 0L${x + 22} ${-t}L${x + 56} 0z`, B) + p(`M${x + 22} ${-t}l-8 ${t * .27}l5 -2l4 5l4 -5l6 2z`, '#fff') }
@@ -82,10 +82,10 @@ export function skyline(pincode: string | null | undefined, width: number): stri
   const pin = whole(pincode)
   return pin ? line(1.5, back(pin, width) + row(pin, width - 10, sizeOf(pin), true) + front(pin, width) + p(`M${-width / 2 - 12} 0H${width / 2 + 12}`)) : anyWide(width)
 }
-/** The same town without its ground, to stand on the globe. */
+/** Only its three or four buildings, to stand on the globe with open sky around them. */
 export const onGlobe = (pincode: string) => {
   const pin = whole(pincode)
-  return pin ? line(1.5, back(pin, 144) + row(pin, 134, 0, true)) : line(1.5, pinMark(1.2))
+  return pin ? line(1.3, row(pin, sizeOf(pin) > 1 ? 92 : 84, sizeOf(pin), false)) : line(1.5, pinMark(1.2))
 }
 export const skyOf = (pincode: string | null | undefined): string => {
   const pin = whole(pincode), land = pin ? landOf(pin) : 'plain'

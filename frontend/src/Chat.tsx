@@ -183,7 +183,7 @@ export function Chat({ id }: { id: string }) {
       <Scene />
       <main className="chatpage">
         <section className="box" aria-label="Customer chat">
-          <div className="banner" style={{ background: skyOf(chat.pincode) }}><svg viewBox="-170 -88 340 102" preserveAspectRatio="xMidYMax slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: skyline(chat.pincode, 460) }} /></div>
+          <div className="banner" style={{ background: skyOf(chat.pincode) }}><svg viewBox="-215 -88 430 102" aria-hidden="true" dangerouslySetInnerHTML={{ __html: skyline(chat.pincode, 470) }} /></div>
           <header><a href="/" aria-label="Back to start">‹</a><div><h1>{chat.brand} delivery</h1><span>{chat.with_person ? 'You are talking to our team' : 'by Dellivery'}</span></div></header>
           <ChatBox live={live} chat={chat} />
         </section>

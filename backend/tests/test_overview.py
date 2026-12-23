@@ -90,3 +90,9 @@ def test_the_chat_knows_its_town(web):  # noqa: F811
     cid = s.start_by_awb(s.home_tenant, "AWB9", "web")[0]
     chat = web.get(f"/api/chat/{cid}").json()
     assert (chat["city"], chat["pincode"]) == ("Pune", "411001")
+
+
+def test_every_solved_order_shows_how_long_the_customer_waited(service, clock):  # noqa: F811
+    clock.advance(600)
+    cid = booked(service)
+    assert overview(service)["waits"] == [{"id": cid, "city": "Pune", "minutes": 10.0}]

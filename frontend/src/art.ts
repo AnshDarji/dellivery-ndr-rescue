@@ -24,7 +24,7 @@ export const ground = (id: string) => `<defs>
   <circle cx="720" cy="${R}" r="${R + 330}" fill="url(#glow-${id})"/><circle cx="720" cy="${R}" r="${R}" fill="url(#earth-${id})"/>`
 export const rim = `<circle class="rim" cx="720" cy="${R}" r="${R}"/>`
 export const standing = (s: Stop, turned = 0, named = false) => `<g class="stop" transform="rotate(${turned} 720 ${R})"><g transform="translate(720 0)">
-  <g class="built" transform="scale(1.62)">${onGlobe(s.pincode)}</g>${named ? `<g class="mark"></g><text y="78" text-anchor="middle">${s.city}</text>` : ''}</g></g>`
+  <g class="built" transform="scale(2.3)">${onGlobe(s.pincode)}</g>${named ? `<g class="mark"></g><text y="78" text-anchor="middle">${s.city}</text>` : ''}</g></g>`
 /** The parcel under a city: a cross until the van has passed, then a tick. */
 export const mark = (booked: boolean) => `<g class="${booked ? 'booked' : 'failed'}"><rect x="-14" y="22" width="28" height="28" rx="7"/><path d="${booked ? 'm-6 36 4.5 5L7 30.5' : 'M-5 31 5 41M5 31-5 41'}"/></g>`
 

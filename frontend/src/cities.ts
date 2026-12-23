@@ -9,7 +9,7 @@ export interface CityStat {
   reasons: Record<string, number>; slots: Record<Slot, Answers>
 }
 export interface Overview {
-  orders: number; contacted: number; hours: number[]; reasons: Record<string, number>; flow: Record<string, Record<string, number>>; booked: { came: number; missed: number; open: number }; cities: CityStat[]
+  orders: number; contacted: number; hours: number[]; reasons: Record<string, number>; flow: Record<string, Record<string, number>>; booked: { came: number; missed: number; open: number }; waits: { id: string; city: string; minutes: number }[]; cities: CityStat[]
   visits: { came: number; nobody: number; not_received: number; unclear: number; no_answer: number }; demo_answers: number
 }
 
@@ -37,7 +37,8 @@ const LARGE = ['110', '122', '201', '380', '400', '411', '500', '560', '600', '7
   Patna: ['evening', .75], Guwahati: ['evening', .6], Kanpur: ['evening', .52], Siliguri: ['evening', .55], Ranchi: ['evening', .44], Kota: ['evening', .42], Imphal: ['afternoon', .5], Salem: ['evening', .4], Bhuj: ['morning', .43],
 }
 const REASONS: [string, number][] = [['CUSTOMER_NOT_REACHABLE', .38], ['ADDRESS_ISSUE', .23], ['FUTURE_DELIVERY_REQUESTED', .14], ['CUSTOMER_REFUSED', .13], ['COD_NOT_READY', .12]]
-const HOURS = [12, 22, 31, 28, 24, 26, 29, 34, 43, 58, 61, 32, 12]  // from 9 in the morning
+// For each reason: the share booked again, and how the rest splits into online, returned, waiting and with the team.
+const LED = [[.7, .05, .2, .6, .15], [.8, .05, .2, .35, .4], [.9, .1, .3, .4, .2], [.2, .02, .88, .05, .05], [.3, .75, .1, .1, .05]]
 
 /** An invented week in 312 places, to show that the pages hold up when the courier grows. Made in the browser, never saved, never mixed with real numbers. */
 export function sampleWeek(): Overview {
@@ -57,10 +58,16 @@ export function sampleWeek(): Overview {
     const all = SLOTS.reduce((n, s) => n + slots[s][0], 0), broken = SLOTS.reduce((n, s) => n + slots[s][1], 0), orders = Math.round(all * 1.6) + 1
     return { name, pincode: `${pin}001`, orders, second: Math.round(orders * .3), need: broken, rescued: all - broken, broken, slots, reasons: Object.fromEntries(REASONS.map(([r, share]) => [r, Math.round(orders * share)])) }
   })
-  const orders = cities.reduce((n, c) => n + c.orders, 0), [asked, missed] = total(cities), weight = HOURS.reduce((a, b) => a + b)
+  const orders = cities.reduce((n, c) => n + c.orders, 0), [asked, missed] = total(cities)
+  const share = asked / (orders * REASONS.reduce((n, [, part], i) => n + part * LED[i][0], 0))  // so that the river ends in the same totals
+  const flow = Object.fromEntries(REASONS.map(([reason, part], i) => {
+    const all = Math.round(orders * part), booked = Math.round(all * LED[i][0] * share), rest = all - booked
+    return [reason, { booked, online: Math.round(rest * LED[i][1]), returned: Math.round(rest * LED[i][2]), waiting: Math.round(rest * LED[i][3]), desk: Math.round(rest * LED[i][4]) }]
+  }))
+  const waits = Array.from({ length: 300 }, (_, i) => ({ id: `s${i}`, city: cities[i % cities.length].name, minutes: i % 6 ? Math.min(115, 14 * Math.exp((dice() + dice() + dice() - 1.5) * 1.5)) : 121 * Math.exp(dice() * 2.4) }))
   return {
-    orders, contacted: orders, flow: {}, booked: { came: 0, missed: 0, open: 0 }, demo_answers: 0, visits: { came: asked - missed, nobody: missed, not_received: 0, unclear: 0, no_answer: 0 },
-    hours: Array.from({ length: 24 }, (_, h) => Math.round(orders * (HOURS[h - 9] ?? 0) / weight)), reasons: Object.fromEntries(REASONS.map(([r, share]) => [r, Math.round(orders * share)])),
+    orders, contacted: orders, flow, waits, booked: { came: asked - missed, missed, open: Object.values(flow).reduce((n, led) => n + led.booked, 0) - asked }, demo_answers: 0, visits: { came: asked - missed, nobody: missed, not_received: 0, unclear: 0, no_answer: 0 },
+    hours: [], reasons: Object.fromEntries(REASONS.map(([r, share]) => [r, Math.round(orders * share)])),
     cities: cities.sort((a, b) => b.broken - a.broken || b.orders - a.orders),
   }
 }

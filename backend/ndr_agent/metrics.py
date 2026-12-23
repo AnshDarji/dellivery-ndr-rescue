@@ -79,7 +79,7 @@ def overview(session, tenant_id: str) -> dict:
         orders = s.execute(select(n.ndr_id, n.city, n.pincode, n.reason_code, n.attempt_no, n.attempted_at).where(n.tenant_id == tenant_id)).all()
         chats = s.scalars(select(db.ConversationRow).where(db.ConversationRow.tenant_id == tenant_id, db.ConversationRow.channel != "eval")).all()
         answers = s.execute(select(db.EventRow.conversation_id, db.EventRow.data).where(db.EventRow.kind == "visit")).all()
-    cities, home, reason = {}, {}, {}
+    cities, home, reason, failed_at = {}, {}, {}, {}
     hours = [0] * 24
     for ndr_id, city, pincode, why, attempt, at in orders:
         name = " ".join(city.split()).title() or NO_CITY
@@ -90,7 +90,7 @@ def overview(session, tenant_id: str) -> dict:
         c["pincodes"][pincode] += 1
         c["reasons"][why] += 1
         hours[at.astimezone(IST).hour] += 1
-        home[ndr_id], reason[ndr_id] = c, why
+        home[ndr_id], reason[ndr_id], failed_at[ndr_id] = c, why, at
     flow, by_id, booked = {}, {}, {"came": 0, "missed": 0, "open": 0}
     for chat in chats:
         c = by_id[chat.id] = home[chat.ndr_id]
@@ -110,6 +110,8 @@ def overview(session, tenant_id: str) -> dict:
     rows = [{**{k: v for k, v in c.items() if k != "pincodes"}, "pincode": c["pincodes"].most_common(1)[0][0]} for c in cities.values()]
     return {
         "orders": len(orders), "contacted": len(chats), "hours": hours, "reasons": dict(Counter(reason.values())), "flow": flow, "booked": booked,
+        "waits": [{"id": c.id, "city": home[c.ndr_id]["name"], "minutes": round((c.resolved_at - failed_at[c.ndr_id]).total_seconds() / 60, 1)}
+                  for c in chats if c.resolved_at],
         "cities": sorted(rows, key=lambda c: (-c["broken"], -c["need"], -c["orders"], c["name"])),
         "visits": visits([a for _, a in answers], chats), "demo_answers": sum(1 for c in chats if c.id in demo and c.data.get("visit") not in (None, "asked")),
     }

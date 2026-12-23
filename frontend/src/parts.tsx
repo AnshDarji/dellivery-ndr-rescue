@@ -1,6 +1,6 @@
 import { LETTERS } from './logo'
 import { useEffect, useRef, useState } from 'react'
-import { STOPS, SLOT, floor, ground, rim, standing } from './art'
+import { floor, ground, rim } from './art'
 import { badge } from './town'
 import { Find } from './Cities'
 import { call, why } from './api'
@@ -34,16 +34,15 @@ export function Header({ team }: { team?: boolean }) {
   return (
     <header className="nav wrap">
       <a className="brand" href="/"><Logo /></a>
-      <nav>{link('/today', 'Today')}{here !== '/' && <>{link('/cities', 'Cities', '/city/')}{link('/console', 'Orders')}</>}{link('/results', 'Results')}{link('/proof', 'Tests')}</nav>
+      <nav>{link('/today', 'Today')}{here !== '/' && <>{link('/cities', 'Cities', '/city/')}{link('/console', 'Orders')}</>}{link('/results', 'Results')}{!team && link('/proof', 'Tests')}</nav>
       {team && <Find />}
       {here === '/' && <a className="button main" href="#try">Try the chat</a>}
     </header>
   )
 }
 
-// The working pages rest on a still picture of the same globe.
-const STILL = ground('still') + [4, 5, 6, 0, 1, 2, 3].map((n, place) => standing(STOPS[n], (place - 3) * SLOT)).join('') + rim
-export const Scene = () => <div className="scene" aria-hidden="true"><svg viewBox="0 -300 1440 560" dangerouslySetInnerHTML={{ __html: STILL }} /></div>
+// The working pages rest on the same horizon, with nothing standing on it.
+export const Scene = () => <div className="scene" aria-hidden="true"><svg viewBox="0 -420 1440 560" dangerouslySetInnerHTML={{ __html: ground('still') + rim }} /></div>
 
 export const Tick = () => <svg className="tick" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10.5 3.5 3.5L15 6.5" /></svg>
 

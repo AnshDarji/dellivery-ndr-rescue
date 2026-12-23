@@ -129,7 +129,8 @@ export function Globe({ booked }: { booked: string }) {
 
   function go(e: FormEvent) {
     e.preventDefault()
-    if (/^[1-9]\d{5}$/.test(pincode)) tourist.current.visit(anyStop(pincode))
+    if (!pincode) tourist.current.start()
+    else if (/^[1-9]\d{5}$/.test(pincode)) tourist.current.visit(anyStop(pincode))
   }
   return (
     <div className="globe" id="globe" ref={box}>
@@ -138,8 +139,7 @@ export function Globe({ booked }: { booked: string }) {
       <div className="passing" aria-hidden="true"><q lang={stops[near.stop].lang}>{stops[near.stop].says}</q>{near.done && <b><i>✓</i> Booked: {booked}, morning</b>}</div>
       <div className="tour">
         {visited === null ? <>
-          <form onSubmit={go}><label htmlFor="pincode">Your pincode</label><input id="pincode" inputMode="numeric" autoComplete="postal-code" pattern="[1-9][0-9]{5}" maxLength={6} placeholder="821115" required value={pincode} onChange={e => setPincode(e.target.value.replace(/\D/g, ''))} /><button className="main">Drive there</button></form>
-          <button className="across" onClick={() => tourist.current.start()}>▶ Drive across India</button></> : <>
+          <form onSubmit={go}><input id="pincode" aria-label="Your pincode" inputMode="numeric" autoComplete="postal-code" pattern="[1-9][0-9]{5}" title="Six digits" maxLength={6} placeholder="Pincode" value={pincode} onChange={e => setPincode(e.target.value.replace(/\D/g, ''))} /><button>{pincode ? 'Drive there' : 'Drive across India'}</button></form></> : <>
           <p role="status" style={{ '--part': visited / STOPS.length } as CSSProperties}><b>{visited === STOPS.length ? `All ${visited} cities booked` : `${visited} of ${STOPS.length} cities booked`}</b><span>{visited === STOPS.length ? 'Keep scrolling' : 'Scroll to drive'}</span></p>
           <button onClick={() => tourist.current.skip()}>Skip</button></>}
       </div>

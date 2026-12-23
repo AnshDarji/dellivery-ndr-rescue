@@ -23,10 +23,10 @@ function useOverview(): [Overview | null, string] {
   return [data, error]
 }
 
-const SampleNote = () => sample
+export const SampleNote = () => sample
   ? <p className="samplenote" role="note"><b>Sample</b><span>312 cities with invented numbers, to show how the pages grow. Nothing here is real or saved.</span><a className="button" href={location.pathname.startsWith('/city') ? '/cities' : location.pathname}>Back to the real numbers</a></p>
   : null
-const SeeSample = () => sample ? null : <a className="button" href="?sample">See it with 312 cities</a>
+const SeeSample = () => sample ? null : <a href="?sample">See it with 312 cities</a>
 
 /** What the most urgent thing in this city is, in one line. */
 function trouble(c: CityStat): string {
@@ -44,88 +44,71 @@ const useWaiting = (query: string) => {
 }
 const reason = (w: Waiting) => w.mode === 'human' ? 'You are handling this' : deskReason(w.desk_reason ?? '')
 
-const Do = ({ pincode, title, detail, href, first }: { pincode: string | null; title: string; detail: string; href: string; first: boolean }) => (
-  <li><Town pincode={pincode} /><div><b>{title}</b><small>{detail}</small></div><a className={`button ${first ? 'main' : ''}`} href={href} aria-label={`Open ${title}`}>Open</a></li>
-)
+const shade = (c: CityStat) => { const slot = weakest(c); return slot === null ? c.need ? 'waits' : 'few' : misses(c) ? 'missed' : 'good' }
 
-const shade = (c: CityStat) => { const slot = weakest(c); return slot === null ? c.need ? 'waits' : 'few' : misses(c) ? 'missed' : percent(c.slots[slot]) < 80 ? 'fair' : 'good' }
-
-/** Up to 40 cities each get a card. Above that every city is one square, so all of India still fits on one screen. */
-function AllCities({ cities }: { cities: CityStat[] }) {
-  if (cities.length <= 40) return (
-    <ul className="towns">{cities.map(c => <li key={c.name}><a href={cityLink(c.name)} className={misses(c) || c.need ? 'waits' : ''}><Town pincode={c.pincode} /><b>{cityName(c.name)}</b><small>{number(c.orders)} failed</small>{c.need > 0 && <em>{c.need} need you</em>}</a></li>)}</ul>
-  )
+/** Above 40 cities a list is too long to scan, so every city is one square and all of India fits on one screen. */
+function India({ cities }: { cities: CityStat[] }) {
   return (
-    <>
-      <ul className="legend"><li className="good">80% and more came</li><li className="fair">70 to 79%</li><li className="missed">Missed the goal</li><li className="few">Too few answers</li></ul>
+    <section className="box india">
       <div className="zones">{ZONES.map((name, z) => {
-        const here = cities.filter(c => zoneOf(c) === z).sort((a, b) => Number(misses(b)) - Number(misses(a)) || (a.pincode ?? '').localeCompare(b.pincode ?? '')), bad = here.filter(misses).length
-        return here.length ? <div key={name}><b>{name}</b><small>{here.length} cities{bad > 0 && <em>, {bad} missed</em>}</small>
+        const here = cities.filter(c => zoneOf(c) === z).sort((a, b) => Number(misses(b)) - Number(misses(a)) || (a.pincode ?? '').localeCompare(b.pincode ?? ''))
+        return here.length ? <div key={name}><b>{name}</b>
           <div className="squares">{here.map(c => <a key={c.name} href={cityLink(c.name)} className={shade(c)} title={`${cityName(c.name)}: ${trouble(c)}`} aria-label={`${cityName(c.name)}: ${trouble(c)}`} />)}</div></div> : null
       })}</div>
-    </>
-  )
-}
-
-const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
-const hour = (h: number) => `${h % 12 || 12} ${h < 12 ? 'am' : 'pm'}`
-
-/** When deliveries fail. The two worst hours in a row are marked, but only if they really stand out from the rest. */
-function ByHour({ hours }: { hours: number[] }) {
-  const most = Math.max(...hours, 1), pair = (h: number) => hours[h] + (hours[h + 1] ?? 0), top = HOURS.slice(0, -1).sort((a, b) => pair(b) - pair(a))[0], all = hours.reduce((a, b) => a + b, 0)
-  if (!all) return null
-  const clear = pair(top) > 1.5 * 2 * all / 24 && pair(top) > 1.5 * 2 * all / HOURS.length
-  return (
-    <section className="box"><h2>When deliveries fail</h2>
-      <div className="hours" role="img" aria-label={HOURS.map(h => `${hour(h)}: ${hours[h]}`).join(', ')}>
-        {HOURS.map(h => <div key={h} className={clear && (h === top || h === top + 1) ? 'top' : ''}><i style={{ height: `${100 * hours[h] / most}%` }} /><small>{h % 12 || 12}</small></div>)}
-      </div>
-      <p className="small">{clear ? `${Math.round(100 * pair(top) / all)}% fail between ${hour(top)} and ${hour(top + 2)}.` : 'No time of the day stands out.'}</p>
+      <ul className="legend"><li className="good">Reached the goal</li><li className="missed">Missed it</li><li className="few">Too few answers</li></ul>
     </section>
   )
 }
 
 export function ByReason({ reasons, title }: { reasons: Record<string, number>; title: string }) {
   const rows = Object.entries(reasons).sort((a, b) => b[1] - a[1]), all = rows.reduce((n, [, k]) => n + k, 0)
-  return <section className="box"><h2>{title}</h2>{rows.map(([code, n]) => <div key={code} className="bar"><b>{REASONS[code] ?? code}</b><span>{number(n)}</span><i className="share"><i style={{ width: `${100 * n / all}%` }} /></i></div>)}</section>
+  return <section><h2>{title}</h2>{rows.map(([code, n]) => <div key={code} className="bar"><b>{REASONS[code] ?? code}</b><span>{number(n)}</span><i className="share"><i style={{ width: `${100 * n / all}%` }} /></i></div>)}</section>
 }
 
 const length = (m: number | null) => m === null ? 'none yet' : m < 1 ? '< 1 min' : m < 90 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`
 interface Metrics { minutes_to_resolve_median: number | null; rupees_per_rescue: number | null; double_bookings: number }
 
+/** Three things only: the one headline, what to do first, and whether we keep our promises. */
 export function Today() {
   const [data, error] = useOverview(), waiting = useWaiting('')
   const [metrics, setMetrics] = useState<Metrics | null>(null)
   useEffect(() => { if (!sample) call<Metrics>('/metrics').then(setMetrics, () => {}) }, [])
   if (!data) return <p className="empty">{error || 'Counting…'}</p>
-  const { cities } = data, bad = cities.filter(misses), need = cities.reduce((n, c) => n + c.need, 0), answers = total(cities), few = cities.filter(c => weakest(c) === null).length
+  const { cities } = data, bad = cities.filter(misses), need = cities.reduce((n, c) => n + c.need, 0), answers = total(cities)
   const headline = bad.length ? `${bad.length} of ${cities.length} cities need you` : need ? `${number(need)} ${need === 1 ? 'order needs' : 'orders need'} you` : 'Nothing needs you right now'
-  const tiles: [string, string, string][] = [
-    ['Promises kept', enough(answers) ? `${percent(answers)}%` : answers[0] ? `${answers[0] - answers[1]} of ${answers[0]}` : 'No answers yet', answers[0] ? `${number(answers[0] - answers[1])} of ${number(answers[0])} promised parcels came` : 'We ask after the promised time'],
-    ...(sample ? SLOTS.map((s): [string, string, string] => [capital(s), `${percent(total(cities, s))}%`, 'of promised parcels came']) : [
-      ['Usual time to fix an order', length(metrics?.minutes_to_resolve_median ?? null), 'Goal: under 2 hours'],
-      ['AI cost for each rescue', metrics?.rupees_per_rescue == null ? 'none yet' : rupees(metrics.rupees_per_rescue), 'Limit: ₹10'],
-      ['Booked twice', String(metrics?.double_bookings ?? 0), 'by the agent'],
-    ] as [string, string, string][]),
-  ]
+  const list: [string, string, string, string][] = sample ? bad.map(c => [c.name, c.name, trouble(c), cityLink(c.name)])
+    : waiting.map(w => [w.id, `${w.brand}, ${rupees(w.cod_amount)}`, `${reason(w)}, ${cityName(w.city)}`, `/console/${w.id}`])
   return (
-    <main className="wrap">
+    <main className="wrap narrow">
       <SampleNote />
-      <div className="pagehead"><div><h1>{headline}</h1><p className="lead">{sample ? `${cities.length - bad.length - few} cities reached the ${GOAL}% goal. ${few} have too few answers to judge.`
-        : `${number(data.orders)} failed deliveries in ${cities.length} ${cities.length === 1 ? 'city' : 'cities'}. The agent wrote to ${number(data.contacted)} of these customers.`}</p></div><SeeSample /></div>
-      <div className="today">
-        <section className="box"><h2>{cities.length > 40 ? 'All of India, one square per city' : 'Your cities'}</h2><AllCities cities={cities} /></section>
-        <section className="box dofirst"><h2>Do these first</h2>
-          {sample ? <ul>{bad.slice(0, 5).map((c, i) => <Do key={c.name} first={!i} pincode={c.pincode} title={c.name} detail={trouble(c)} href={cityLink(c.name)} />)}</ul>
-            : waiting.length ? <ul>{waiting.slice(0, 5).map((w, i) => <Do key={w.id} first={!i} pincode={w.pincode} title={`${cityName(w.city)}, ${rupees(w.cod_amount)}`} detail={`${w.brand}. ${reason(w)}`} href={`/console/${w.id}`} />)}</ul>
-              : <p className="lead">Nobody is waiting. The agent is handling every chat.</p>}
-          {!sample && waiting.length > 5 && <a href="/console">See all {waiting.length}</a>}{sample && bad.length > 5 && <a href="/cities?sample">See all {bad.length}</a>}
-        </section>
-      </div>
-      <div className="cards tiles">{tiles.map(([title, value, note]) => <section className="box" key={title}><h3>{title}</h3><strong>{value}</strong><small>{note}</small></section>)}</div>
-      <div className="pair"><ByHour hours={data.hours} /><ByReason reasons={data.reasons} title="Why they fail" /></div>
-      {data.demo_answers > 0 && <p className="small">{data.demo_answers} of the answers {data.demo_answers === 1 ? 'comes' : 'come'} from demo chats on this website.</p>}
+      <div className="pagehead"><h1>{headline}</h1></div>
+      <section className="box today">
+        <div>
+          <h2>Do these first</h2>
+          {list.length ? <ol className="dofirst">{list.slice(0, 4).map(([key, title, detail, href], i) => <li key={key}><div><b>{title}</b><small>{detail}</small></div><a className={`button ${i ? '' : 'main'}`} href={href} aria-label={`Open ${title}`}>Open</a></li>)}</ol>
+            : <p className="lead">The agent is handling every chat.</p>}
+          {list.length > 4 && <a className="more-link" href={sample ? '/cities?sample' : '/console'}>See all {list.length}</a>}
+        </div>
+        <div className="kept-side">
+          <h2>Promises kept</h2>
+          <Dial answers={answers} />
+          <p className="small">{answers[0] ? `${number(answers[0] - answers[1])} of ${number(answers[0])} promised parcels came. The goal is ${GOAL}%.` : 'We ask every customer once, after the promised time.'}</p>
+          {!sample && <dl><div><dt>Usual time to fix an order</dt><dd>{length(metrics?.minutes_to_resolve_median ?? null)}</dd></div><div><dt>Booked twice</dt><dd>{metrics?.double_bookings ?? 0}</dd></div></dl>}
+        </div>
+      </section>
+      <p className="under">{number(data.orders)} failed deliveries in {cities.length} {cities.length === 1 ? 'city' : 'cities'}.{data.demo_answers > 0 && ` ${data.demo_answers} ${data.demo_answers === 1 ? 'answer comes' : 'answers come'} from demo chats.`}<SeeSample /></p>
     </main>
+  )
+}
+
+/** A half circle that fills up. With fewer than 5 answers it shows the count and stays empty. */
+function Dial({ answers }: { answers: Answers }) {
+  const known = enough(answers), p = known ? percent(answers) : 0, angle = Math.PI * (1 - GOAL / 100), at = (r: number) => `${100 + r * Math.cos(angle)} ${100 - r * Math.sin(angle)}`
+  return (
+    <svg className="dial" viewBox="0 0 200 112" role="img" aria-label={known ? `${p} percent` : 'Too few answers for a percentage'}>
+      <path d="M16 100a84 84 0 0 1 168 0" />{known && <path className="fill" pathLength={100} strokeDasharray={`${p} 200`} d="M16 100a84 84 0 0 1 168 0" />}{known && <path className="goal" d={`M${at(70)}L${at(98)}`} />}
+      <text x="100" y="100" textAnchor="middle">{known ? `${p}%` : answers[0] ? `${answers[0] - answers[1]} of ${answers[0]}` : '–'}</text>
+    </svg>
   )
 }
 
@@ -159,7 +142,7 @@ function Group({ title, note, cities, fold }: { title: string; note: string; cit
   if (!cities.length) return null
   return (
     <section className="group">
-      <header><div><h3>{title}</h3><small>{note}</small></div>{!open && <span className="pile" aria-hidden="true">{cities.slice(0, 11).map(c => <Town key={c.name} pincode={c.pincode} />)}</span>}{fold && <button onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'}</button>}</header>
+      <header><div><h3>{title}</h3><small>{note}</small></div>{fold && <button onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'}</button>}</header>
       {open && <ul className="lines">{cities.map(c => <Line key={c.name} c={c} />)}</ul>}
     </section>
   )
@@ -174,28 +157,22 @@ function story(cities: CityStat[]): string {
 
 export function CitiesPage() {
   const [data, error] = useOverview()
-  const [zone, setZone] = useState(-1)
-  const [search, setSearch] = useState('')
   if (!data) return <p className="empty">{error || 'Counting…'}</p>
-  const words = search.trim().toLowerCase(), many = data.cities.length > 40
-  const cities = data.cities.filter(c => (zone < 0 || zoneOf(c) === zone) && (!words || c.name.toLowerCase().includes(words) || c.pincode?.startsWith(words)))
+  const { cities } = data, many = cities.length > 40
   const bad = cities.filter(misses), rest = cities.filter(c => !misses(c)), judged = rest.filter(c => weakest(c) !== null), few = rest.filter(c => weakest(c) === null)
   const answered = total(data.cities)[0]
   return (
     <main className="wrap">
       <SampleNote />
-      <div className="pagehead"><div><h1>{story(data.cities)}</h1><p className="lead">{answered ? `How many promised parcels really came, city by city. The goal is ${GOAL}%.` : 'After every promised delivery we ask the customer if the parcel came. The answers appear here.'}</p></div><SeeSample /></div>
-      <div className="filters citybar">
-        <input type="search" aria-label="Find a city or pincode" placeholder="City or pincode" value={search} onChange={e => setSearch(e.target.value)} />
-        {many && <select aria-label="Part of India" value={zone} onChange={e => setZone(Number(e.target.value))}><option value={-1}>All of India ({data.cities.length})</option>{ZONES.map((name, z) => [name, z, data.cities.filter(c => zoneOf(c) === z).length] as const).filter(([, , n]) => n).map(([name, z, n]) => <option key={name} value={z}>{name} ({n})</option>)}</select>}
-      </div>
+      <div className="pagehead"><div><h1>{story(data.cities)}</h1><p className="lead">{answered ? `How many promised parcels really came, city by city. The goal is ${GOAL}%.` : 'After every promised delivery we ask the customer if the parcel came. The answers appear here.'}</p></div></div>
+      {many && <India cities={cities} />}
       <section className="box citylist">
-        {cities.length === 0 ? <p className="empty">No city matches.</p> : <Columns cities={data.cities} />}
+        <Columns cities={cities} />
         <Group title={`${bad.length} ${bad.length === 1 ? 'city' : 'cities'} to look at`} note={`Under ${GOAL}% at one time of the day`} cities={bad} fold={false} />
-        <Group title={`${judged.length} ${judged.length === 1 ? 'city' : 'cities'} reached the goal`} note="At every time of the day with 5 or more answers" cities={judged} fold={many && !words} />
-        <Group title={bad.length + judged.length ? `${few.length} with too few answers` : `${few.length} ${few.length === 1 ? 'city' : 'cities'}`} note="We show a percentage from 5 answers" cities={few} fold={many && !words} />
+        <Group title={`${judged.length} ${judged.length === 1 ? 'city' : 'cities'} reached the goal`} note="At every time of the day with 5 or more answers" cities={judged} fold={many} />
+        <Group title={bad.length + judged.length ? `${few.length} with too few answers` : `${few.length} ${few.length === 1 ? 'city' : 'cities'}`} note="We show a percentage from 5 answers" cities={few} fold={many} />
       </section>
-      {data.demo_answers > 0 && <p className="small">{data.demo_answers} of the answers {data.demo_answers === 1 ? 'comes' : 'come'} from demo chats on this website.</p>}
+      <p className="under">{data.demo_answers > 0 && `${data.demo_answers} ${data.demo_answers === 1 ? 'answer comes' : 'answers come'} from demo chats.`}<SeeSample /></p>
     </main>
   )
 }
@@ -215,19 +192,17 @@ export function CityPage({ name }: { name: string }) {
       <div className="cityhead" style={{ background: skyOf(c.pincode) }}>
         <div className="wrap"><div><a href={`/cities${sample ? '?sample' : ''}`}>‹ All cities</a><h1>{cityName(c.name)}</h1><p>{stateOf(c.pincode) || 'Pincode not known'}</p></div>
           <p className={bad ? 'bad' : ''}>{slot ? <><strong>{c.slots[slot][0] - c.slots[slot][1]} of {c.slots[slot][0]}</strong>{slot} parcels came{bad ? '' : ', the weakest time'}</> : <><strong>{number(c.orders)}</strong>failed {c.orders === 1 ? 'delivery' : 'deliveries'}</>}</p></div>
-        <svg viewBox="-360 -78 720 92" preserveAspectRatio="xMidYMax slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: skyline(c.pincode, 760) }} />
+        <svg viewBox="-520 -84 1040 98" aria-hidden="true" dangerouslySetInnerHTML={{ __html: skyline(c.pincode, 1080) }} />
       </div>
       <div className="wrap">
         <SampleNote />
-        <div className="threes">
-          <section className="box"><h2>Did the parcels come?</h2>
-            {asked ? SLOTS.map(s => { const [n, missed] = c.slots[s]; return <div key={s} className={`bar ${n && enough(c.slots[s]) && percent(c.slots[s]) < GOAL ? 'desk' : ''}`}><b>{capital(s)}</b><span>{n ? `${n - missed} of ${n}` : 'no answers yet'}</span><i className="share goal"><i style={{ width: `${n ? 100 * (n - missed) / n : 0}%` }} /></i></div> })
-              : <p className="lead">No answers yet. We ask every customer once, after the promised time.</p>}
-            {asked > 0 && <p className="small">The dark line is the {GOAL}% goal.</p>}</section>
+        <section className="box citybox">
+          <div><h2>Did the parcels come?</h2>
+            {asked ? SLOTS.map(s => { const [n, missed] = c.slots[s]; return <div key={s} className={`bar ${enough(c.slots[s]) && percent(c.slots[s]) < GOAL ? 'desk' : ''}`}><b>{capital(s)}</b><span>{n ? `${n - missed} of ${n}` : '–'}</span><i className="share"><i style={{ width: `${n ? 100 * (n - missed) / n : 0}%` }} /></i></div> })
+              : <p>No answers yet. We ask every customer once, after the promised time.</p>}</div>
           <ByReason reasons={c.reasons} title="Why they fail" />
-          <section className={`box ${bad || c.need && !sample ? 'act' : ''}`}><h2>What you can do</h2>{advice}{!sample && c.need > 0 && <a className="button main" href={`/console?city=${encodeURIComponent(c.name)}`}>Open the {c.need === 1 ? 'order' : `${c.need} orders`}</a>}<p className="small">{number(c.second)} of {number(c.orders)} already failed twice.</p></section>
-        </div>
-        {waiting.length > 0 && <section className="box"><h2>Orders that need a person</h2><ul className="dofirst">{waiting.slice(0, 8).map((w, i) => <Do key={w.id} first={!i} pincode={w.pincode} title={`${w.brand}, ${rupees(w.cod_amount)}`} detail={reason(w)} href={`/console/${w.id}`} />)}</ul></section>}
+          <div className="next"><h2>What you can do</h2>{advice}{!sample && c.need > 0 && <a className="button main" href={waiting.length === 1 ? `/console/${waiting[0].id}` : `/console?city=${encodeURIComponent(c.name)}`}>Open the {c.need === 1 ? 'order' : `${c.need} orders`}</a>}</div>
+        </section>
       </div>
     </main>
   )
@@ -248,7 +223,7 @@ export function Find() {
   const none = found && !found.cities.length && !found.orders.length
   return (
     <div className="find" onKeyDown={e => { if (e.key === 'Escape') setText('') }}>
-      <Icon name="pin" /><input type="search" aria-label="Find a city, pincode or order" placeholder="Find a city, pincode or order" value={text} onChange={e => setText(e.target.value)} />
+      <Icon name="pin" /><input type="search" aria-label="Find a city, pincode or order" placeholder="City, pincode or order" value={text} onChange={e => setText(e.target.value)} />
       {found && <div className="found">{none && <p>Nothing found.</p>}
         {found.cities.map(c => <a key={c.name} href={`/city/${encodeURIComponent(c.name)}`}><Town pincode={c.pincode} /><span><b>{cityName(c.name)}</b><small>{number(c.orders)} failed deliveries</small></span></a>)}
         {found.orders.map(o => <a key={o.awb} href={o.id ? `/console/${o.id}` : `/city/${encodeURIComponent(o.city)}`}><Town pincode={o.pincode} /><span><b>Order {o.awb}</b><small>{o.brand}, {cityName(o.city)}{o.id ? '' : '. No chat yet'}</small></span></a>)}</div>}
