@@ -11,7 +11,8 @@ interface Row {
 }
 interface Booking { date: string; slot: string }
 interface TeamReply { means: string; text: string }
-interface Detail extends Row { replies: TeamReply[]; messages: Message[]; steps: Step[]; booked: Booking | null; writes: { key: string; action: string; status: string; tries: number }[] }
+interface Rules { tone: string; actions: string[]; calls: boolean }
+interface Detail extends Row { replies: TeamReply[]; rules: Rules; messages: Message[]; steps: Step[]; booked: Booking | null; writes: { key: string; action: string; status: string; tries: number }[] }
 interface Tms { status: string; next_attempt: Booking | null; timeline: { at: string; event: string }[] }
 
 /** Shows the page to a signed-in team member, and the sign-in form to anyone else. */
@@ -82,8 +83,10 @@ function SignIn({ done }: { done: () => void }) {
   )
 }
 
-const VIEWS = [['desk', 'Needs you'], ['active', 'In progress'], ['done', 'Finished'], ['tests', 'Test chats'], ['', 'All']] as const  // tests: chats through the judges' hooks
-const needsYou = (r: Row) => r.state === 'handed_off' || r.mode === 'human' || r.state === 'done' && r.desk_reason !== null || r.desk_reason === 'wish_after_stop'
+const VIEWS = [['desk', 'Needs you'], ['silent', 'No answer'], ['active', 'In progress'], ['done', 'Finished'], ['tests', 'Test chats'], ['', 'All']] as const  // tests: chats through the judges' hooks
+/** No answer to the message, the reminder and the call. They come after everybody who is waiting for an answer. */
+const silent = (r: Row) => r.state === 'handed_off' && r.mode === 'agent' && r.desk_reason === 'no_reply'
+const needsYou = (r: Row) => !silent(r) && (r.state === 'handed_off' || r.mode === 'human' || r.state === 'done' && r.desk_reason !== null || r.desk_reason === 'wish_after_stop')
 const booking = (b: Booking) => `${day(b.date)}, ${b.slot}`
 
 /** What is going on with an order, in one line. */
@@ -93,7 +96,7 @@ const status = (r: Row) => r.mode === 'human' ? 'You are handling this'
 
 export function Desk() {
   const [selected, setSelected] = useState<string | null>(location.pathname.split('/')[2] ?? null)
-  const [view, setView] = useState<string>(selected ? '' : 'desk')
+  const [view, setView] = useState<string>(selected ? '' : new URLSearchParams(location.search).get('view') ?? 'desk')
   const [filters, setFilters] = useState({ reason: '', language: '', city: new URLSearchParams(location.search).get('city') ?? '', search: '' })
   const [rows, setRows] = useState<Row[] | null>(null)
   const [counts, setCounts] = useState<Record<string, number>>({})
@@ -140,7 +143,7 @@ export function Desk() {
       <div className={`desk ${selected ? 'two' : ''}`}>
         <section className="box queue" aria-label="Orders">
           {rows === null ? <p className="empty">Loading…</p> : rows.length === 0
-            ? <p className="empty">{view === 'desk' && !filters.search ? 'Nobody is waiting for you. The agent is handling every chat.' : 'No orders match.'}</p>
+            ? <p className="empty">{filters.search ? 'No orders match.' : view === 'desk' ? 'Nobody is waiting for you. The agent is handling every chat.' : view === 'silent' ? 'Everybody has answered so far.' : 'No orders match.'}</p>
             : <ul>{rows.map(r => (
               <li key={r.id}><button aria-pressed={r.id === selected} onClick={() => open(r.id)}>
                 <Town pincode={r.pincode} waiting={needsYou(r)} /><b>{cityName(r.city)}</b><b className="amount" title="Cash on delivery">{rupees(r.cod_amount)}</b>
@@ -234,8 +237,8 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
           {data.nobody_came && <p className="flag"><Icon name="bell" /><span><b>The customer says nobody came.</b> The courier wrote “{REASONS[data.reason].toLowerCase()}”.{data.booked && ' The courier system has a note about it.'}</span></p>}
           <div className="actions">
             {canChange && <button className={needsYou(data) ? 'main' : ''} onClick={() => setChanging(true)}><Icon name="edit" />Change the delivery time</button>}
-            {!stopped && !human && <button className={needsYou(data) && !canChange ? 'main' : ''} onClick={takeOver}><Icon name="send" />Reply to the customer</button>}
-            {needsYou(data) && <button className={data.state === 'done' && !human ? 'main' : ''} onClick={async () => { if (await act('finish')) close() }}><Icon name="once" />Mark as finished</button>}
+            {!stopped && !human && <button className={(needsYou(data) || silent(data)) && !canChange ? 'main' : ''} onClick={takeOver}><Icon name="send" />Reply to the customer</button>}
+            {(needsYou(data) || silent(data)) && <button className={data.state === 'done' && !human ? 'main' : ''} onClick={async () => { if (await act('finish')) close() }}><Icon name="once" />Mark as finished</button>}
             {data.desk_reason === 'no_reply' && !data.called && !human && <button onClick={() => act('call')}><Icon name="phone" />Let the agent call</button>}
             {human && !stopped && <button onClick={() => act('handback')}>Hand back to the agent</button>}
           </div>
@@ -276,12 +279,12 @@ function BothSides({ data }: { data: Detail }) {
 
 /** Asked, said yes, saved: how far this order got, and where it is stuck. */
 function Path({ data }: { data: Detail }) {
-  const stuck = needsYou(data) && data.desk_reason
+  const stuck = (needsYou(data) || silent(data)) && data.desk_reason
   const parts: [boolean, string][] = [[true, 'Asked'], [data.steps.some(s => s.kind === 'understood' && s.data.yes), 'Said yes'],
     [data.writes.some(w => w.status === 'confirmed' && w.action !== 'opt-out'), data.outcome === 'reattempt' ? 'Booked' : 'Saved']]
   const reached = parts.filter(([done]) => done).length
   const line = parts.map(([done, name]) => <li key={name} className={done ? 'done' : ''}><i>{done && <Tick />}</i>{name}</li>)
-  if (stuck) line.splice(reached, 0, <li key="stuck" className="problem"><i>!</i>Needs you</li>)
+  if (stuck) line.splice(reached, 0, <li key="stuck" className="problem"><i>!</i>{silent(data) ? 'No answer' : 'Needs you'}</li>)
   return <ol className="path">{line}</ol>
 }
 
@@ -358,6 +361,13 @@ function Courier({ tms, data }: { tms: Tms | null; data: Detail }) {
   )
 }
 
+/** What this brand allows (brands.toml), in one line. */
+const ACTIONS = { reattempt: 'new deliveries', address_update: 'address changes', prepaid: 'online payment', rto: 'returns' }
+function brandRules(rules: Rules) {
+  const team = Object.entries(ACTIONS).filter(([code]) => !rules.actions.includes(code)).map(([, name]) => name)
+  return `${rules.tone === 'formal' ? 'formal' : 'warm'} tone. ${team.length ? `Your team decides about ${team.join(' and ')}.` : 'The agent may settle everything.'}${rules.calls ? '' : ' No phone calls.'}`
+}
+
 function Summary({ data, tms }: { data: Detail; tms: Tms | null }) {
   const [copied, setCopied] = useState(false)
   const lines = data.steps.map(s => ({ s, d: describe(s) })).filter(x => x.d && x.s.kind !== 'said')
@@ -371,6 +381,7 @@ function Summary({ data, tms }: { data: Detail; tms: Tms | null }) {
   ].filter((l, i, all) => l || all[i - 1]).join('\n')
   return (
     <>
+      <p className="small"><b>Rules of {data.brand}:</b> {brandRules(data.rules)}</p>
       <pre tabIndex={0}>{note}</pre>
       <button onClick={() => { void navigator.clipboard.writeText(note).then(() => setCopied(true)) }}>{copied ? 'Copied' : 'Copy summary'}</button>
     </>

@@ -75,7 +75,7 @@ export function Today() {
   const [metrics, setMetrics] = useState<Metrics | null>(null)
   useEffect(() => { if (!sample) call<Metrics>('/metrics').then(setMetrics, () => {}) }, [])
   if (!data) return <p className="empty">{error || 'Counting…'}</p>
-  const { cities } = data, bad = cities.filter(misses), need = cities.reduce((n, c) => n + c.need, 0), answers = total(cities)
+  const { cities } = data, bad = cities.filter(misses), need = cities.reduce((n, c) => n + c.need, 0), silent = cities.reduce((n, c) => n + c.silent, 0), answers = total(cities)
   const headline = bad.length ? `${bad.length} of ${cities.length} cities need you` : need ? `${number(need)} ${need === 1 ? 'order needs' : 'orders need'} you` : paused ? 'The agent is paused' : 'Nothing needs you right now'
   const list: [string, string, string, string][] = sample ? bad.map(c => [c.name, c.name, trouble(c), cityLink(c.name)])
     : waiting.map(w => [w.id, `${w.brand}, ${rupees(w.cod_amount)}`, `${reason(w)}, ${cityName(w.city)}`, `/console/${w.id}`])
@@ -89,6 +89,7 @@ export function Today() {
           {list.length ? <ol className="dofirst">{list.slice(0, 4).map(([key, title, detail, href], i) => <li key={key}><div><b>{title}</b><small>{detail}</small></div><a className={`button ${i ? '' : 'main'}`} href={href} aria-label={`Open ${title}`}>Open</a></li>)}</ol>
             : <p className="lead">{paused ? 'New messages wait for you, or for the end of the pause.' : 'The agent is handling every chat.'}</p>}
           {list.length > 4 && <a className="more-link" href={sample ? '/cities?sample' : '/console'}>See all {list.length}</a>}
+          {silent > 0 && <p className="small silent">{number(silent)} {silent === 1 ? 'customer' : 'customers'} did not answer our message and the reminder. <a href="/console?view=silent">Phone them when there is time</a></p>}
         </div>
         <div className="kept-side">
           <h2>Promises kept</h2>
@@ -97,7 +98,7 @@ export function Today() {
           {!sample && <dl><div><dt>Usual time to fix an order</dt><dd>{length(metrics?.minutes_to_resolve_median ?? null)}</dd></div><div><dt>Booked twice</dt><dd>{metrics?.double_bookings ?? 0}</dd></div></dl>}
         </div>
       </section>
-      <p className="under">{number(data.orders)} failed deliveries in {cities.length} {cities.length === 1 ? 'city' : 'cities'}.{data.demo_answers > 0 && ` ${data.demo_answers} ${data.demo_answers === 1 ? 'answer comes' : 'answers come'} from demo chats.`}<SeeSample /></p>
+      <p className="under">{number(data.orders)} failed deliveries in {cities.length} {cities.length === 1 ? 'city' : 'cities'}.{!sample && ' These are test orders from the courier’s sandbox. Nobody is behind most of them, so most messages stay without an answer.'}{data.demo_answers > 0 && ` ${data.demo_answers} ${data.demo_answers === 1 ? 'answer comes' : 'answers come'} from demo chats.`}<SeeSample /></p>
     </main>
   )
 }
@@ -187,7 +188,7 @@ export function CityPage({ name }: { name: string }) {
   const slot = weakest(c), bad = misses(c), best = SLOTS.filter(s => enough(c.slots[s]) && percent(c.slots[s]) >= 80).sort((a, b) => percent(c.slots[b]) - percent(c.slots[a]))[0], asked = total([c])[0]
   const advice: ReactNode = bad && best ? <p>{capital(best)}s work well in {c.name}: {c.slots[best][0] - c.slots[best][1]} of {c.slots[best][0]} came. When you change a booking, offer the {best}.</p>
     : bad ? <p>No time of the day works well in {c.name} yet. Please check with the courier.</p>
-    : c.need ? <p>{c.need === 1 ? 'One customer is' : `${c.need} customers are`} waiting for your team.</p> : <p>Nothing to do here. The agent is handling every chat.</p>
+    : c.need ? <p>{c.need === 1 ? 'One customer is' : `${c.need} customers are`} waiting for your team.</p> : <p>{c.silent > 0 ? `${c.silent} ${c.silent === 1 ? 'customer' : 'customers'} did not answer. Phone them when there is time.` : 'Nothing to do here. The agent is handling every chat.'}</p>
   return (
     <main className="citypage">
       <div className="cityhead" style={{ background: skyOf(c.pincode) }}>

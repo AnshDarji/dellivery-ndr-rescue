@@ -3,7 +3,9 @@
 Made by `eval/report.py` on 2026-12-23. Do not edit by hand.
 
 ## Sample chats: 300 of 300
-A chat passes only if the TMS ends up exactly right: the right write, once, with the right details, and nothing before a yes. 8% of TMS calls fail on purpose. After each address fix the chat goes on to book the delivery.
+A chat passes only if the TMS ends up exactly right: the right write, once, with the right details, and nothing before a yes. 8% of TMS calls fail on purpose.
+
+The address chats of the client end when the corrected address is saved, and we check exactly that. A corrected address alone brings no parcel, so our agent then asks for a day. We add two messages of our own to those chats and check that booking as well.
 
 **Limits:** the 300 chats reuse a small set of sentences and the rules were written after reading them. This shows that the flow works, not that we understand real customers.
 
@@ -50,6 +52,20 @@ Two AI writers who had seen neither our code nor our rules wrote 120 messages li
 | We wrote them ourselves after improving the agent | 66 of 105 | 89 |
 
 First tries can be repeated with the code of the commit in `eval/data/first_try.json`.
+
+## Cost per rescued order: ₹1.21, or ₹15 if only 35% answer
+Calculated from the 300 sample chats: 21 questions to the AI and 3.4 messages from us per customer who answers. The goal is ₹10.
+
+| Rupees per rescued order | 93% answer, as in the samples | 35% answer, as the desk reaches today |
+|---|---|---|
+| AI | under 1 paisa | under 1 paisa |
+| WhatsApp | ₹0.63 | ₹1.26 |
+| Calls | ₹0.57 | ₹14.16 |
+| **Together** | ₹1.21 | ₹15.42 |
+
+Prices: the AI at its list price (53 questions cost ₹1.58), a WhatsApp message in India [₹0.115](https://www.business-standard.com/world-news/whatsapp-business-pricing-changes-from-today-what-indian-firms-should-know-126100100165_1.html), an automatic call [₹5](https://help.delhivery.com/docs/smartndr), which is what Delhivery asks for one.
+
+**What this tells finance:** the calls cost 92% of it, not the AI. Without calls it is ₹1.26 even when only 35% answer. So a brand can switch calls off (`calls` in `brands.toml`). A return costs ₹150 to ₹200. **Limits:** real customers write more than these samples, and we send nothing by WhatsApp or phone yet. No rescue is counted for a call, although that is what calls are for. Server and staff are not included.
 
 ## Failing TMS: 100 customers, 30% of calls fail
 Half of the failures lose the answer after the write went through. The simple agent retries without an idempotency key.

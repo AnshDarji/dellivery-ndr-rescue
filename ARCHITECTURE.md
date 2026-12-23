@@ -105,7 +105,7 @@ One reminder after 30 minutes. An hour later the team gets the order, and the ag
 | Lease in the database | A queue | One system less. Handles thousands of chats, not millions |
 | Requests that wait in threads (up to 400) | Async code everywhere | Plain code that is easy to read and test. A waiting thread costs almost nothing at this size |
 | One process | Several | Customers and polling share one rate limit. More processes would need that limit in the database |
-| Polling every 5 minutes, webhook as a hint | Trusting the webhook | The TMS team says it drops events. Costs about 40 calls per sweep; 10 of 28 calls a minute stay free for customers |
+| Reading the feed every 5 minutes | The webhook | The TMS team says it drops events, so we would have to read the feed anyway. 5 minutes is well inside the goal of 30, and one way is simpler than two. A full read costs about 40 calls; 10 of 28 calls a minute stay free for customers |
 | Pages refresh every 4 seconds | Websockets | Much simpler; slightly slower |
 | STOP covers one shipment in the sandbox | The phone number | Test orders all share one phone. `OPTOUT_SCOPE=phone` is for a real rollout |
 

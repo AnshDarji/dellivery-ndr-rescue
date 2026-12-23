@@ -10,6 +10,8 @@ Measured on 21 Dec 2026 with `scripts/probe_tms.py` against our own sandbox tena
 | `GET /v1/shipments/{awb}` | `{awb, brand, status, payment_mode, cod_amount, address, next_attempt, opted_out, timeline:[{at, event, detail}], payment_link?}`; unknown AWB → `404 NOT_FOUND` |
 | `GET /v1/pincodes/{pin}` | `{pincode, valid, serviceable}` — e.g. `40002` → valid false; `999999` → valid true, serviceable false |
 
+**Which pincodes are served** (72 tried on 23 December): only those of the ten cities in the feed (first digits 110, 226, 302, 400, 411, 500, 560, 600, 641, 800), and there only the ones ending in 010 to 099. So `411021` works and the well-known `411001` or `110001` do not. Our own copy of the TMS refuses only `999999`.
+
 Shipment statuses seen: `NDR`, `REATTEMPT_SCHEDULED`, `RTO_CONFIRMED`. Payment mode after prepaid switch: `PREPAID_PENDING`.
 Timeline events seen: `DELIVERY_FAILED`, `REATTEMPT_SCHEDULED`, `ADDRESS_UPDATED`, `PAYMENT_LINK_SENT` (detail = link), `RTO_CONFIRMED`, `CUSTOMER_OPTED_OUT`.
 

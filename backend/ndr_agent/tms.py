@@ -126,9 +126,6 @@ class TmsClient:
         body = {"reason_code": reason_code, "language": language, "customer_name": "Test Customer"}
         return self._call("POST", "/v1/sandbox/ndr", json=body)
 
-    def register_webhook(self, url: str) -> None:
-        self._call("POST", "/v1/webhooks", json={"url": url})
-
     def list_ndrs(self, status: str = "open", per_page: int = 50):
         page = 1
         while page:

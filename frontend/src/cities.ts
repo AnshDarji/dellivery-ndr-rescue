@@ -5,7 +5,7 @@ export type Slot = typeof SLOTS[number]
 /** How many customers answered after the promised time, and how many of them did not get the parcel. */
 export type Answers = [asked: number, missed: number]
 export interface CityStat {
-  name: string; pincode: string | null; orders: number; second: number; need: number; rescued: number; broken: number
+  name: string; pincode: string | null; orders: number; second: number; need: number; silent: number; rescued: number; broken: number
   reasons: Record<string, number>; slots: Record<Slot, Answers>
 }
 export interface Overview {
@@ -56,7 +56,7 @@ export function sampleWeek(): Overview {
       return [slot, [asked, hard ? Math.round(asked * HARD[name][1]) : Math.min(Math.floor(asked * .28), Math.round(asked * [.07, .13, .2][k] * (.5 + dice())))]]
     })) as Record<Slot, Answers>
     const all = SLOTS.reduce((n, s) => n + slots[s][0], 0), broken = SLOTS.reduce((n, s) => n + slots[s][1], 0), orders = Math.round(all * 1.6) + 1
-    return { name, pincode: `${pin}001`, orders, second: Math.round(orders * .3), need: broken, rescued: all - broken, broken, slots, reasons: Object.fromEntries(REASONS.map(([r, share]) => [r, Math.round(orders * share)])) }
+    return { name, pincode: `${pin}001`, orders, second: Math.round(orders * .3), need: broken, silent: 0, rescued: all - broken, broken, slots, reasons: Object.fromEntries(REASONS.map(([r, share]) => [r, Math.round(orders * share)])) }
   })
   const orders = cities.reduce((n, c) => n + c.orders, 0), [asked, missed] = total(cities)
   const share = asked / (orders * REASONS.reduce((n, [, part], i) => n + part * LED[i][0], 0))  // so that the river ends in the same totals

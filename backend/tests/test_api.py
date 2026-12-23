@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from ndr_agent import db
 from ndr_agent.api import create_app
 from ndr_agent.config import Settings
 from ndr_agent.service import Service
@@ -83,10 +84,10 @@ def test_conversation_view_explains_each_step_without_personal_data(desk):
     assert [e["event"] for e in desk.get(f"/api/conversations/{chat}/tms").json()["timeline"]] == ["DELIVERY_FAILED", "REATTEMPT_SCHEDULED"]
     public = desk.get(f"/api/chat/{chat}").json()
     assert (public["outcome"], public["slot"]) == ("reattempt", "morning") and len(public["steps"]) == len(kinds)
-    assert desk.get("/api/counts").json() == {"desk": 0, "active": 0, "done": 1, "tests": 0, "rupees_waiting": 0}
+    assert desk.get("/api/counts").json() == {"desk": 0, "silent": 0, "active": 0, "done": 1, "tests": 0, "rupees_waiting": 0}
     numbers = desk.get("/api/metrics").json()
     assert (numbers["contacted"], numbers["rescued"], numbers["double_bookings"]) == (1, 1, 0)
-    assert numbers["where"] == {"rescued": 1, "returned": 0, "waiting": 0, "stopped": 0, "desk": 0, "other": 0}
+    assert numbers["where"] == {"rescued": 1, "returned": 0, "waiting": 0, "stopped": 0, "desk": 0, "silent": 0, "other": 0}
     assert sum(c["chats"] for c in numbers["by_city"]) == 1 and len(numbers["days"]) == 7
     assert (numbers["days"][-1]["contacted"], numbers["days"][-1]["rescued"]) == (1, 1)
 
@@ -97,7 +98,7 @@ def test_every_chat_is_counted_in_exactly_one_place(desk):
         for text in texts:
             desk.post(f"/api/chat/{chat}", json={"text": text})
     numbers = desk.get("/api/metrics").json()
-    assert numbers["where"] == {"rescued": 2, "returned": 1, "waiting": 1, "stopped": 1, "desk": 1, "other": 0}
+    assert numbers["where"] == {"rescued": 2, "returned": 1, "waiting": 1, "stopped": 1, "desk": 1, "silent": 0, "other": 0}
     assert sum(numbers["where"].values()) == numbers["contacted"]
 
 
@@ -130,6 +131,31 @@ def test_chats_of_the_judges_have_their_own_list_and_today_and_orders_agree(desk
     assert (counts["desk"], counts["tests"]) == (1, 1) == (sum(c["need"] for c in desk.get("/api/overview").json()["cities"]), 1)
     assert (ids(state="desk"), ids(state="tests"), ids(state="")) == ([mine], [test], [mine])
     assert ids(search="AWB9") == [test]  # somebody who looks for their own order finds it
+
+
+def test_somebody_who_never_answered_is_not_the_same_as_somebody_who_waits(desk, app):
+    service = app.state.service
+    asks, silent = (desk.post("/api/demo/start", json={"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en"}).json()["chat"] for _ in range(2))
+    service.receive(asks, "HELP")
+    with service.session() as s:
+        row = s.get(db.ConversationRow, silent)
+        row.state, row.desk_reason = "handed_off", "no_reply"
+        s.commit()
+    ids = lambda state: [r["id"] for r in desk.get("/api/conversations", params={"state": state}).json()]  # noqa: E731
+    counts, overview, numbers = (desk.get(f"/api/{name}").json() for name in ("counts", "overview", "metrics"))
+    assert (ids("desk"), ids("silent")) == ([asks], [silent]) and (counts["desk"], counts["silent"]) == (1, 1)
+    assert [(c["need"], c["silent"]) for c in overview["cities"]] == [(1, 1)]
+    assert overview["flow"] == {"CUSTOMER_NOT_REACHABLE": {"desk": 1, "silent": 1}}
+    assert (numbers["contacted"], numbers["answered"], numbers["where"]["desk"], numbers["where"]["silent"]) == (2, 1, 1, 1)
+    assert numbers["by_reason"] == [{"name": "CUSTOMER_NOT_REACHABLE", "chats": 1, "rescued": 0}]  # of those who answered
+    desk.post(f"/api/conversations/{silent}/takeover")  # now a person has it
+    assert ids("silent") == [] and set(ids("desk")) == {asks, silent}
+
+
+def test_an_order_shows_the_rules_of_its_brand(desk):
+    chat = desk.post("/api/demo/start", json={"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en"}).json()["chat"]
+    rules = desk.get(f"/api/conversations/{chat}").json()["rules"]
+    assert rules["tone"] == "warm" and "rto" in rules["actions"] and rules["calls"] is True
 
 
 def test_a_link_checker_gets_an_answer_and_pages_travel_small(web):

@@ -60,6 +60,13 @@
     "right": 17,
     "total": 17
    }
+  },
+  "use": {
+   "chats": 300,
+   "answered": 279,
+   "messages": 961,
+   "rescued": 183,
+   "questions": 21
   }
  },
  "messages": {

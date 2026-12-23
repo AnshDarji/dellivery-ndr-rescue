@@ -2,6 +2,14 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — The rules said two pages, and ours had three
+We went through the official list line by line, with an outside AI as the judge.
+- **The discovery note may have two pages. Printed, ours had three.** It has two now, and a test counts.
+- **ARCHITECTURE.md said we use the webhook "as a hint". Nothing ever registered it.** The TMS team says it drops events, so we read the feed anyway, every 5 minutes. We took the unused code out.
+- **No document named the cost of a rescue.** Calculated with real prices it is ₹1.21 if customers answer as in the samples, and ₹15 if only 35% answer. The calls are 92% of that, not the AI.
+- **Results looked like a failure:** "7 of 52 rescued", when 40 of the 52 are test orders with nobody behind them. Silent customers have their own list and their own stream now, and "needs you" means that somebody waits.
+- While trying the new README tour we found that the real courier system refuses 411001, 110001 and 400001. Our own copy accepts them, so no test had shown it. The rule is in `tms-notes.md`.
+
 ## 23 Dec — "Yes, I will take it" sent the parcel back
 We gave an outside AI all our code and asked for 60 whole chats that break us. It named five it was sure about. 57 ended right on the first try, and three of its five were real bugs: a change of mind in Hindi letters, "UPI nahi chahiye" read as "I don't want it", and "address thappu" kept as part of the address.
 

@@ -25,12 +25,19 @@ def visits(events, chats) -> dict:
             "no_answer": sum(c.data.get("visit") == "asked" for c in chats)}
 
 
+def is_silent(c: db.ConversationRow) -> bool:
+    """No answer to the message, the reminder and the call. The team phones them, after everybody who is waiting for an answer."""
+    return c.state == "handed_off" and c.mode == "agent" and c.desk_reason == "no_reply"
+
+
 def place(c: db.ConversationRow) -> str:
     """Where one failed delivery is now. Each chat is in exactly one place, so the parts add up."""
     if is_rescued(c):  # first, so this part always equals the "rescued" count
         return "rescued"
     if c.state == "opted_out":
         return "stopped"
+    if is_silent(c):
+        return "silent"
     if c.state == "handed_off" or c.mode == "human":
         return "desk"
     if c.outcome == "rto":
@@ -66,7 +73,7 @@ def result(c: db.ConversationRow) -> str:
         return names[c.outcome]
     if c.state == "opted_out":
         return "stopped"
-    return "desk" if place(c) == "desk" else "waiting" if c.state == "active" else "other"
+    return place(c) if place(c) in ("desk", "silent") else "waiting" if c.state == "active" else "other"
 
 
 def overview(session, tenant_id: str) -> dict:
@@ -83,7 +90,7 @@ def overview(session, tenant_id: str) -> dict:
     hours = [0] * 24
     for ndr_id, city, pincode, why, attempt, at in orders:
         name = " ".join(city.split()).title() or NO_CITY
-        c = cities.setdefault(name, {"name": name, "pincodes": Counter(), "orders": 0, "second": 0, "need": 0, "rescued": 0, "broken": 0,
+        c = cities.setdefault(name, {"name": name, "pincodes": Counter(), "orders": 0, "second": 0, "need": 0, "silent": 0, "rescued": 0, "broken": 0,
                                      "reasons": Counter(), "slots": {slot: [0, 0] for slot in SLOTS}})
         c["orders"] += 1
         c["second"] += attempt > 1
@@ -95,7 +102,8 @@ def overview(session, tenant_id: str) -> dict:
     for chat in chats:
         c = by_id[chat.id] = home[chat.ndr_id]
         flow.setdefault(reason[chat.ndr_id], Counter())[result(chat)] += 1
-        c["need"] += chat.state == "handed_off" or chat.mode == "human" or chat.state == "done" and chat.desk_reason is not None or chat.desk_reason == "wish_after_stop"
+        c["silent"] += is_silent(chat)
+        c["need"] += not is_silent(chat) and (chat.state == "handed_off" or chat.mode == "human" or chat.state == "done" and chat.desk_reason is not None or chat.desk_reason == "wish_after_stop")
         if chat.outcome == "reattempt":  # each order once, by its latest answer
             visit = chat.data.get("visit")
             booked["came" if visit == "came" else "missed" if visit in ("nobody", "not_received") else "open"] += 1
@@ -130,24 +138,25 @@ def compute(session, now: dt.datetime) -> dict:
         answers = list(s.scalars(select(db.EventRow.data).join(db.ConversationRow, db.ConversationRow.id == db.EventRow.conversation_id).where(
             db.EventRow.kind == "visit", db.ConversationRow.channel != "eval")))
         writes = dict(s.execute(select(db.WriteRow.status, func.count()).group_by(db.WriteRow.status)).all())
+        wrote = set(s.scalars(select(db.MessageRow.conversation_id).where(db.MessageRow.sender == "customer").distinct()))
     chats = [c for c, _ in pairs]
+    heard = [pair for pair in pairs if pair[0].id in wrote]  # the agent can only rescue who answers
     rescued = [c for c in chats if is_rescued(c)]
     minutes = sorted((c.resolved_at - n.attempted_at).total_seconds() / 60 for c, n in pairs if c.resolved_at)
     fast = sum(within_30_min(c, n) for c, n in pairs)
     where = Counter(map(place, chats))
 
     def by(key):
-        total, saved = Counter(map(key, pairs)), Counter(key(p) for p in pairs if is_rescued(p[0]))
+        total, saved = Counter(map(key, heard)), Counter(key(p) for p in pairs if is_rescued(p[0]))
         return [{"name": name, "chats": n, "rescued": saved[name]} for name, n in total.most_common()]
 
     return {
-        "contacted": len(chats), "contacted_within_30_min": fast,
+        "contacted": len(chats), "contacted_within_30_min": fast, "answered": len(heard),
         "resolved": sum(c.resolved_at is not None for c in chats), "rescued": len(rescued),
         "rescued_percent": round(100 * len(rescued) / len(chats), 1) if chats else None,
         "minutes_to_resolve_median": round(median(minutes), 1) if minutes else None,
         "minutes_to_resolve_p90": round(minutes[int(0.9 * (len(minutes) - 1))], 1) if minutes else None,
         "opted_out": sum(c.state == "opted_out" for c in chats),
-        "with_desk": sum(c.state == "handed_off" or c.mode == "human" for c in chats),
         "nobody_came": sum(bool(c.data.get("nobody_came")) for c in chats),
         "visits": visits(answers, chats),
         "double_bookings": sum(n > 1 for n in bookings.values()),
@@ -156,7 +165,7 @@ def compute(session, now: dt.datetime) -> dict:
         "return_cost_avoided_at_most": len(rescued) * RUPEES_PER_RETURN,
         "writes": writes, "groups": groups,
         "by_reason": by(lambda p: p[1].reason_code), "by_language": by(lambda p: p[0].language), "by_city": by(lambda p: p[1].city),
-        "where": {name: where[name] for name in ("rescued", "returned", "waiting", "stopped", "desk", "other")},
+        "where": {name: where[name] for name in ("rescued", "returned", "waiting", "stopped", "desk", "silent", "other")},
         "days": last_days(pairs, now.astimezone(IST).date()),
         "outcomes": dict(Counter(c.outcome or "open" for c in chats)),
     }

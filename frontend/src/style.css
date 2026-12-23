@@ -435,6 +435,7 @@ td small { display: block; }
 .squares a:hover { box-shadow: 0 0 0 3px var(--gold); }
 .dofirst li { display: grid; grid-template-columns: 1fr auto; gap: 13px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); line-height: 1.35; }
 .dofirst li:first-child { border: 0; padding-top: 0; }
+.today .silent { margin: 14px 0 0; }
 .dofirst .button { min-height: 44px; padding: 8px 17px; font-size: 15px; }
 .more-link { display: inline-block; padding-top: 12px; }
 .citylist { padding-block: 6px 12px; }

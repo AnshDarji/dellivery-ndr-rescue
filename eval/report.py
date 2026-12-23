@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from ndr_agent import checker, lab  # noqa: E402
+from ndr_agent.address import holds_address  # noqa: E402
 from recorded import Recorded, SecondReader, read_alone  # noqa: E402
 from run_eval import run_chat  # noqa: E402
 from run_messages import is_right  # noqa: E402
@@ -28,18 +29,59 @@ def rows(name: str) -> list[dict]:
     return [json.loads(line) for line in (DATA / f"{name}.jsonl").open(encoding="utf-8")]
 
 
+class CountsQuestions(SecondReader):
+    """How often the AI would be asked. A text with an address never goes to it."""
+    asked = 0
+
+    def __call__(self, text, today, guess=True):
+        self.asked += not holds_address(text)
+        return super().__call__(text, today, guess)
+
+
 def chats(with_ai: bool) -> dict:
-    second = SecondReader(Recorded()) if with_ai else None
+    second = CountsQuestions(Recorded() if with_ai else None)
     groups = defaultdict(lambda: {"right": 0, "total": 0})
+    use = {"chats": 0, "answered": 0, "messages": 0, "rescued": 0}  # of the customers who answer
     for seed, row in enumerate(rows("sample_conversations")):
-        passed = not run_chat(row, 0.08, seed, second)[0]
+        problems, chat = run_chat(row, 0.08, seed, second)
+        passed, answers = not problems, bool(row["customer_turns"])
+        use["chats"] += 1
+        use["answered"] += answers
+        use["messages"] += answers * sum(who == "agent" for who, _ in chat.messages)
+        use["rescued"] += row["gold"]["action"] in ("reattempt", "address_update", "prepaid")
         for group in ("all", f"language:{row['language']}", f"outcome:{row['gold']['action']}"):
             groups[group]["total"] += 1
             groups[group]["right"] += passed
 
     def pick(kind):
         return {name.split(":")[1]: score for name, score in groups.items() if name.startswith(kind)}
-    return {"all": groups["all"], "by_language": pick("language:"), "by_outcome": pick("outcome:")}
+    return {"all": groups["all"], "by_language": pick("language:"), "by_outcome": pick("outcome:"), "use": use | {"questions": second.asked}}
+
+
+QUESTION, MESSAGE, CALL = 1.58 / 53, 0.115, 5.0  # rupees. 53 questions to the AI cost ₹1.58 at list prices; the other two are linked in the report
+
+
+def cost(use: dict, share: float) -> dict:
+    """Rupees per rescued order when this share of the customers answers. The others get a message, a reminder and one call."""
+    per_answer = {name: use[name] / use["answered"] for name in ("messages", "questions", "rescued")}
+    rescued, silent = share * per_answer["rescued"], 1 - share
+    parts = {"AI": share * per_answer["questions"] * QUESTION, "WhatsApp": (share * per_answer["messages"] + silent * 2) * MESSAGE, "Calls": silent * CALL}
+    return {name: amount / rescued for name, amount in (parts | {"Together": sum(parts.values())}).items()}
+
+
+def cost_table(use: dict) -> str:
+    share = use["answered"] / use["chats"]
+    samples, desk = cost(use, share), cost(use, 0.35)
+    rupees = lambda amount: f"₹{amount:.2f}" if amount >= 0.01 else "under 1 paisa"  # noqa: E731
+    lines = [f"| {'**Together**' if name == 'Together' else name} | {rupees(samples[name])} | {rupees(desk[name])} |" for name in samples]
+    return "\n".join([
+        f"## Cost per rescued order: ₹{samples['Together']:.2f}, or ₹{desk['Together']:.0f} if only 35% answer",
+        f"Calculated from the {use['chats']} sample chats: {use['questions']} questions to the AI and {use['messages'] / use['answered']:.1f} messages from us per customer who answers. The goal is ₹10.", "",
+        f"| Rupees per rescued order | {share:.0%} answer, as in the samples | 35% answer, as the desk reaches today |", "|---|---|---|", *lines, "",
+        "Prices: the AI at its list price (53 questions cost ₹1.58), a WhatsApp message in India [₹0.115](https://www.business-standard.com/world-news/whatsapp-business-pricing-changes-from-today-what-indian-firms-should-know-126100100165_1.html), "
+        "an automatic call [₹5](https://help.delhivery.com/docs/smartndr), which is what Delhivery asks for one.", "",
+        f"**What this tells finance:** the calls cost {desk['Calls'] / desk['Together']:.0%} of it, not the AI. Without calls it is ₹{desk['Together'] - desk['Calls']:.2f} even when only 35% answer. So a brand can switch calls off (`calls` in `brands.toml`). A return costs ₹150 to ₹200. "
+        "**Limits:** real customers write more than these samples, and we send nothing by WhatsApp or phone yet. No rescue is counted for a call, although that is what calls are for. Server and staff are not included."])
 
 
 def score(second: SecondReader, name: str) -> int:
@@ -88,7 +130,9 @@ if __name__ == "__main__":
 Made by `eval/report.py` on {report['made_on']}. Do not edit by hand.
 
 ## Sample chats: {sample['all']['right']} of {sample['all']['total']}
-A chat passes only if the TMS ends up exactly right: the right write, once, with the right details, and nothing before a yes. 8% of TMS calls fail on purpose. After each address fix the chat goes on to book the delivery.
+A chat passes only if the TMS ends up exactly right: the right write, once, with the right details, and nothing before a yes. 8% of TMS calls fail on purpose.
+
+The address chats of the client end when the corrected address is saved, and we check exactly that. A corrected address alone brings no parcel, so our agent then asks for a day. We add two messages of our own to those chats and check that booking as well.
 
 **Limits:** the 300 chats reuse a small set of sentences and the rules were written after reading them. This shows that the flow works, not that we understand real customers.
 
@@ -110,6 +154,8 @@ Two AI writers who had seen neither our code nor our rules wrote 120 messages li
 """ + "\n".join(f"| {f['who']} | {f['right']} of {f['of']}{' (with AI)' if f['ai'] else ''} | {now[name][0]} |" + (f" {now[name][1]} |" if ai else "") for name, f in first.items()) + f"""
 
 First tries can be repeated with the code of the commit in `eval/data/first_try.json`.
+
+{cost_table(sample['use'])}
 
 ## Failing TMS: 100 customers, 30% of calls fail
 Half of the failures lose the answer after the write went through. The simple agent retries without an idempotency key.

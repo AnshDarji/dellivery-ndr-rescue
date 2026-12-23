@@ -18,10 +18,10 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 
 from . import db, lab, metrics
-from .config import ROOT, Settings
+from .config import ROOT, Settings, brand_rules
 from .digipin import digipin
 from .messages import choices, phone_keys, team_replies
 from .privacy import HideNumbers
@@ -37,9 +37,11 @@ WAITING_ROOM = 400
 
 
 # Handed over by the agent, taken over by a person, or saved with a delivery still to be booked.
-NEEDS_TEAM = or_(db.ConversationRow.state == "handed_off", db.ConversationRow.mode == "human",
-                 (db.ConversationRow.state == "done") & db.ConversationRow.desk_reason.is_not(None),
-                 db.ConversationRow.desk_reason.is_not_distinct_from("wish_after_stop"))
+# No answer to the message, the reminder and the call: the team phones them, but whoever is waiting for an answer comes first.
+SILENT = and_(db.ConversationRow.state == "handed_off", db.ConversationRow.mode == "agent", db.ConversationRow.desk_reason.is_not_distinct_from("no_reply"))
+NEEDS_TEAM = and_(~SILENT, or_(db.ConversationRow.state == "handed_off", db.ConversationRow.mode == "human",
+                               (db.ConversationRow.state == "done") & db.ConversationRow.desk_reason.is_not(None),
+                               db.ConversationRow.desk_reason.is_not_distinct_from("wish_after_stop")))
 
 
 class StartEval(BaseModel):
@@ -279,8 +281,8 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             query = query.where(db.ConversationRow.channel == "eval")
         elif not search:  # chats through the judges' hooks have their own list, but a search finds them
             query = query.where(db.ConversationRow.channel != "eval")
-        if state == "desk":
-            query = query.where(NEEDS_TEAM)
+        if state in ("desk", "silent"):
+            query = query.where(NEEDS_TEAM if state == "desk" else SILENT)
         elif state in ("active", "done"):
             query = query.where(db.ConversationRow.state == state, ~NEEDS_TEAM)
         for column, value in ((db.NdrRow.reason_code, reason), (db.ConversationRow.language, language), (db.NdrRow.brand, brand)):
@@ -293,21 +295,22 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             query = query.where(or_(*(column.icontains(words, autoescape=True) for column in (db.NdrRow.awb, db.NdrRow.city, db.NdrRow.brand, db.NdrRow.pincode))))
         with service.session() as s:
             newest = query.order_by(db.ConversationRow.updated_at.desc())
-            rows = s.execute(newest if state == "desk" else newest.limit(300)).all()  # the desk list is cut only after sorting
+            rows = s.execute(newest if state in ("desk", "silent") else newest.limit(300)).all()  # these two are cut only after sorting
         result = [_summary(c, n, service.now()) for c, n in rows]
-        return sorted(result, key=lambda r: (r["desk_reason"] != "promise_broken", -r["at_risk"]))[:300] if state == "desk" else result
+        return sorted(result, key=lambda r: (r["desk_reason"] != "promise_broken", -r["at_risk"]))[:300] if state in ("desk", "silent") else result
 
     @app.get("/api/counts", dependencies=[Depends(desk)])
     def counts():
         """How many chats each console view holds, and the order value waiting for the desk."""
         with service.session() as s:
-            rows = s.execute(select(db.ConversationRow.state, NEEDS_TEAM, db.NdrRow.cod_amount).join(
+            rows = s.execute(select(db.ConversationRow.state, NEEDS_TEAM, SILENT, db.NdrRow.cod_amount).join(
                 db.NdrRow, (db.NdrRow.tenant_id == db.ConversationRow.tenant_id) & (db.NdrRow.ndr_id == db.ConversationRow.ndr_id))
                 .where(db.ConversationRow.channel != "eval")).all()
             tests = s.scalar(select(func.count()).select_from(db.ConversationRow).where(db.ConversationRow.channel == "eval"))
-        waiting = [amount for _, needs_team, amount in rows if needs_team]
-        others = [state for state, needs_team, _ in rows if not needs_team]
-        return {"desk": len(waiting), "active": others.count("active"), "done": others.count("done"), "tests": tests, "rupees_waiting": sum(waiting)}
+        waiting = [amount for _, needs_team, _, amount in rows if needs_team]
+        others = [state for state, needs_team, _, _ in rows if not needs_team]
+        return {"desk": len(waiting), "silent": sum(silent for _, _, silent, _ in rows), "active": others.count("active"), "done": others.count("done"),
+                "tests": tests, "rupees_waiting": sum(waiting)}
 
     @app.get("/api/conversations/{conversation_id}", dependencies=[Depends(desk)])
     def conversation(conversation_id: str):
@@ -319,7 +322,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             writes = [{"key": w.key, "action": w.action, "status": w.status, "tries": w.tries} for w in s.scalars(
                 select(db.WriteRow).where(db.WriteRow.conversation_id == c.id).order_by(db.WriteRow.at))]
             return {**_summary(c, n, service.now()), "messages": _messages(s, c.id), "steps": _steps(s, c.id), "writes": writes,
-                    "replies": team_replies(c.language),
+                    "replies": team_replies(c.language), "rules": brand_rules(n.brand),
                     "booked": {"date": c.data["day"], "slot": c.data["slot"]} if c.outcome == "reattempt" else None}
 
     @app.get("/api/conversations/{conversation_id}/tms", dependencies=[Depends(desk)])
@@ -398,12 +401,6 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         return lab_result(round(body.failure_rate, 1))
 
     # --- other ---
-    @app.post("/api/webhooks/tms", dependencies=[Depends(Limit(120, 60))])
-    def webhook():
-        """The payload is not documented, so we only take it as a hint to read the feed now."""
-        worker.poll_now.set()
-        return {"ok": True}
-
     @app.api_route("/health", methods=["GET", "HEAD"])
     def health():
         with service.session() as s:

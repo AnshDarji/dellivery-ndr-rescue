@@ -16,14 +16,15 @@ When a cash-on-delivery order fails, this agent messages the customer in English
 | ![The same pages with 312 cities, sample numbers](docs/images/cities.jpg) | ![What happens when the courier system fails](docs/images/tests.jpg) |
 
 ## A two-minute tour
-Each chat is the live agent on a new test order.
+Each chat is the live agent on a new test order. Bonus items are marked with ★.
 1. **Break it.** On the first page, switch on "Break the courier system", start a chat, write "kal subah bhej do", then "haan". The courier system's answer gets lost twice, and its own record still shows one booking.
-2. **Say nothing.** Start again and press "Skip the wait" twice: first a reminder, then the phone rings. Press 1, then 1.
-3. **Complain.** Write "koi aaya hi nahi, main ghar pe tha". It books again, and the courier gets a note that nobody came.
-4. **Break a promise.** Book again with "tomorrow morning, call me before coming", then press "Jump ahead" and answer "Nobody came". Press "See it as the team": both sides are next to each other, and the rider's note holds the request.
-5. **See why.** "See every decision" shows what it understood and which rule decided.
-6. **Break the rule yourself.** On an order, press "Reply to the customer" and offer 10% off. It is not sent, and you get a sentence you may send, in the customer's language.
-7. **Be the desk.** "Today" shows every city, with the most urgent order on top. "See it with 312 cities" shows the same pages with invented numbers. "Results" has the Friday report.
+2. ★ **Say nothing.** Start again and press "Skip the wait" twice: first a reminder, then the phone rings. Press 1, then 1.
+3. ★ **Complain in Hindi or Tamil script.** Write "कोई आया ही नहीं, मैं घर पर था" or "யாரும் வரவில்லை". It answers in the same script and asks for a new day, and the courier gets a note that nobody came.
+4. ★ **Send a wrong pincode.** Choose "The delivery failed because: address problem" and write "Flat 12, Rose Street, near City Mall, 999999". It asks the courier system first and says that nobody delivers there. "411021" works.
+5. **Break a promise.** Book again with "tomorrow morning, call me before coming", then press "Jump ahead" and answer "Nobody came". Press "See it as the team": both sides are next to each other, and the rider's note holds the request.
+6. **See why.** "See every decision" shows what it understood and which rule decided.
+7. **Break the rule yourself.** On an order, press "Reply to the customer" (that also takes the chat over) and offer 10% off. It is not sent, and you get a sentence you may send, in the customer's language.
+8. **Be the desk.** "Today" has the most urgent order on top. "Results" has the Friday report. On an order, "Summary" shows the rules of its brand: for Lenskart Lite a person decides about returns. "See it with 312 cities" shows the same pages with invented numbers.
 
 ## Run it in one command
 ```bash
@@ -55,9 +56,10 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell in the region of
 | M5 Console: filters, chat, takeover, metrics | Done, with ready replies in the customer's language | `/today`, `/cities`, `/console` |
 | M6 Safety: masking, no promises, STOP | Done | `privacy.py`, `checker.py` |
 | G1 Eval on the 300 chats | Done | `docs/eval-report.md` |
-| G1 Cost per rescue | Done. One question to the AI costs about 3 paise at list prices (53 questions, ₹1.58) | `/results` |
-| G2 Settings per brand: tone, actions, languages, calls | Done | `brands.toml` |
-| Bonus: Hindi and Tamil script, pincode check | Done | |
+| G1 Cost per rescued order | Done. ₹1.21 with real WhatsApp and call prices if customers answer as in the 300 samples, ₹15 if only 35% answer; almost all of that is the phone calls. The AI is less than 1 paisa: the 300 chats need 21 questions at 3 paise. The live site shows what it really spent | [`docs/eval-report.md`](docs/eval-report.md), `/results` |
+| G2 Settings per brand: tone, actions, languages, calls | Done | `brands.toml`; on every order under "Summary" |
+| Bonus: Hindi and Tamil script | Done | Tour, step 3 |
+| Bonus: pincode check with the courier system | Done, before any address is saved | Tour, step 4; `engine.py`, `_continue_address` |
 | Bonus: call to customers who do not reply | Done in the browser: it rings, speaks and takes key presses. Not connected to a phone company | `Phone.tsx`, "Skip the wait" in the live chat |
 | Extra: one switch pauses the whole agent; STOP still works | Done | `/today`, `service.py`, `pause` |
 | Extra: the team cannot promise money either: "10% off" typed by a person is not sent | Done | Orders, "Reply to the customer"; `messages.py`, `promises_money` |

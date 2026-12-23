@@ -5,18 +5,18 @@ import { type Overview, sampleWeek } from './cities'
 
 interface Group { name: string; chats: number; rescued: number }
 interface Numbers {
-  contacted: number; contacted_within_30_min: number; resolved: number; rescued: number
+  contacted: number; contacted_within_30_min: number; answered: number; resolved: number; rescued: number
   minutes_to_resolve_median: number | null; minutes_to_resolve_p90: number | null; double_bookings: number
   rupees_per_rescue: number | null; nobody_came: number; return_cost_avoided_at_most: number; groups: Record<string, number>
-  by_reason: Group[]; by_language: Group[]; where: { desk: number }; visits: Overview['visits']
+  by_reason: Group[]; by_language: Group[]; where: { desk: number; silent: number }; visits: Overview['visits']
   days: { date: string; contacted: number; fast: number; rescued: number; minutes: number | null }[]
 }
 
 const number = (n: number) => n.toLocaleString('en-IN')
 const length = (m: number | null) => m === null ? 'none yet' : m < 1 ? '< 1 min' : m < 90 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`
 
-/** From the two counts, so it is rounded only once: 7 of 52 is 13%, not 13.5% and then 14%. */
-const share = (n: Numbers) => n.contacted ? Math.round(100 * n.rescued / n.contacted) : 0
+/** Of the customers who answered. From the two counts, so it is rounded only once. */
+const share = (n: Numbers) => n.answered ? Math.round(100 * n.rescued / n.answered) : 0
 const sample = new URLSearchParams(location.search).has('sample')
 
 export function Results() {
@@ -37,14 +37,14 @@ export function Results() {
   return (
     <main className="wrap">
       <SampleNote />
-      <div className="pagehead"><div><h1>{o.booked.missed ? `Of ${number(booked)} new deliveries, ${number(o.booked.missed)} never came` : n ? `${n.rescued} of ${n.contacted} failed deliveries rescued` : 'Results'}</h1>
-        <p className="lead">Read it from left to right. The wider the stream, the more orders.</p></div></div>
+      <div className="pagehead"><div><h1>{o.booked.missed ? `Of ${number(booked)} new deliveries, ${number(o.booked.missed)} never came` : n ? `${n.rescued} of ${n.answered} customers who answered were rescued` : 'Results'}</h1>
+        <p className="lead">Read it from left to right. The wider the stream, the more orders.{n && n.contacted > n.answered && ` ${number(n.contacted - n.answered)} have not answered: most of them are test orders from the courier’s sandbox, with nobody behind them.`}</p></div></div>
       <section className="box"><River flow={o.flow} booked={o.booked} /></section>
       <Waits waits={o.waits} />
       {n && <section className="box results">
         <dl className="figures">
-          <div><dt>contacted, {n.contacted_within_30_min} within 30 minutes</dt><dd>{number(n.contacted)}</dd></div><div><dt>resolved</dt><dd>{number(n.resolved)}</dd></div>
-          <div><dt>rescued, {n.rescued} of {n.contacted}</dt><dd>{share(n)}%</dd></div><div><dt>usual time to resolve, goal 2 hours</dt><dd>{length(n.minutes_to_resolve_median)}</dd></div>
+          <div><dt>contacted, {n.contacted_within_30_min} within 30 minutes</dt><dd>{number(n.contacted)}</dd></div><div><dt>answered</dt><dd>{number(n.answered)}</dd></div>
+          <div><dt>resolved</dt><dd>{number(n.resolved)}</dd></div><div><dt>rescued, of those who answered</dt><dd>{share(n)}%</dd></div><div><dt>usual time to resolve, goal 2 hours</dt><dd>{length(n.minutes_to_resolve_median)}</dd></div>
           <div><dt>booked twice</dt><dd>{n.double_bookings}</dd></div><div><dt>AI cost per rescue, limit ₹10</dt><dd>{n.rupees_per_rescue === null ? '–' : rupees(n.rupees_per_rescue)}</dd></div>
           <div><dt>return cost saved, at most</dt><dd>{rupees(n.return_cost_avoided_at_most)}</dd></div>
         </dl>
@@ -93,7 +93,7 @@ function FridayReport({ n }: { n: Numbers }) {
   const best = n.by_reason.filter(g => g.chats >= 5).sort((a, b) => b.rescued / b.chats - a.rescued / a.chats)[0]
   const text = [
     `Failed deliveries, up to ${today}`, '',
-    `${n.rescued} of ${n.contacted} rescued (${share(n)}%). Rescued means the customer agreed to a new delivery, a fixed address or online payment.`,
+    `${n.answered} of ${n.contacted} customers answered. ${n.rescued} of them were rescued (${share(n)}%). Rescued means the customer agreed to a new delivery, a fixed address or online payment.`,
     `${n.contacted_within_30_min} of ${n.contacted} customers messaged within 30 minutes.`,
     n.minutes_to_resolve_median === null ? '' : `Usual time to fix an order: ${length(n.minutes_to_resolve_median)}. Goal: under 2 hours.`,
     `Return cost saved, at most: ${rupees(n.return_cost_avoided_at_most)}.`,
@@ -101,7 +101,7 @@ function FridayReport({ n }: { n: Numbers }) {
     `Booked twice: ${n.double_bookings}.`,
     n.visits.came + n.visits.nobody + n.visits.not_received ? `We asked after the delivery: ${n.visits.came} came, ${n.visits.nobody + n.visits.not_received} did not.` : '',
     n.nobody_came ? `${n.nobody_came} ${n.nobody_came === 1 ? 'customer says' : 'customers say'} nobody came. Please ask the courier.` : '',
-    n.where.desk ? `${n.where.desk} waiting for our team.` : 'Nobody is waiting for our team.',
+    n.where.desk ? `${n.where.desk} waiting for our team.` : 'Nobody is waiting for our team.', n.where.silent ? `${n.where.silent} did not answer yet and get a call from the team.` : '',
     best?.rescued ? `Works best for: ${REASONS[best.name]?.toLowerCase() ?? best.name} (${best.rescued} of ${best.chats}).` : '',
   ].filter((line, i) => line || i === 1).join('\n')
   return (
@@ -115,7 +115,7 @@ function FridayReport({ n }: { n: Numbers }) {
 
 const Share = ({ part, all }: { part: number; all: number }) => <i className="share"><i style={{ width: `${100 * part / Math.max(all, 1)}%` }} /></i>
 
-const LED: [string, string][] = [['booked', 'New delivery booked'], ['online', 'Pays online'], ['address', 'Address fixed'], ['returned', 'Sent back'], ['desk', 'With your team'], ['waiting', 'Waiting for a reply'], ['stopped', 'Said STOP'], ['other', 'Closed without a booking']]
+const LED: [string, string][] = [['booked', 'New delivery booked'], ['online', 'Pays online'], ['address', 'Address fixed'], ['returned', 'Sent back'], ['desk', 'With your team'], ['silent', 'Did not answer'], ['waiting', 'Waiting for a reply'], ['stopped', 'Said STOP'], ['other', 'Closed without a booking']]
 interface Part { key: string; name: string; n: number }
 /** Stacks the parts of one column. Small ones keep enough room for their label. */
 function column(parts: Part[], top: number, unit: number) {
