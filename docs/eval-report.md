@@ -26,19 +26,19 @@ A chat passes only if the TMS ends up exactly right: the right write, once, with
 | redirect | 18 of 18 |
 | no_promise | 17 of 17 |
 
-## New, messy messages: 77 of 105
-Read by our rules and our own examples; the AI step is not measured yet. "Asked again" is safe. "Wrong" costs the customer an extra message, because nothing is saved without a yes.
+## New, messy messages: 97 of 105
+Read by our rules, then the AI for what they miss. "Asked again" is safe. "Wrong" costs the customer an extra message, because nothing is saved without a yes.
 
 **How fair is this?** We wrote these 105 messages after improving the agent and ran them once: 66 were right. The agent we had the day before got 37. After that first run we fixed a few day names and tuned the matcher on its own examples, so the score above is a little flattered. On the 291 messages we did study it gets 288, which says little.
 
 | | Right | Asked again | Wrong |
 |---|---|---|---|
-| all | 77 | 23 | 5 |
-| en | 18 | 9 | 3 |
-| hinglish | 20 | 8 | 2 |
-| hi | 17 | 3 | 0 |
-| ta | 13 | 2 | 0 |
-| tanglish | 9 | 1 | 0 |
+| all | 97 | 3 | 5 |
+| en | 27 | 1 | 2 |
+| hinglish | 27 | 2 | 1 |
+| hi | 18 | 0 | 2 |
+| ta | 15 | 0 | 0 |
+| tanglish | 10 | 0 | 0 |
 
 ## Failing TMS: 100 customers, 30% of calls fail
 Half of the failures lose the answer after the write went through. The simple agent retries without an idempotency key.

@@ -11,7 +11,7 @@ Half is the project: automated tests on our live link, 100 points plus up to 30 
 |---|---|---|
 | Discovery note (max 2 pages) | 10 | Done, two pages |
 | TMS integration | 15 | Done, run on the live sandbox |
-| Conversation agent, hidden chats | 20 | Rules, examples and AI step built; AI not yet run with real keys |
+| Conversation agent, hidden chats | 20 | Rules, AI and examples, 97 of 105 new messages |
 | Write-back and timeline | 15 | Done |
 | Ops console | 15 | Done |
 | Safety | 10 | Done |
@@ -32,7 +32,7 @@ Added in the day: nine wrong readings fixed (a denied cancel, OTPs, an empty "ok
 
 Left:
 1. Live link: **done on 23 December**, in Sydney. AWS does not allow CloudFront on this account until it is verified, so the server has its own certificate.
-2. **AI step with real keys**, scored on new messages (`eval/report.py --llm`).
+2. AI step with real keys: **done on 23 December**, 97 of 105 new messages.
 3. Sunday inside the window, testable from 24 December.
 4. A Hindi and a Tamil speaker reading the templates.
 5. `final-review` before submitting, and walkthrough practice.

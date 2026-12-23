@@ -7,6 +7,9 @@ What broke or surprised us, why, and what we changed. Newest first.
 
 **The wrong day.** Another AI reviewed our plan and gave a Tamil test sentence: "I can't come tomorrow, try the next day". We asked: "tomorrow evening?" The agent did not know the words "next day", skipped them and took the only day it knew. Nothing is saved without a yes, but a customer in a hurry says yes. It now counts from the day that was turned down, and asks when that is not clear (`test_next_day.py`).
 
+## 23 Dec — The AI said no 34 times
+The first run with real keys looked good, 86 of 105 messages right, until we read the log: Groq had refused 34 of 46 questions with a 429, because its free plan allows only a few a minute. Judges who play many chats at once would have met the same. Now the other company is asked when one gives no answer: 96 right in the same fast burst, 97 at a calm pace (`eval/report.py --llm`). With 77 right without any AI, a day when both are down is worse, not broken.
+
 ## 23 Dec — We stopped at "booked", and the pages stopped at seven cities
 **The promise.** The tools we read about stop at the new booking, or trust the courier's word that it arrived. So did ours. Now the agent asks once, after the promised time: did you get it? A "no" goes to the top of the desk's list, next to what we promised and what the courier's record says, and it no longer counts as a rescue. Our own numbers got worse and truer.
 

@@ -64,37 +64,37 @@
  },
  "messages": {
   "all": {
-   "right": 77,
-   "missed": 23,
+   "right": 97,
+   "missed": 3,
    "wrong": 5
   },
   "en": {
-   "right": 18,
-   "missed": 9,
-   "wrong": 3
-  },
-  "hinglish": {
-   "right": 20,
-   "missed": 8,
+   "right": 27,
+   "missed": 1,
    "wrong": 2
   },
+  "hinglish": {
+   "right": 27,
+   "missed": 2,
+   "wrong": 1
+  },
   "hi": {
-   "right": 17,
-   "missed": 3,
-   "wrong": 0
+   "right": 18,
+   "missed": 0,
+   "wrong": 2
   },
   "ta": {
-   "right": 13,
-   "missed": 2,
+   "right": 15,
+   "missed": 0,
    "wrong": 0
   },
   "tanglish": {
-   "right": 9,
-   "missed": 1,
+   "right": 10,
+   "missed": 0,
    "wrong": 0
   }
  },
- "reader": "our rules and our own examples; the AI step is not measured yet",
+ "reader": "our rules, then the AI for what they miss",
  "checker": {
   "depth": 3,
   "states": 11264,
