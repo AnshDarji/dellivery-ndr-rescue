@@ -22,7 +22,7 @@ class FakeTms:
         self.replies: dict[str, dict] = {}
         self.calls: deque[float] = deque()
         self.requests: list[tuple[str, str]] = []
-        self.script: list[str] = []  # force the next calls: "500", "500-applied", "timeout-applied", "ok"
+        self.script: list[str] = []  # force the next calls: "500", "500-applied", "timeout-applied", "empty", "empty-applied", "ok"
         self.unserviceable = {"999999"}
         self.transport = httpx.MockTransport(self.handle)
 
@@ -63,7 +63,11 @@ class FakeTms:
             fault = self.random.choice(["500", "500-applied"])
         if fault == "500":
             return _error(500, "INTERNAL")
+        if fault == "empty":
+            return httpx.Response(200, json={"ok": True})
         resp = self.route(req)
+        if fault == "empty-applied":
+            return httpx.Response(200, json={})
         if fault == "500-applied":
             return _error(500, "INTERNAL")
         if fault == "timeout-applied":

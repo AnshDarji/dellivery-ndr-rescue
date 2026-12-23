@@ -14,6 +14,7 @@ from .digipin import WRITTEN as DIGIPIN
 
 REATTEMPT, ADDRESS, PREPAID, RTO = "reattempt", "address_update", "prepaid", "rto"
 OPT_OUT, ABUSE, PRICE, HUMAN, WHO = "opt_out", "abuse", "price", "human", "who"
+CALL_FIRST, NEIGHBOUR, GUARD = "call_first", "neighbour", "guard"  # what the rider should know
 
 # \b is unreliable here: Hindi and Tamil vowel signs do not count as word characters.
 _L = r"[\w\u0900-\u0963\u0966-\u097f\u0b80-\u0bff]"  # without the Hindi full stop: "सुबह।" ends in सुबह
@@ -106,9 +107,11 @@ NOT_YET = _rx("not|never|haven't|havent|yet|when|kab|nahi|nahin|nhi|abhi tak|न
 
 # Is this message real? Fake "failed delivery" messages are a common fraud, so this deserves a straight answer.
 WHO_RX = _rx(
-    r"who (?:is this|are you|r u|r you)|scam|fraud|fake (?:message|msg|sms|link)|(?:is this|is it|are you)(?: message| msg)? (?:real|genuine|legit|really|actually|true|safe)"
+    r"how (?:do|can|will|would|should) i (?:know|trust|believe|be sure)|(?:why|can|should) (?:should )?i trust|(?:real|genuine|true|legit) (?:message|msg|sms)|otp|one time password"
+    r"|(?:asli|sach|genuine|real) (?:hai|message|msg|sms)|(?:kaise|kese|kyu|kyun) (?:maanu|manu|maan lu|bharosa|vishwas|yakeen|pata)|(?:असली|सच्चा) (?:है|मैसेज)|ओटीपी"
+    r"|who (?:is this|are you|r u|r you)|scam|fraud|fake (?:message|msg|sms|link)|(?:is this|is it|are you)(?: message| msg)? (?:real|genuine|legit|really|actually|true|safe)"
     r"|(?:how|where) (?:did you|did u|do you|you) (?:get|got|have) my (?:number|no|contact)|(?:aap|tum|ye|yeh) kaun|kaun (?:hai|ho|hain|bol)|dhokha|number (?:kahan|kaha|kidhar|kaise)"
-    "|(?:आप|तुम|ये|यह) कौन|कौन (?:हो|हैं|है|बोल)|धोखा|फ्रॉड|स्कैम|ठगी|नंबर (?:कहाँ|कहां|कैसे)", "யாரு(?!ம்)|யார் நீ|மோசடி|ஏமாற்று|நம்பர் எப்படி|yaaru(?!m)")
+    "|(?:आप|तुम|ये|यह) कौन|कौन (?:हो|हैं|है|बोल)|धोखा|फ्रॉड|स्कैम|ठगी|नंबर (?:कहाँ|कहां|कैसे)", "உண்மையான|உண்மையா|ஓடிபி|நம்புவது|யாரு(?!ம்)|யார் நீ|மோசடி|ஏமாற்று|நம்பர் எப்படி|yaaru(?!m)")
 # The courier wrote "customer not available", and the customer says nobody came.
 NOBODY_CAME = _rx(
     r"(?:no ?one|nobody) (?:has |ever |even )?(?:came|come|rang|called|visited|knocked|showed)|(?:never|didn't|did not|didnt) (?:even )?(?:came|come|called me|call me|ring|rang|visit|show up|showed up|knock)"
@@ -140,9 +143,29 @@ NOT_WANTED = _rx(
     r"|wapas (?:le|bhej|kar)\w*|vapas (?:le|bhej|kar)\w*|रद्द|कैंसल|कैंसिल|वापस|ले जाओ|गलती से ऑर्डर|जरूरत नहीं|नहीं (?:चाहिए|लेना)",
     "வேண்டாம்|திருப்பி|ரத்து|கேன்சல்|தேவையில்லை|தேவை இல்லை|எடுத்துட்டு போ|vendam|vendaam|venaam|venam|theva ?illa|thevai ?illa")
 CANCELS = _rx("cancel|return|wapas|vapas|रद्द|कैंसल|कैंसिल|वापस", "ரத்து|திருப்பி|கேன்சல்")
-KEEP_ORDER = _rx(
-    r"(?:don't|dont|do not|not|never) (?:cancel|return)|(?:cancel|return|wapas|vapas) (?:mat|nahi|na) \w+|(?:cancel|return|wapas|vapas) (?:mat|na)|(?:रद्द|कैंसल|वापस) मत"
-    "|cod nahi chahiye|cash on delivery nahi chahiye", "ரத்து செய்ய வேண்டாம்|திருப்பி அனுப்ப வேண்டாம்|கேன்சல் வேண்டாம்")
+KEEP_ORDER = _rx("cod nahi chahiye|cash on delivery nahi chahiye")
+# "I didn't cancel", "I never refused it", "cancel mat karo": the opposite of a cancel. Reading this wrong returns a parcel.
+NOT_CANCELLED = _rx(
+    r"(?:don't|dont|do not|not|never|didn't|didnt|haven't|havent) (?:ever |even |want to )?(?:cancel(?:led|ed)?|return(?:ed)?|refused?|reject(?:ed)?)"
+    r"|(?:cancel|return|wapas|vapas|refuse|reject|mana) (?:mat|nahi|nahin|nhi|na)(?: \w+)?|(?:रद्द|कैंसल|कैंसिल|वापस|मना|रिफ्यूज) (?:मत|नहीं)",
+    "ரத்து செய்ய(?: வேண்டாம்|வில்லை|ல)|திருப்பி அனுப்ப(?: வேண்டாம்|வில்லை|ல|ச் சொல்லவில்லை)|(?:கேன்சல்|ரிட்டர்ன்) (?:வேண்டாம்|பண்ணல|பண்ணவில்லை|செய்யவில்லை|பண்ண வேண்டாம்)|மறுக்க(?:வில்லை|ல)|(?:cancel|return) (?:pannala|pannave|panna ?(?:vendam|vendaam))")
+OTP_SENT = re.compile(r"(?:otp|one time password|ओटीपी|ஓடிபி)\W*(?:(?:is|hai|no|number|code|है)\W+)?\d[\d ]{2,7}\d?|(?<!\d)\d{4,8} (?:is |hai |ye |है |mera |मेरा |my |the )*(?:otp|ओटीपी|ஓடிபி)", re.I)
+# Only these three, and only as codes: the courier never gets the customer's own words, which could hold a name or a number.
+REQUESTS = {
+    CALL_FIRST: _rx(
+        r"(?:call|phone|ring|contact)(?: me| us)?(?: once| up)? (?:first|before|when you (?:reach|arrive|come|are)|on (?:arrival|reaching)|after reaching)|call \S+ before (?:coming|delivery|you come|reaching)"
+        r"|(?:aane|aney|ane|nikalne|delivery) (?:se|k|ke) (?:pehle|pahle|phle) (?:ek baar )?(?:call|phone|fon)(?: \w+)?|(?:pahunch|pohoch|pahuch)\w* (?:kar |ke |par )?(?:call|phone|fon)(?: \w+)?|(?:pehle|pahle) (?:call|phone|fon)(?: \w+)?"
+        r"|(?:आने|निकलने|डिलीवरी) से पहले (?:एक बार )?(?:कॉल|फोन)(?: \w+)?|पहुँ?ं?च ?कर (?:कॉल|फोन)(?: \w+)?|पहले (?:कॉल|फोन)(?: \w+)?",
+        "(?:வருவதற்கு|வரதுக்கு|வரும்) ?(?:முன்|முன்னாடி|முன்பு)[^ ]* (?:கால்|போன்|அழை)[^ ]*(?: பண்ணு[^ ]*)?|வந்ததும் (?:கால்|போன்)(?: பண்ணு[^ ]*)?"),
+    NEIGHBOUR: _rx(
+        r"(?:leave|give|drop|hand|keep|deliver)(?: it| this| the parcel| the order| parcel)?(?: over)? (?:with|to|at)(?: my| the| our)? (?:next door )?neighbou?r(?:s|'s)?"
+        r"|(?:padosi|pados|padosan|padoshi)(?: ke| ki| mein| me| wale)*(?: ghar)? ?(?:ko|ke paas|ke yahan|mein|me)? ?(?:de|chhod|chod|rakh|dedo)\w*(?: \w+)?|(?:पड़ोसी|पडोसी|पड़ोस|पडोस)(?: को| के पास| के यहाँ| में)? (?:दे|छोड़|छोड|रख)\S*(?: \S+)?",
+        "பக்கத்து வீட்ட[^ ]* (?:கொடு|குடு)[^ ]*|அண்டை வீட்ட[^ ]* (?:கொடு|குடு)[^ ]*"),
+    GUARD: _rx(
+        r"(?:leave|give|drop|hand|keep|deliver)(?: it| this| the parcel| the order| parcel)?(?: over)? (?:with|to|at)(?: my| the| our)? (?:security(?: guard| desk)?|guard|watchman)"
+        r"|(?:security|guard|watchman|chowkidar)(?: wale| guard)? (?:ko|ke paas|par|pe) (?:de|chhod|chod|rakh|dedo)\w*(?: \w+)?|(?:गार्ड|सिक्योरिटी|चौकीदार|वॉचमैन)(?: वाले)? (?:को|के पास|पर) (?:दे|छोड़|छोड|रख)\S*(?: \S+)?",
+        "(?:செக்யூரிட்டி|வாட்ச்மேன்|காவலாளி)[^ ]* (?:கொடு|குடு)[^ ]*"),
+}
 
 AWAY_RX = _rx(  # future only: "ghar pe nahi tha" (was not home) is just an apology
     r"(?:i'll|i will|i'm going to|we will|we'll) be (?:busy|out|away|travelling|traveling|at work|in office|at the office|in a meeting)|out of (?:town|station) (?:till|until|on|tomorrow)"
@@ -207,11 +230,19 @@ class Understanding:
     no: bool = False
     by: str = "rules"  # who read it: rules, examples or llm
     nobody_came: bool = False  # they say the courier never came or called
+    requests: list[str] = field(default_factory=list)  # what the rider should know, only as our own codes
+    sent_otp: bool = False  # they typed a one-time password. We never ask for one
 
 
 def understand(raw: str, today: dt.date) -> Understanding:
     text = clean(raw)
-    u = Understanding(yes=is_yes(text), no=bool(NEGATE_RX.search(text)))
+    requests = [code for code, rx in REQUESTS.items() if rx.search(text)]
+    for code in requests:  # read once, then out of the way: "yes, call me first" is a yes with a request
+        text = REQUESTS[code].sub(" ", text)
+    sent_otp, text = bool(OTP_SENT.search(text)), OTP_SENT.sub(" otp ", text)
+    denies = bool(NOT_CANCELLED.search(text))
+    text = re.sub(r"\s+", " ", text).strip()
+    u = Understanding(yes=is_yes(text), no=bool(NEGATE_RX.search(text)), requests=requests, sent_otp=sent_otp)
     u.nobody_came = bool(NOBODY_CAME.search(text))
     u.day, u.slot = find_day(YESTERDAY.sub("", text), today), find_slot(text)
     if is_opt_out(text):
@@ -239,7 +270,7 @@ def understand(raw: str, today: dt.date) -> Understanding:
     elif several or u.day and u.slot or ((u.day or u.slot) and (cue or words <= 2)):
         wants.add(REATTEMPT)
     text = NOT_ONLINE.sub(" ", text)  # "no online payment, I will pay cash" is about cash, not about the order
-    keep = KEEP_ORDER.search(text)
+    keep = denies or KEEP_ORDER.search(text)
     if not keep and NOT_ORDERED.search(text):
         wants.add(RTO)
         u.rto_reason = "customer says not ordered"
@@ -255,7 +286,7 @@ def understand(raw: str, today: dt.date) -> Understanding:
     needs_person = HUMAN_RX.search(text) or RECEIVED_RX.search(text) and not NOT_YET.search(text)
     who = WHO_RX.search(text)
     if not wants and not (needs_person or who) and (
-            away or u.nobody_came or ASKS_WHEN.search(text) or not u.no and WANT_RX.search(text)):
+            away or denies or u.requests or u.nobody_came or ASKS_WHEN.search(text) or not u.no and WANT_RX.search(text)):
         wants.add(REATTEMPT)
 
     if ALREADY_PAID.search(text):

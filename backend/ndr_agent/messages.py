@@ -45,6 +45,16 @@ _T = {
         "Hum Dellivery hain, aapke {brand} order ke courier. Hum is chat mein kabhi OTP, PIN ya card number nahi maangte.",
         "हम Dellivery हैं, आपके {brand} ऑर्डर के कूरियर। हम इस चैट में कभी OTP, PIN या कार्ड नंबर नहीं माँगते।",
         "நாங்கள் Dellivery, உங்கள் {brand} ஆர்டரின் கூரியர். இந்த சாட்டில் OTP, PIN அல்லது கார்டு எண்ணை ஒருபோதும் கேட்க மாட்டோம்."),
+    "who_we_are_amount": (
+        "This is Dellivery, the courier for your {brand} order. You can check it yourself: your order is for ₹{amount}. We never ask for an OTP, PIN or card number in this chat.",
+        "Hum Dellivery hain, aapke {brand} order ke courier. Aap khud dekh sakte hain: aapka order ₹{amount} ka hai. Hum is chat mein kabhi OTP, PIN ya card number nahi maangte.",
+        "हम Dellivery हैं, आपके {brand} ऑर्डर के कूरियर। आप खुद देख सकते हैं: आपका ऑर्डर ₹{amount} का है। हम इस चैट में कभी OTP, PIN या कार्ड नंबर नहीं माँगते।",
+        "நாங்கள் Dellivery, உங்கள் {brand} ஆர்டரின் கூரியர். நீங்களே சரிபார்க்கலாம்: உங்கள் ஆர்டர் ₹{amount}. இந்த சாட்டில் OTP, PIN அல்லது கார்டு எண்ணை ஒருபோதும் கேட்க மாட்டோம்."),
+    "no_otp": (
+        "Please don't share an OTP here or with a caller. We never ask for it, and we did not use it.",
+        "Please OTP yahan ya kisi caller ko mat dijiye. Hum OTP kabhi nahi maangte, aur humne ise use nahi kiya.",
+        "कृपया OTP यहाँ या किसी कॉल करने वाले को मत दीजिए। हम OTP कभी नहीं माँगते, और हमने इसका इस्तेमाल नहीं किया।",
+        "OTP-ஐ இங்கேயோ அழைப்பவரிடமோ பகிர வேண்டாம். நாங்கள் ஒருபோதும் OTP கேட்க மாட்டோம், இதைப் பயன்படுத்தவும் இல்லை."),
     "ask_day": (
         "Which day should we come? We can deliver up to {last}.",
         "Kis din aayein? Hum {last} tak deliver kar sakte hain.",
@@ -70,6 +80,11 @@ _T = {
         "{day} ko {slot} mein deliver karein? Confirm karne ke liye HAAN likhein.",
         "{day} को {slot} में डिलीवर करें? पक्का करने के लिए हाँ लिखें।",
         "{day} அன்று {slot} டெலிவரி செய்யட்டுமா? உறுதிப்படுத்த ஆம் என அனுப்புங்கள்."),
+    "confirm_reattempt_with": (
+        "Should we deliver on {day}, in the {slot}? We will tell the rider: {requests}. Reply YES to confirm.",
+        "{day} ko {slot} mein deliver karein? Hum rider ko batayenge: {requests}. Confirm karne ke liye HAAN likhein.",
+        "{day} को {slot} में डिलीवर करें? हम राइडर को बताएँगे: {requests}। पक्का करने के लिए हाँ लिखें।",
+        "{day} அன்று {slot} டெலிவரி செய்யட்டுமா? ரைடரிடம் சொல்வோம்: {requests}. உறுதிப்படுத்த ஆம் என அனுப்புங்கள்."),
     "done_reattempt": (
         "Done. Your delivery is booked for {day}, in the {slot}.",
         "Ho gaya. Aapki delivery {day} ko {slot} ke liye book hai.",
@@ -178,6 +193,23 @@ SLOT_NAMES = {
     "hi": {"morning": "सुबह", "afternoon": "दोपहर", "evening": "शाम"},
     "ta": {"morning": "காலை", "afternoon": "மதியம்", "evening": "மாலை"},
 }
+# What the customer wants the rider to know. The courier gets the English line, the customer their own language.
+REQUEST_NAMES = {
+    "en": {"call_first": "call before coming", "neighbour": "leave it with a neighbour", "guard": "give it to the security guard"},
+    "hinglish": {"call_first": "aane se pehle call karein", "neighbour": "padosi ko de dein", "guard": "security guard ko de dein"},
+    "hi": {"call_first": "आने से पहले कॉल करें", "neighbour": "पड़ोसी को दे दें", "guard": "सिक्योरिटी गार्ड को दे दें"},
+    "ta": {"call_first": "வருவதற்கு முன் அழைக்கவும்", "neighbour": "பக்கத்து வீட்டில் கொடுக்கவும்", "guard": "செக்யூரிட்டியிடம் கொடுக்கவும்"},
+}
+
+
+def courier_note(requests: list[str], nobody_came: bool) -> str:
+    """The note on a booking. Our own words only: a customer's words could hold a name, a number or an address."""
+    parts = ["customer says nobody came last time"] if nobody_came else []
+    if requests:
+        parts.append("Customer asks: " + ", ".join(REQUEST_NAMES["en"][code] for code in requests))
+    return ". ".join(parts) or "customer chat"
+
+
 _EN_MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 _DAY_NAMES = {
     "en": ("Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split(), _EN_MONTHS),
@@ -270,6 +302,10 @@ def render(name: str, language: str, tone: str = "warm", **values) -> str:
             values[key] = format_day(value, language)
     if values.get("slot"):
         values["slot"] = SLOT_NAMES[language][values["slot"]]
+    if "requests" in values:
+        values["requests"] = ", ".join(REQUEST_NAMES[language][code] for code in values["requests"])
+    if "amount" in values:
+        values["amount"] = f"{values['amount']:,.0f}"
     text = _T[name][LANGUAGES.index(language)]
     if tone == "formal" and name.startswith("open_") and language in FORMAL_GREETING:
         text = FORMAL_GREETING[language] + text.removeprefix("Hi, ")

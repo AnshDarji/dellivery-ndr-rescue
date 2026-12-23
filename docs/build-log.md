@@ -2,6 +2,19 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — "I didn't cancel the order" could send the parcel back
+Three reviewers read our build plan against the code. They found that two known bugs were worse than we thought. A customer writes "I didn't cancel the order". We read "cancel", asked "Should we send it back?", and a quick "yes" returned the parcel. And "my otp is 482913" was read as the pincode of the address.
+
+**What changed**
+- "I didn't cancel", "I never refused it" now mean: I still want it. In four languages, before the AI or the examples see the message.
+- A one-time password is never used for anything. The customer is told not to share it.
+- An "ok" from the courier system is no proof. Its answer, or the shipment itself, must show the change. Otherwise we say "not confirmed". We checked all five real answers on 23 December: each one shows its change.
+- "Call me before coming", "leave it with my neighbour", "give it to the guard" now reach the rider. The question repeats them before the yes. The courier gets our own fixed words, never the customer's, because those can hold a name or a phone number.
+- STOP in one chat now silences every other chat about the same order.
+- "Is this really from the shop?" gets an answer with something to check: the amount of the order.
+
+**Lesson:** a word that means "no" next to a word that means "return" needs its own test. The costly mistake is not the message we miss, it is the one we read the wrong way round.
+
 ## 23 Dec, night — One slow courier system could stop the whole site
 100 judge chats at once, all waiting for a courier system that says "try again in a minute": our site stopped answering everybody, even its own health check. The web framework lets only 40 requests wait at the same time. Now 400 may wait, and the health check answers in 0.01 seconds during the same test. A test keeps it that way.
 

@@ -28,7 +28,7 @@ from .clock import SystemClock
 from .config import Settings, brand_rules
 from .engine import ACTIVE, DONE, HANDED_OFF, OPTED_OUT, REMINDER_HOURS, Address, Agent, Conversation, Ndr
 from .fake_tms import FakeTms
-from .messages import render
+from .messages import courier_note, render
 from .privacy import fingerprint
 from .reader import Reader
 from .similar import Similar
@@ -110,14 +110,19 @@ class Service:
         """Store an NDR once. Returns the row and whether it is new."""
         with self.session() as s:
             row = s.get(db.NdrRow, (tenant_id, item["ndr_id"]))
-            if row:
-                return row, False
             customer, address = item.get("customer") or {}, item.get("address") or {}
+            pincode = str(address.get("pincode") or "")
+            pincode = pincode if len(pincode) == 6 and pincode.isdigit() else None
+            if row:
+                if pincode and not row.pincode:  # saved before we kept pincodes
+                    row.pincode = pincode
+                    s.commit()
+                return row, False
             phone = customer.get("phone") or ""
             by_phone = self.settings.optout_scope == "phone" and phone
             row = db.NdrRow(
                 tenant_id=tenant_id, ndr_id=item["ndr_id"], awb=item["awb"], brand=item["brand"],
-                reason_code=item["reason_code"], city=address.get("city") or "", language=customer.get("preferred_language"),
+                reason_code=item["reason_code"], city=address.get("city") or "", pincode=pincode, language=customer.get("preferred_language"),
                 attempt_no=item.get("attempt_no") or 1, cod_amount=item.get("cod_amount") or 0,
                 attempted_at=dt.datetime.fromisoformat(item["attempted_at"].replace("Z", "+00:00")),
                 contact=fingerprint(self.settings.secret_key, phone if by_phone else tenant_id + item["awb"]),
@@ -142,7 +147,7 @@ class Service:
     def start(self, row: db.NdrRow, channel: str, answers_get_lost: bool = False) -> tuple[str, list[str]]:
         conversation_id, trace = secrets.token_hex(16), []
         agent = self._agent(row, self._opted_out(row), conversation_id, trace)
-        c = agent.start(Ndr(row.ndr_id, row.awb, row.reason_code, row.brand, row.city, row.language, row.contact))
+        c = agent.start(Ndr(row.ndr_id, row.awb, row.reason_code, row.brand, row.city, row.language, row.contact, row.cod_amount))
         c.answers_get_lost = answers_get_lost
         with self.session() as s:
             now = self.now()
@@ -314,7 +319,9 @@ class Service:
             minutes = self.settings.handoff_after if c.reminded else self.settings.remind_after
             # Overdue at night: look again every few minutes until morning.
             return max(c.last_sent_at + dt.timedelta(minutes=minutes), self.now() + dt.timedelta(seconds=30))
-        if c.desk_reason == "opt_out_not_saved" or c.desk_reason == "write_outcome_unknown" and c.settle_tries < MAX_SETTLE_TRIES:
+        if c.desk_reason == "opt_out_not_saved":  # after 2 minutes, then 4, 8, and at most every hour
+            return self.now() + dt.timedelta(minutes=min(60, 2 ** c.settle_tries))
+        if c.desk_reason == "write_outcome_unknown" and c.settle_tries < MAX_SETTLE_TRIES:
             return self.now() + dt.timedelta(minutes=2)
         return None
 
@@ -414,7 +421,7 @@ class Service:
         def step(row, c, s):
             if not (row.mode == "human" or c.state == HANDED_OFF or c.state == DONE and c.desk_reason):
                 raise NotAllowed("The agent is still working on this order.")
-            if c.desk_reason == "write_outcome_unknown" and c.settle_tries < MAX_SETTLE_TRIES:
+            if row.mode != "human" and c.desk_reason == "write_outcome_unknown" and c.settle_tries < MAX_SETTLE_TRIES:
                 raise NotAllowed("We are still checking if the courier system saved this. Please wait a few minutes.")
             row.mode = "agent"
             if c.state != OPTED_OUT:  # a STOP stays a STOP
@@ -445,7 +452,8 @@ class Service:
             client = self.tms(row.tenant_id).with_log(lambda **w: self._log_write(row.id, trace, **w))
             old = {"old_day": c.day.isoformat(), "old_slot": c.slot}
             try:
-                client.reattempt(c.ndr.ndr_id, c.ndr.awb, date.isoformat(), slot, correction=n)
+                client.reattempt(c.ndr.ndr_id, c.ndr.awb, date.isoformat(), slot, correction=n,
+                                 note=courier_note(c.requests, c.nobody_came))
             except TmsError as e:
                 raise NotAllowed(f"The TMS did not confirm this ({e.code}). The old booking may still stand.") from e
             c.day, c.slot, c.state, c.desk_reason = date, slot, DONE, None

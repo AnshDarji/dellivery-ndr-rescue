@@ -162,10 +162,8 @@ class TmsClient:
     def update_address(self, ndr_id: str, awb: str, address: dict) -> dict:
         def applied(s):
             now = s.get("address") or {}
-            return all(now.get(k) == address[k] for k in ("line1", "landmark", "pincode"))
-        return self._write(ndr_id, awb, "address", address, applied,
-                           lambda s: any(k in (s.get("address") or {}) and s["address"][k] != address[k]
-                                         for k in ("line1", "landmark", "pincode")))
+            return all(_same(now.get(k), address[k]) for k in ("line1", "landmark", "pincode"))
+        return self._write(ndr_id, awb, "address", address, applied)
 
     def switch_to_prepaid(self, ndr_id: str, awb: str) -> dict:
         return self._write(ndr_id, awb, "payment-mode", {"mode": "prepaid"}, lambda s: bool(s.get("payment_link")))
@@ -194,13 +192,24 @@ class TmsClient:
             result = self._call("POST", f"/v1/shipments/{awb}/{action}", json=body, headers={"Idempotency-Key": key}, again=again)
         except TmsUnavailable:
             # A failed response does not prove a failed write, so look before reporting.
-            shipment = self.shipment(awb)
+            shipment = self._look(awb)
             if applied(shipment):
                 return shipment
             raise
-        if differs(result):  # a repeated key returns the first result, whatever we ask for now
-            raise TmsConflict("ALREADY_DONE_DIFFERENTLY")
-        return result
+        if applied(result):
+            return result
+        shipment = self._look(awb)  # "ok" is not proof: the reply or the shipment has to show the change
+        if applied(shipment):
+            return shipment
+        # A repeated key returns the first result, whatever we ask for now, so another booking may stand there.
+        raise TmsConflict("ALREADY_DONE_DIFFERENTLY") if differs(shipment) else TmsUnavailable("NOT_SHOWN")
+
+    def _look(self, awb: str) -> dict:
+        """The shipment after a write we are not sure about. If we cannot even look, the outcome stays unknown."""
+        try:
+            return self.shipment(awb)
+        except TmsError as e:
+            raise TmsUnavailable(e.code, e.status) from e
 
     def _call(self, method: str, path: str, again=lambda code: None, **kwargs) -> dict:
         waited, code, status = 0.0, "NO_RESPONSE", None
@@ -244,6 +253,11 @@ class TmsClient:
                 break
             again(code)
         raise TmsUnavailable(code, status)
+
+
+def _same(a, b) -> bool:
+    """The same text, whatever a system did to its spaces and capitals."""
+    return " ".join(str(a or "").split()).casefold() == " ".join(str(b or "").split()).casefold()
 
 
 def _other_booking(shipment: dict, date: str, slot: str) -> bool:

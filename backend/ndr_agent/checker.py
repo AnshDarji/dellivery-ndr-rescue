@@ -11,7 +11,7 @@ import json
 from .clock import IST, FakeClock
 from .engine import ACTIVE, OPTED_OUT, Agent, Ndr
 from .fake_tms import FakeTms
-from .messages import PROMISE_WORDS, render
+from .messages import PROMISE_WORDS, courier_note, render
 from .tms import TmsClient
 from .understand import understand
 
@@ -19,7 +19,7 @@ START = dt.datetime(2026, 12, 25, 10, 0, tzinfo=IST)  # a Friday: Sunday is insi
 ADDRESS_1, ADDRESS_2 = "Flat 302, Rose Villa, near SBI ATM, 411021", "Flat 9, Lake View, near City Mall, 411004"
 MESSAGES = ["yes", "no", "ok thanks", "tomorrow morning", "sunday evening", "today evening", "tomorrow", "evening",
             "I won't be home tomorrow", ADDRESS_1, ADDRESS_2, "Flat 302, Rose Villa, near SBI ATM, 41102", "411004",
-            "pay online", "cancel it", "I never ordered this", "give me a discount", "you idiots", "HELP", "STOP", "blah blah"]
+            "pay online", "cancel it", "I never ordered this", "give me a discount", "you idiots", "call me before coming", "yes, call me first", "I didn't cancel it", "my otp is 482913", "HELP", "STOP", "blah blah"]
 SILENCE = ["wait 31 min", "wait 61 min", "wait 14 hours"]
 FAILURES = {"": [], "tms down": ["500"] * 10, "answer lost": ["500-applied"] * 5}
 CONFIRMS = {"REATTEMPT_SCHEDULED": "confirm_reattempt", "ADDRESS_UPDATED": "confirm_address_update",
@@ -58,10 +58,13 @@ class Run:
                 continue
             a = self.shipment["address"]
             booked = self.shipment["next_attempt"] or {}
-            question = render(CONFIRMS[event], c.language, day=dt.date.fromisoformat(booked["date"]) if booked else None,
+            asked = {"requests": c.requests} if event == "REATTEMPT_SCHEDULED" and c.requests else {}
+            question = render(CONFIRMS[event] + "_with" * bool(asked), c.language, **asked, day=dt.date.fromisoformat(booked["date"]) if booked else None,
                               slot=booked.get("slot"), line1=a["line1"], landmark=a["landmark"], pincode=a["pincode"])
             if question not in shown or not understand(text, self.clock.now().date()).yes:
                 broken.append(f"{event} without a yes to exactly that question")
+            if event == "REATTEMPT_SCHEDULED" and self.fake.last_note != courier_note(c.requests, c.nobody_came):
+                broken.append("the courier got a note the customer did not see")
         if self.fake.events("AWB").count("REATTEMPT_SCHEDULED") > 1:
             broken.append("two bookings")
         if was_out and replies:

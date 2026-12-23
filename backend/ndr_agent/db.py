@@ -2,7 +2,7 @@
 
 import datetime as dt
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
@@ -40,6 +40,7 @@ class NdrRow(Base):
     brand: Mapped[str] = mapped_column(String(80))
     reason_code: Mapped[str] = mapped_column(String(40))
     city: Mapped[str] = mapped_column(String(80))
+    pincode: Mapped[str | None] = mapped_column(String(6))  # decides which town is drawn
     language: Mapped[str | None] = mapped_column(String(12))
     attempt_no: Mapped[int] = mapped_column(Integer)
     attempted_at: Mapped[dt.datetime]
@@ -126,8 +127,19 @@ class LlmCallRow(Base):
     at: Mapped[dt.datetime] = mapped_column(index=True)
 
 
+def _add_missing_columns(engine) -> None:
+    """create_all makes new tables but never touches old ones. New columns are always optional, so adding them is safe."""
+    for table in Base.metadata.sorted_tables:
+        have = {column["name"] for column in inspect(engine).get_columns(table.name)}
+        for column in table.columns:
+            if column.name not in have:
+                with engine.begin() as c:
+                    c.execute(text(f"alter table {table.name} add column {column.name} {column.type.compile(engine.dialect)}"))
+
+
 def connect(url: str):
     options = {"connect_args": {"timeout": 30}} if url.startswith("sqlite") else {"pool_pre_ping": True, "pool_size": 20, "max_overflow": 40}
     engine = create_engine(url, **options)
     Base.metadata.create_all(engine)
+    _add_missing_columns(engine)
     return sessionmaker(engine, expire_on_commit=False)
