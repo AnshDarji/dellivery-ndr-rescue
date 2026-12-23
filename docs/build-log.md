@@ -2,6 +2,15 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — "Yes, I will take it" sent the parcel back
+We gave an outside AI all our code and asked for 60 whole chats that break us. It named five it was sure about. 57 ended right on the first try, and three of its five were real bugs: a change of mind in Hindi letters, "UPI nahi chahiye" read as "I don't want it", and "address thappu" kept as part of the address.
+
+Then we read all 60 chats as the customer, also the 57 good ones. "No, I want the order" got the return question a second time. "Thanks bro" called a person. "Call before coming" was silently lost when the customer changed the time. So we wrote down 117 everyday answers to our own questions, each in five ways of writing, with what we must say next. Without the AI only 302 of 585 were right. "Online" was no answer to "pay online, or another day?".
+
+**The two worst ones we found while fixing the others.** To "Should we send this order back?", "yes, I will take it", "ok, I accept" and "yes, the parcel please" counted as a yes, and the parcel went back. That was older than today, and no test had asked for it. Now only plain words may stand next to a yes to a return. And "yes, and come tomorrow evening" after the address question booked the delivery and forgot the new address.
+
+**What we learned:** the right ending does not prove the right replies, and our own questions deserve more tests than strange messages do.
+
 ## 23 Dec — Always right, and it sounded like a wall
 We read ten ordinary chats as the customer. Nothing was booked wrongly, and still we would have been annoyed. "Hello" got "I can only help with your delivery" and no question. "How much do I have to pay?" was not answered, although we know the amount. "Next week" was off topic. "Where is my parcel?" after a booking went to a person. Somebody who said the address is right and then sent a landmark and a pincode was ignored three times. None of our 1,500 tests had noticed, because they only looked at what the courier system holds at the end.
 

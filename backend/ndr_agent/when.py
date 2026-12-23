@@ -12,9 +12,9 @@ from dataclasses import dataclass, field
 from .spelling import LETTER, rx
 
 SLOTS = {
-    "morning": rx("(?:before|by) (?:noon|12)|12 (?:baje )?se pehle|mornings?|subah|savere|sawere|first half|सुबह|सवेरे", "காலை|ka+lai|kaathala"),
-    "afternoon": rx("afternoons?|(?<!before )(?<!by )noon|after lunch|second half|dopahar|दोपहर", "மதிய|மத்திய|மத்யா|ma(?:dh|th|d)h?i?ya+n?[ao]?m"),
-    "evening": rx("evenings?|eve|tonight|night|shaam|raat|rat(?= ko)|शाम|रात", "மாலை|இரவு|சாய[ங்ந]+[கத]|ராத்திரி|நைட்|ma+lai|sa+y[ao]?n?(?:gal|dh?[ai]r|th[ai]r)|ra+thiri"),
+    "morning": rx("(?:before|by) (?:noon|12)|12 (?:baje )?se pehle|before lunch|lunch (?:se|ke) pehle|लंच से पहले|mornings?|subah|savere|sawere|first half|सुबह|सवेरे", "காலை|ka+lai|kaathala"),
+    "afternoon": rx("afternoons?|(?<!before )(?<!by )noon|after lunch|(?<!before )(?<!after )lunch(?! (?:se|ke) pehle)|लंच(?! से पहले)|second half|dopahar|दोपहर", "மதிய|மத்திய|மத்யா|ma(?:dh|th|d)h?i?ya+n?[ao]?m"),
+    "evening": rx("after (?:my )?(?:office|work|college|school|duty)|(?:office|duty|college) (?:ke|se) baad|(?:ऑफिस|दफ्तर) (?:के|से) बाद|evenings?|eve|tonight|night|shaam|raat|rat(?= ko)|शाम|रात", "(?:ஆபீஸ்|ஆபிஸ்|வேலை) முடி|office mudi|மாலை|இரவு|சாய[ங்ந]+[கத]|ராத்திரி|நைட்|ma+lai|sa+y[ao]?n?(?:gal|dh?[ai]r|th[ai]r)|ra+thiri"),
 }
 _NOW_IF = "bhej|bhejo|bhej do|bhejna|bhejiye|aao|aa jao|aaiye|le aao|de do|deliver"
 RELATIVE_DAYS = [  # longest first: "day after tomorrow" contains "tomorrow"

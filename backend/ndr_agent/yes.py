@@ -19,15 +19,22 @@ FILLER = YES_FILLER | set("bro yaar da pa thing sounds works for me book done ac
                           "would will be suits suit nice ye yeh yahi wahi यही वही mera meri sakte sakta hain ho beta uncle aunty didi baba looks look very much so the order parcel "
                           "dhanyavaad dhanyavad dhanyawad shukriya bahut बेटा दीदी अंकल मैडम करो भाई जी अच्छा बहुत शुक्रिया यह बुक "
                           "பண்ணலாம் செய்யலாம் pannalam pannungal பண்ணுங்கள் செய்யுங்கள் உள்ளது இந்த பண்ணுங்க பண்ணிடுங்க பா pannunga pannidunga nga".split())
+PLAIN = YES_FILLER | set("bro yaar da pa madam mam boss dear anna akka thambi beta uncle aunty didi baba accha acha achha ye yeh yahi wahi ho hain i agree same nga of course pannunga pannidunga "
+                         "भाई जी अच्छा यह यही वही बेटा दीदी अंकल मैडम பா அண்ணா சார் பண்ணுங்க பண்ணிடுங்க பண்ணுங்கள் செய்யுங்க செய்யுங்கள்".split())  # to a return, only these may stand next to a yes
 DELIVER = set("send deliver come bring kardo bhej bhejo bhejna bhejiye bhejiyega dijiye dena dedo aana aao aaiye aaiyega aa jao jana lana le laiye rahega cash ready dunga dungi de "
               "भेजो भेजिए भेजिये भेजना भेज दीजिए दे देना आना आओ आइए आइये ले लाना anuppungal anuppunga anupunga anuppalam vaanga varalam va kudunga kondu "
               "அனுப்பலாம் அனுப்புங்கள் அனுப்புங்க வாங்க வரலாம் கொண்டு குடுங்க கொடுங்க link".split())
-TAKE_BACK = set("cancel return back send take wapas le jao jaiye jaiyega bhej dijiye bhejo वापस रद्द कैंसल ले जाओ जाइए भेज दीजिए रिटर्न திருப்பி அனுப்புங்க எடுத்துக்கோங்க கேன்சல் ரிட்டர்ன் anuppunga eduthukonga".split())
 WHERE = set("address pata पता முகவரி சரிதான் number pincode landmark same".split())
 REATTEMPT, ADDRESS, PREPAID, RTO = "reattempt", "address_update", "prepaid", "rto"
-ALSO = {REATTEMPT: DELIVER, PREPAID: DELIVER | {"online", "pay"}, RTO: TAKE_BACK, ADDRESS: WHERE | DELIVER, None: DELIVER | WHERE | {"jao", "jaiye"}}
-BACK = rx("back|cancel|return|wapas|le (?:jao|jaiye|jaiyega)|वापस|रद्द|कैंसल|रिटर्न|ले (?:जाओ|जाइए)", "திருப்பி|கேன்சல்|ரிட்டர்ன்|எடுத்து|edu(?:th|tt)")
-SEND = rx("send|bhej\\w*|dijiye|(?:kar|bhej) do|भेज[^ ]*", "anup|அனுப்ப")  # to you, or back? Only a return cannot be undone, so there we ask again
+ALSO = {REATTEMPT: DELIVER, PREPAID: DELIVER | {"online", "pay"}, RTO: {"wapas", "वापस"}, ADDRESS: WHERE | DELIVER, None: DELIVER | WHERE | {"jao", "jaiye"}}
+# The whole message says "do it" to exactly our question: "bhej do" to a delivery, "cancel it" to a return.
+DO_IT = {
+    REATTEMPT: rx("(?:send|deliver|bring|book)(?: it| (?:the|my) (?:order|parcel))?|come|bhej (?:do|dijiye|dena|dijiyega)|bhejo|bhejiye|aa (?:jao|jaiye|jana)|aao|aaiye|le (?:aao|aana|aaiye)"
+                  "|भेज (?:दो|दीजिए|देना)|भेजो|भेजिए|आ (?:जाओ|जाइए|जाना)|आओ|आइए|ले (?:आओ|आना|आइए)|(?:kondu )?vaanga|anuppunga|(?:கொண்டு )?(?:வாங்க|வாருங்கள்)|அனுப்புங்க(?:ள்)?"),
+    PREPAID: rx("(?:send|share)(?: me)?(?: the| a)?(?: payment)? link|link (?:bhejo|bhej do|bhej dijiye|send karo|do)|लिंक (?:भेजो|भेज दो|भेज दीजिए|भेजिए)|link anuppunga|லிங்க் அனுப்புங்க(?:ள்)?"),
+    RTO: rx("(?:cancel|return)(?: it| this| (?:the|my|this) (?:order|parcel|delivery))?|take(?: it| this)? back(?: (?:the|my) (?:order|parcel))?|le (?:jao|jaiye|jaiyega)|रद्द|कैंसल|रिटर्न|ले (?:जाओ|जाइए)",
+            "(?:கேன்சல்|ரிட்டர்ன்|ரத்து|எடுத்துட்டு போ)[^ ]*"),  # not "send it back": to us, or to them again? That needs a yes in front
+}
 NOW_FINE = re.compile(r"\b(?:now|ab|abhi) (?=(?:it is |is |ye |yeh |sab |hai )*(?:correct|right|fine|ok|okay|good|perfect|sahi|theek))|(?:अब|अभी) (?=(?:ये |यह |सब )*(?:सही|ठीक))", re.I)
 
 FRIENDLY = re.compile("[\U0001F600-\U0001F601\U0001F603-\U0001F60E\U0001F617-\U0001F61D\U0001F638-\U0001F63D\U0001F642-\U0001F643\U0001F64B-\U0001F64C\U0001F64F\u2764\ufe0f\U0001F3FB-\U0001F3FF\U0001F44F]")  # says nothing by itself
@@ -44,15 +51,19 @@ def _words(text: str) -> list[str]:
 
 
 def is_yes(text: str, question: str | None = None) -> bool:
-    """Every word must be a yes-word or filler, so "yes but evening" never counts as a yes. Nor does "yes?"."""
+    """Every word must be a yes-word or filler, so "yes but evening" never counts as a yes. Nor does "yes?".
+
+    A return cannot be undone. "Yes, I will take it" and "yes, the parcel please" want the parcel, so there only plain words may stand next to a yes.
+    """
     text = NOW_FINE.sub("", usual(text))
     if "?" in text or IS_QUESTION.match(text) or JOKING.search(FRIENDLY.sub(" ", text)):
         return False
-    if question == RTO and SEND.search(text) and not BACK.search(text):
-        return False
+    if question in DO_IT and DO_IT[question].search(text):
+        return all(w in YES_WORDS or w in PLAIN or w in ALSO[question] for w in _words(DO_IT[question].sub(" ", text)))
     words = _words(text)
     clear = any(w in YES_WORDS for w in words) or YES_PHRASES.search(" ".join(words))
-    return bool(clear) and all(w in YES_WORDS or w in FILLER or w in ALSO[question] for w in words)
+    around = PLAIN if question == RTO else FILLER | ALSO[question]
+    return bool(clear) and all(w in YES_WORDS or w in around for w in words)
 
 
 def is_no(text: str) -> bool:
@@ -68,15 +79,17 @@ def begins_with_yes(text: str) -> bool:
 
 
 BUT = rx("but|instead|actually|wait|change|except|unless|if|later|first|only|before|hold on|lekin|magar|par|ruko|ruk|baad|pehle|agar|now|right now"
-         "|लेकिन|मगर|पर|रुको|रुकिए|अगर|बाद में|पहले", "ஆனா|பிறகு|முதல்ல|இரு|மாற்ற")
+         "|लेकिन|मगर|पर|रुको|रुकिए|अगर|बाद में|पहले|(?:seri|aama|sari) aana", "ஆனா|பிறகு|முதல்ல|இரு|மாற்ற")
 
 
 def agrees(text: str, u, question: str, day, slot) -> bool:
     """A yes that repeats the question: "Yes, please send it back", "Haan, link bhej dijiye".
 
     It counts only if it begins with a yes, says nothing else, and names no other day, time or address.
+    "Yes, and come tomorrow" to an address: the address is agreed, and the day is what we ask about next.
     """
     text = usual(clean(text))
-    return bool(begins_with_yes(text) and u.intent == question and (not u.no or question == RTO) and not u.address
-                and "?" not in text and not BUT.search(text) and not JOKING.search(FRIENDLY.sub(" ", text))
-                and u.day in (None, day) and u.slot in (None, slot))
+    repeats = u.intent == question and u.day in (None, day) and u.slot in (None, slot)
+    goes_on = question == ADDRESS and u.intent == REATTEMPT and (u.day or u.slot)
+    return bool(begins_with_yes(text) and (repeats or goes_on) and (not u.no or question == RTO) and not u.address
+                and "?" not in text and not BUT.search(text) and not JOKING.search(FRIENDLY.sub(" ", text)))

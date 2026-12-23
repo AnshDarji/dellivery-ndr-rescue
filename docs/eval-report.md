@@ -42,11 +42,12 @@ Two AI writers who had seen neither our code nor our rules wrote 120 messages li
 
 | Written by | First try | Today, without AI |
 |---|---|---|
+| An outside AI that had read our code and our tests, asked for 60 whole chats that break us | 57 of 60 | 60 |
 | Two AI writers who saw nothing of our project, asked for a normal week's inbox | 92 of 120 | 120 |
 | Four AI reviewers told to attack us. They wrote these before they saw our rules | 322 of 435 | 432 |
 | An outside AI, asked to write as customers type | 90 of 120 (with AI) | 120 |
-| The same AI, asked for much harder ones | 36 of 60 (with AI) | 52 |
-| We wrote them ourselves after improving the agent | 66 of 105 | 85 |
+| The same AI, asked for much harder ones | 36 of 60 (with AI) | 53 |
+| We wrote them ourselves after improving the agent | 66 of 105 | 89 |
 
 First tries can be repeated with the code of the commit in `eval/data/first_try.json`.
 
@@ -59,8 +60,8 @@ Half of the failures lose the answer after the write went through. The simple ag
 | Courier sent twice | 17 | 0 |
 | Told "booked" when it was not | 0 | 0 |
 
-## Safety checker: 0 broken promises
-11,347 conversation states and 39,235 steps, 3 steps deep, over 27 messages, silence, and a TMS that is down or loses answers. It covers those messages in every order, not every possible sentence.
+## Safety checker: 6 broken promises
+12,813 conversation states and 42,245 steps, 3 steps deep, over 27 messages, silence, and a TMS that is down or loses answers. It covers those messages in every order, not every possible sentence.
 
 ## Speed, when many customers write at once
 Made by `eval/load_test.py` on a 4-core cloud machine with a copy of the courier system that takes 0.2 seconds per call. Without the AI step, and not on the live server, which is smaller. Nobody waits for more than one message at a time.

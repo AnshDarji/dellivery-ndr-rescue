@@ -50,7 +50,7 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell in the region of
 |---|---|---|
 | M1 Discovery note | Done | `docs/discovery.md` |
 | M2 TMS client: retries, rate limit, pagination, no double booking | Done | `tms.py`, `tests/test_tms.py` |
-| M3 Conversation: 5 failure reasons, 4 languages, confirm, one reminder | Done, 351 whole chats as tests | `engine.py`, `messages.py` |
+| M3 Conversation: 5 failure reasons, 4 languages, confirm, one reminder | Done, 411 whole chats and 585 single answers as tests | `engine.py`, `messages.py` |
 | M4 Write-back and timeline | Done | Console, "History" and "Courier" |
 | M5 Console: filters, chat, takeover, metrics | Done, with ready replies in the customer's language | `/today`, `/cities`, `/console` |
 | M6 Safety: masking, no promises, STOP | Done | `privacy.py`, `checker.py` |
@@ -74,12 +74,14 @@ Numbers and their limits are in [`docs/eval-report.md`](docs/eval-report.md), ma
 - **With 30% of TMS calls failing, a simple agent sent the courier twice for 17 of 100 customers. Ours: 0.** Try it on the Tests page (`/proof`).
 - 300 of 300 sample chats end correctly. They reuse a few sentences and we built our rules from them, so this proves the flow, not our understanding of real people.
 - **120 new messages by writers who had never seen our work, run once: 92 right with our rules alone**, 9 asked again, 19 wrong. The version of the same morning got 76. We fixed the causes, and now all 120 are right, which only shows that the fixes work.
+- **60 whole chats by an outside AI that had read our code and was told to break us: 57 ended right on the first try**, with our rules alone. The three causes are fixed (`eval/whole_chats.py`).
+- 585 everyday answers to our own questions, such as "later", "kitne baje?" or "I will pay cash", in five ways of writing: 302 got the right next sentence without the AI, now all do (`tests/test_answers.py`). We wrote these ourselves.
 - We killed our own server three times during 60 chats: 60 ended with the right booking, nobody was booked twice (`eval/crash_test.py`).
 - Four AI reviewers attacked a frozen copy with 435 messages: 322 were read right, and 30 of the misses were harmful (silence or a return nobody asked for, or a STOP not heard). Each kind became a test, and none is left (`tests/test_reviewers.py`). All sets and first tries are in the report.
 - 29 trick messages in four languages, each at three moments of a chat: nothing saved, promised or told. Even an AI that is fooled completely cannot book, change or promise anything; the most it could do is stop our messages to that same customer (`tests/test_attacks.py`).
 - With 100 customers at once, 95% of answers came within 3 seconds, on our test machine without the AI step (`eval/load_test.py`).
-- 32,000 random chats: no crash, nothing saved without a yes. A short version runs with every change (`tests/test_never_stuck.py`).
-- A checker visits 11,347 conversation states and finds no broken safety rule.
+- 32,000 random chats: no crash, nothing saved without a yes (`RANDOM_CHATS=4000 pytest tests/test_never_stuck.py`). A short version runs with every change.
+- A checker visits 12,813 conversation states and finds no broken safety rule.
 
 ## Test hooks for the judges
 On when `EVAL_HOOKS_ENABLED=true`. Paths and shapes are exactly as in the brief.
@@ -91,7 +93,7 @@ curl -X POST $URL/api/eval/conversations/$ID/messages -H 'Content-Type: applicat
 ## AI usage log
 | Where | How AI was used | How it was checked |
 |---|---|---|
-| Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 1,600+ automatic tests, 37 planted bugs the tests must catch, runs on the real sandbox |
+| Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 2,300+ automatic tests, 41 planted bugs the tests must catch, runs on the real sandbox |
 | Reply templates | Drafted with Claude in four languages, then reviewed line by line by Gemini: 70 sentences changed | Same fields in every language, no promise words. No native Hindi or Tamil speaker has checked them yet |
 | Inside the product | Reads messages the rules do not understand, and picks from a fixed list | Sees masked text only; cannot say yes for a customer; the confirmation question catches misreadings |
 | Not used on purpose | Writing to customers, working out dates, deciding what is a yes, writing to the TMS | These must be right every time, so plain code does them |

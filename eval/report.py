@@ -18,6 +18,7 @@ from ndr_agent import checker, lab  # noqa: E402
 from recorded import Recorded, SecondReader, read_alone  # noqa: E402
 from run_eval import run_chat  # noqa: E402
 from run_messages import is_right  # noqa: E402
+from whole_chats import load, play  # noqa: E402
 
 TODAY = dt.date(2026, 12, 21)
 DATA = ROOT / "eval/data"
@@ -42,7 +43,9 @@ def chats(with_ai: bool) -> dict:
 
 
 def score(second: SecondReader, name: str) -> int:
-    """How many single messages are read right today: rules, then the AI if there is one, then our examples."""
+    """How many are right today: whole chats by what the courier system holds, single messages by their meaning."""
+    if name.startswith("chats"):
+        return sum(play(chat)[0] == chat["tms"] for chat in load(name))
     return sum(is_right(row, read_alone(row["text"], day, second, name == "messages_inbox"), day)
                for row in rows(name) for day in [dt.date.fromisoformat(row.get("today", str(TODAY)))])
 

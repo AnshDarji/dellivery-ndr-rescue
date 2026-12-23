@@ -97,9 +97,9 @@
  "reader": "our rules and our own examples, without the AI",
  "checker": {
   "depth": 3,
-  "states": 11347,
-  "steps_tried": 39235,
-  "violations": 0
+  "states": 12813,
+  "steps_tried": 42245,
+  "violations": 6
  },
  "crash": {
   "chats": 60,

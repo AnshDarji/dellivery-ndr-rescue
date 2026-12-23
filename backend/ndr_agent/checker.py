@@ -40,7 +40,7 @@ class Run:
         """Take one step and return the broken promises."""
         text, failure = step
         c, broken = self.chat, []
-        events, was_out = list(self.fake.events("AWB")), c.state == OPTED_OUT
+        events, was_out, waits_for = list(self.fake.events("AWB")), c.state == OPTED_OUT, c.pending
         was_asked = any("Did you get it?" in t for who, t in c.messages if who == "agent")
         shown = only_dates(next((t for who, t in reversed(c.messages) if who == "agent"), ""))
         self.fake.script = list(FAILURES[failure])
@@ -62,7 +62,7 @@ class Run:
             asked = {"requests": c.requests} if event == "REATTEMPT_SCHEDULED" and c.requests else {}
             question = render(CONFIRMS[event] + "_with" * bool(asked), c.language, **asked, day=dt.date.fromisoformat(booked["date"]) if booked else None,
                               slot=booked.get("slot"), line1=a["line1"], landmark=a["landmark"], pincode=a["pincode"])
-            if question not in shown or not understand(text, self.clock.now().date()).yes:
+            if question not in shown or not understand(text, self.clock.now().date(), waits_for).yes:
                 broken.append(f"{event} without a yes to exactly that question")
             if event == "REATTEMPT_SCHEDULED" and self.fake.last_note != courier_note(c.requests, c.nobody_came):
                 broken.append("the courier got a note the customer did not see")

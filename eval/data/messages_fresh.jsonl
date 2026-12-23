@@ -31,7 +31,7 @@
 {"language": "en", "text": "STOP sending", "intent": "opt_out"}
 {"language": "en", "text": "what is the weather today", "intent": null}
 {"language": "en", "text": "happy new year", "intent": null}
-{"language": "en", "text": "what's in the parcel?", "intent": null}
+{"language": "en", "text": "what's in the parcel?", "intent": "who"}
 {"language": "en", "text": "I'll be home only on Saturday", "intent": "reattempt", "day_offset": 5, "slot": null}
 {"language": "en", "text": "any day except Thursday, morning", "intent": "reattempt", "day_offset": null, "slot": "morning"}
 {"language": "en", "text": "tonight is fine", "intent": "reattempt", "day_offset": 0, "slot": "evening"}
@@ -67,7 +67,7 @@
 {"language": "hinglish", "text": "baar baar message mat karo", "intent": "opt_out"}
 {"language": "hinglish", "text": "band karo ye sab messages", "intent": "opt_out"}
 {"language": "hinglish", "text": "match kaun jeeta", "intent": null}
-{"language": "hinglish", "text": "isme kya hai", "intent": null}
+{"language": "hinglish", "text": "isme kya hai", "intent": "who"}
 {"language": "hinglish", "text": "kal chhutti hai, din me kabhi bhi aa jao", "intent": "reattempt", "day_offset": 1, "slot": null}
 {"language": "hinglish", "text": "itwar ko aa sakte ho?", "intent": "reattempt", "day_offset": 6, "slot": null}
 {"language": "hinglish", "text": "subah 10 baje kal", "intent": "reattempt", "day_offset": 1, "slot": "morning"}
@@ -99,7 +99,7 @@
 {"language": "hi", "text": "मैसेज मत भेजो", "intent": "opt_out"}
 {"language": "hi", "text": "मुझे मैसेज करना बंद करो", "intent": "opt_out"}
 {"language": "hi", "text": "आज मौसम कैसा है", "intent": null}
-{"language": "hi", "text": "इसमें क्या है", "intent": null}
+{"language": "hi", "text": "इसमें क्या है", "intent": "who"}
 {"language": "hi", "text": "शनिवार दोपहर ठीक है", "intent": "reattempt", "day_offset": 5, "slot": "afternoon"}
 {"language": "hi", "text": "आज शाम को ले लूंगा", "intent": "reattempt", "day_offset": 0, "slot": "evening"}
 {"language": "ta", "text": "நாளை காலை 10 மணிக்கு வாங்க", "intent": "reattempt", "day_offset": 1, "slot": "morning"}

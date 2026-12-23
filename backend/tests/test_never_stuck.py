@@ -2,7 +2,9 @@
 
 import datetime as dt
 import json
+import os
 import random
+import re
 from pathlib import Path
 
 import pytest
@@ -28,10 +30,16 @@ def test_word_endings_and_odd_dates_do_not_crash(text):
     understand(text, dt.date(2026, 12, 21))
 
 
+# "Do it" to our question also counts. Written down here a second time, on purpose apart from the rules in yes.py.
+DO_IT = {"rto": re.compile("cancel|return|take .*back|le ja|रद्द|कैंसल|रिटर्न|ले जा|கேன்சல்|ரிட்டர்ன்|ரத்து|எடுத்துட்டு போ"), "prepaid": re.compile("link|लिंक|லிங்க்"),
+         "reattempt": re.compile("send|deliver|bring|book|come|bhej|aa ja|aao|aaiye|le aa|भेज|आ जा|आओ|आइए|ले आ|vaanga|va+ng[ao]|anup|வாங்க|வாருங்கள்|அனுப்புங்க")}
+NO = re.compile(r"\b(?:not|no|never|nahi|mat|vendam|illa)\b|नहीं|मत|வேண்டாம்|இல்லை|[?]")
+
+
 @pytest.mark.parametrize("seed", range(8))
 def test_random_words_never_crash_and_never_save_without_a_yes(seed):
     pick = random.Random(seed)
-    for _ in range(250):
+    for _ in range(int(os.environ.get("RANDOM_CHATS", 250))):  # 8 times this many chats
         clock = FakeClock(dt.datetime(2026, 12, pick.randint(20, 31), pick.randint(0, 23), tzinfo=IST))
         fake = FakeTms(clock, error_rate=0)
         fake.add("A", "Wakefit", "Mumbai")
@@ -43,7 +51,8 @@ def test_random_words_never_crash_and_never_save_without_a_yes(seed):
             agent.on_message(c, text)
             written = [event for event in fake.events("A")[len(before):] if event != "CUSTOMER_OPTED_OUT"]
             says_yes = YES_PHRASES.search(usual(text).lower()) or set(usual(text).lower().translate(str.maketrans(".,!", "   ")).split()) & YES_WORDS
-            assert not written or asked and says_yes, text
+            does_it = DO_IT.get(asked) and DO_IT[asked].search(usual(text).lower()) and not NO.search(usual(text).lower())
+            assert not written or asked and (says_yes or does_it), text
 
 
 def test_a_mistake_in_our_code_brings_a_person(service, monkeypatch):  # noqa: F811

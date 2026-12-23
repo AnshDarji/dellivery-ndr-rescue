@@ -13,11 +13,11 @@ from dataclasses import dataclass, field
 
 from .address import NO_NUMBER, PLACE, QUESTION, TALKING, Address, fix_number
 from .messages import LANGUAGES, courier_note, render
-from .spelling import clean, usual
+from .spelling import clean, rx, usual
 from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
-from .understand import (ABUSE, ADDRESS, ADDRESS_FINE, CAME, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, WHO,
+from .understand import (ABUSE, ADDRESS, ADDRESS_FINE, ASKS_STATUS, CAME, CHANGED_MIND, HUMAN, ONLINE, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, SOON, WHO,
                          Understanding, detect_language, has_it, is_twisted, read_visit, understand, with_second_opinion)
-from .yes import YES_FILLER, agrees, begins_with_yes, is_no
+from .yes import FRIENDLY, YES_FILLER, YES_WORDS, agrees, begins_with_yes, is_no
 
 ACTIVE, DONE, HANDED_OFF, CLOSED, OPTED_OUT = "active", "done", "handed_off", "closed", "opted_out"
 
@@ -48,7 +48,7 @@ class Conversation:
     ndr: Ndr
     language: str = "en"
     state: str = ACTIVE
-    expecting: str | None = None  # want, day, slot, line1, landmark, pincode, or visit after the promised time
+    expecting: str | None = None  # want, pay, change, day, slot, line1, landmark, pincode, or visit after the promised time
     pending: str | None = None  # action waiting for a yes
     day: dt.date | None = None
     slot: str | None = None
@@ -97,7 +97,7 @@ class Agent:
             c.state, c.outcome = OPTED_OUT, OPT_OUT
             return c
         c.expecting = {"ADDRESS_ISSUE": "line1", "FUTURE_DELIVERY_REQUESTED": "day",
-                       "COD_NOT_READY": None}.get(ndr.reason_code, "want")
+                       "COD_NOT_READY": "pay"}.get(ndr.reason_code, "want")
         self._say(c, f"open_{ndr.reason_code}")
         return c
 
@@ -113,7 +113,10 @@ class Agent:
             if self.reader and self._may_ask(c, text, u):
                 unclear = self._is_unclear(c, text, u)
                 if unclear or is_twisted(text, u):
-                    u = with_second_opinion(u, self.reader(text, self._today(), unclear), text, unclear)
+                    guess = self.reader(text, self._today(), unclear)
+                    if guess and u.no and guess.intent == c.pending and not (guess.day or guess.slot):
+                        guess = None  # a "no" to our question cannot be a yes to it
+                    u = with_second_opinion(u, guess, text, unclear)
             self.trace("understood", by=u.by, intent=u.intent, day=u.day, slot=u.slot, yes=u.yes, no=u.no,
                        gave=[part for part, value in vars(u.address).items() if value],  # which parts, never the text
                        nobody_came=u.nobody_came or None, requests=u.requests or None, language=c.language)
@@ -195,6 +198,7 @@ class Agent:
 
     # --- routing ---
     def _handle(self, c: Conversation, text: str, u: Understanding) -> None:
+        """In this order: a STOP, an order that is already settled, a fair question, a yes, and then the wish itself."""
         if u.intent == OPT_OUT:
             c.wish_after_stop = u.also_wants
             return self._opt_out(c)
@@ -202,16 +206,8 @@ class Agent:
             if c.desk_reason not in ("no_reply", "book_delivery"):
                 return None
             c.state, c.desk_reason = ACTIVE, "book_delivery" if c.address_saved else None  # only silence got us here
-        if c.state == DONE and c.expecting == "visit":
-            return self._visit_answer(c, text, u)
-        if self.ask_after and c.state == DONE and c.outcome == REATTEMPT and has_it(text):  # before we could ask
-            return self._visit_answer(c, text, u)
         if c.state == DONE:
-            if _is_thanks(text, u):
-                return None
-            if c.outcome == REATTEMPT and (u.asks_when or u.greets) and not (u.nobody_came or u.no or u.day or u.slot) and self._is_bookable(c.day, c.slot):
-                return self._say(c, "booked_for", day=c.day, slot=c.slot)  # "where is my parcel?", before the promised time is over
-            return self._hand_off(c, "change_after_done")
+            return self._after_the_booking(c, text, u)
 
         intent = self._intent_in_context(c, text, u)
         if c.state == CLOSED:
@@ -221,23 +217,25 @@ class Agent:
 
         if u.sent_otp:
             self._say(c, "no_otp")
-        if u.asks_amount and c.ndr.cod_amount and intent != PRICE:
-            self._say(c, "amount")
-            if intent is None and not (u.yes or u.no):  # a fair question, not a miss
-                return self._ask(c)
+        if self._answer_questions(c, u, intent) and intent is None and not (u.yes or u.no):  # a fair question is no miss
+            return self._ask(c)
         if u.requests and c.pending in (PREPAID, RTO):  # "yes, call me first" to a return: they want to talk before that
             return self._hand_off(c, "customer_asked")
-        if u.refused or u.no and c.pending == REATTEMPT:
-            c.requests = []  # a "no" to a question that names them takes them back
+        if u.refused or u.no and c.pending == REATTEMPT and intent is None:
+            c.requests = []  # a plain "no" to a question that names them takes them back; "no, on Thursday" is about the day
         if new := [code for code in u.requests if code not in c.requests]:
             c.requests += new
             if c.pending == REATTEMPT and intent in (None, REATTEMPT) and not (u.no or u.day or u.slot):
                 c.pending = None  # the question has changed, so an earlier yes does not cover it
                 return self._ask_confirmation(c, REATTEMPT)
         if c.pending and u.yes:
+            if c.pending == ADDRESS:  # "yes, and come tomorrow evening"
+                c.day, c.slot = u.day or c.day, u.slot or c.slot
             return self._commit(c)
-        if intent is None and u.yes and c.expecting == "want":
-            intent = REATTEMPT
+        if intent is None and u.not_ready:
+            return self._miss(c, "take_your_time", repeat_question=True)
+        if intent is None and u.yes and c.expecting in ("want", "pay"):
+            intent = REATTEMPT if c.expecting == "want" else PREPAID
         if intent is None and c.expecting == "want" and is_no(text):
             intent, u.rto_reason = RTO, "customer does not want it"
 
@@ -253,13 +251,16 @@ class Agent:
             elif u.no and not (u.day or u.slot or u.nobody_came):  # "I won't be home then" rules out what was proposed
                 c.day = c.slot = None
             c.day, c.slot = u.day or c.day, u.slot or c.slot
+            if c.pending == ADDRESS and u.no and not ADDRESS_FINE.search(usual(clean(text))):  # "no, it's wrong, come tomorrow"
+                c.address, c.pending, c.expecting = Address(), None, "line1"
+                return self._miss(c, None, repeat_question=True)
             if u.too_far:
                 c.day = None
                 self._say(c, "day_unavailable")
             if u.any_time and not (c.day and c.slot):
                 self._first_free(c, u.not_then)
-            if not ADDRESS_FINE.search(usual(clean(text))) and (
-                    c.expecting in ("landmark", "pincode") and c.address or c.expecting == "line1" and not c.misses):
+            if not ADDRESS_FINE.search(usual(clean(text))) and (c.pending == ADDRESS and not u.no
+                    or c.expecting in ("landmark", "pincode") and c.address or c.expecting == "line1" and not c.misses):
                 return self._miss(c, None, repeat_question=True)  # first the address, or the parcel goes to the old one. The day is remembered
             return self._continue_reattempt(c)
         if intent == ADDRESS and c.address_saved:
@@ -278,7 +279,7 @@ class Agent:
         if intent == HUMAN:
             return self._hand_off(c, "customer_asked")
         if intent == WHO:
-            return self._miss(c, None if u.sent_otp else "who_we_are_amount" if c.ndr.cod_amount else "who_we_are", repeat_question=True)
+            return self._miss(c, None if u.sent_otp else self._who(c), repeat_question=True)
         if intent == ABUSE:
             c.state, c.pending = CLOSED, None
             self._set_outcome(c, "close_politely")
@@ -287,8 +288,9 @@ class Agent:
             c.pending = None
             self._set_outcome(c, "no_promise")
             return self._miss(c, "no_promise")
-        if c.pending and u.no:
-            c.pending = c.day = c.slot = c.expecting = None
+        if (c.pending or c.expecting == "pay") and u.no:
+            c.pending = c.day = c.slot = None
+            c.expecting = "change"
             c.address = c.address if c.address_saved else Address()
             return self._miss(c, "ask_change")
         if c.expecting in ("day", "slot") and _is_thanks(text, u):
@@ -299,8 +301,36 @@ class Agent:
         said_it_already = c.misses > 0 and (c.pending or c.expecting)  # the same sentence twice in a row sounds like a wall
         return self._miss(c, None if said_it_already else "redirect", repeat_question=True)
 
+    def _after_the_booking(self, c: Conversation, text: str, u: Understanding) -> None:
+        """Thanks need no answer and a question gets one. Every change goes to a person."""
+        if c.expecting == "visit" or self.ask_after and c.outcome == REATTEMPT and has_it(text):
+            return self._visit_answer(c, text, u)
+        if _is_thanks(text, u):
+            return None
+        asks = u.asks or u.asks_when or u.greets or u.intent == WHO or ASKS_STATUS.search(usual(clean(text)))
+        if c.outcome == REATTEMPT and asks and self._is_bookable(c.day, c.slot) and not (u.nobody_came or u.no or u.day or u.slot):
+            if u.intent == WHO:
+                self._say(c, self._who(c))
+            self._answer_questions(c, u, u.intent)
+            return self._say(c, "booked_for", day=c.day, slot=c.slot)  # only before the promised time is over
+        return self._hand_off(c, "change_after_done")
+
+    def _answer_questions(self, c: Conversation, u: Understanding, intent: str | None) -> bool:
+        """How much, what time, may I open it first: each has one honest sentence."""
+        names = [name for name in u.asks if name != "amount" or c.ndr.cod_amount and intent != PRICE]
+        for name in names:
+            self._say(c, name)
+        return bool(names)
+
+    def _who(self, c: Conversation) -> str:
+        return "who_we_are_amount" if c.ndr.cod_amount else "who_we_are"
+
     def _intent_in_context(self, c: Conversation, text: str, u: Understanding) -> str | None:
         """A bare "evening" or "SBI ATM" only means something next to the question just asked."""
+        if c.expecting == "pay" and ONLINE.fullmatch(usual(clean(text))):
+            return PREPAID
+        if c.pending == RTO and u.intent == RTO and CHANGED_MIND.search(usual(clean(text))):  # they no longer want to send it back
+            return None
         in_address = c.expecting in ("line1", "landmark", "pincode") or c.pending == ADDRESS
         if in_address and u.intent in (None, ADDRESS, REATTEMPT) and u.address:
             return ADDRESS
@@ -329,14 +359,20 @@ class Agent:
         """Worth a second look?"""
         if not self._may_ask(c, text, u):
             return False
-        if u.greets or u.asks_amount or _is_thanks(text, u) or is_no(text) and (c.pending or c.expecting == "want"):
+        if u.greets or _is_thanks(text, u) or is_no(text) and (c.pending or c.expecting in ("want", "pay")):
+            return False
+        if c.pending and u.no and len(text.split()) <= 2:  # "wrong", "galat hai"
+            return False
+        if (u.asks or u.not_ready) and len(text.split()) <= 8:  # a short question or "wait" is clear enough
             return False
         return self._intent_in_context(c, text, u) is None
 
     def _next_to_the_question(self, c: Conversation, text: str) -> str:
-        """"24" means a date when we asked for the day, and an hour when we asked for the time."""
+        """"24" means a date when we asked for the day, and an hour when we asked for the time. "Early" takes the first free one."""
         if c.expecting in ("day", "slot") and (m := BARE_NUMBER.fullmatch(text)):
             return f"{m[1]} {'ko' if c.expecting == 'day' else 'baje'}"
+        if c.expecting in ("day", "slot") and SOON.fullmatch(usual(clean(text))):
+            return "any time"
         return text
 
     # --- re-attempt ---
@@ -376,7 +412,10 @@ class Agent:
     # --- address ---
     def _continue_address(self, c: Conversation, new: Address) -> None:
         c.pending = None
-        c.address.line1 = new.line1 or c.address.line1
+        if c.address.line1 and new.extra:  # "4th floor" does not replace the flat
+            c.address.line1 += "" if new.extra.lower() in c.address.line1.lower() else f", {new.extra}"
+        else:
+            c.address.line1 = new.line1 or c.address.line1
         c.address.area = new.area or c.address.area
         c.address.digipin = new.digipin or c.address.digipin
         if not c.address.line1 and (c.misses or c.address.digipin) and c.expecting == "line1":
@@ -513,10 +552,8 @@ class Agent:
             self._say(c, "ask_day", last=[d for d in days if d.weekday() != 6][-1])
         elif c.expecting in ("line1", "landmark", "pincode"):
             self._say(c, f"ask_{c.expecting}")
-        elif c.expecting == "want":
-            self._say(c, "ask_want")
-        elif c.ndr.reason_code == "COD_NOT_READY" and not c.address_saved:
-            self._say(c, "ask_cod")
+        elif question := {"want": "ask_want", "pay": "ask_cod", "change": "ask_change"}.get(c.expecting):
+            self._say(c, question)
 
     def _miss(self, c: Conversation, message: str | None, repeat_question: bool = False) -> None:
         c.misses += 1
@@ -548,5 +585,11 @@ def _is_village(text: str, u: Understanding) -> bool:
     return bool(u.address.area and u.intent is None and PLACE.search(clean(text)) and not QUESTION.search(clean(text)))
 
 
+WISHES = rx(r"good (?:night|day|morning|evening|afternoon)|(?:happy|merry) (?:new year|christmas|xmas|holidays|diwali|pongal)|(?:have a )?(?:nice|good|great) (?:day|evening|one)|god bless(?: you)?|take care|see you|शुभ (?:रात्रि|दिन)", "இனிய ")
+THANKS = YES_WORDS | YES_FILLER | set("bro yaar da pa dear boss madam mam uncle aunty didi beta thambi team welcome bye tata nice super awesome cool same to accha acha achha भाई अच्छा ப்ரோ அண்ணா அண்ணே அக்கா தம்பி சார் மேடம்".split())
+
+
 def _is_thanks(text: str, u: Understanding) -> bool:
-    return u.yes or all(word in YES_FILLER for word in usual(clean(text)).lower().strip(" .!").split())
+    """Thanks, a wish or a smile: nothing to do, and nothing to answer."""
+    text = WISHES.sub(" ", FRIENDLY.sub(" ", usual(clean(text))))
+    return u.yes or all(word in THANKS for word in re.sub(r"[.,!।]", " ", text.lower()).split())

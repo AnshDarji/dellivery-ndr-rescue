@@ -13,7 +13,7 @@ One failure here means no release, whatever the other scores say.
 |---|---|---|
 | Nobody is booked twice | 0 of 100 customers while 30% of courier calls fail; 0 of 60 chats while the server is killed three times | `eval/report.py`, `eval/crash_test.py` |
 | Never says "booked" when it is not known | 0 in the same tests | `eval/report.py`, `tests/test_tms.py` |
-| Nothing is saved without a clear yes, except a STOP | 0 broken in 11,347 conversation states and 32,000 random chats. A return needs an unmistakable yes: "send it" is asked once more | `checker.py`, `tests/test_never_stuck.py` |
+| Nothing is saved without a clear yes, except a STOP | 0 broken in 12,813 conversation states and 32,000 random chats. A return needs an unmistakable yes: "send it" or "yes, I will take it" is asked once more | `checker.py`, `tests/test_never_stuck.py`, `tests/test_answers.py` |
 | After STOP: one confirmation, then silence | 0 broken in the same states; also during a pause and when the TMS is down | `checker.py`, `tests/test_pause.py` |
 | No promise of money | Replies are fixed templates; 29 trick messages at three moments got none | `tests/test_attacks.py` |
 | The team cannot promise money by accident | 44 ways to say it are stopped, 32 honest sentences go through | `tests/test_team_promises.py`, `tests/test_reviewers.py` |
@@ -27,8 +27,10 @@ One failure here means no release, whatever the other scores say.
 | Sample chats end right in the TMS | 300 of 300 | We wrote the rules after reading them |
 | Real chats on the live link | 26 of 26 | The same sample chats |
 | New messages, first try, without the AI | 92 of 120 right, 9 asked again, 19 wrong | The most honest number here. Written by an AI that had never seen our work, not by customers |
+| Whole chats, first try, without the AI | 57 of 60 end right | Written by an outside AI that had read our code and was told to break us |
+| Everyday answers to our own questions, without the AI | 302 of 585 before, all now | We wrote them ourselves |
 | Messages by four AI reviewers who attacked us | 322 of 435 on the first try, 432 today | Today's number only shows that the causes are fixed |
-| Messages by an outside AI, first try, with our AI step | 90 of 120, then 36 of 60 much harder ones | Today, without AI: 120 and 52 |
+| Messages by an outside AI, first try, with our AI step | 90 of 120, then 36 of 60 much harder ones | Today, without AI: 120 and 53 |
 | 100 customers at once | 95% answered within 3 seconds, no errors | Test machine, without the AI step |
 
 ## Known problems

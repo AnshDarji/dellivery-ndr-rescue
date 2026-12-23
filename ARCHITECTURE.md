@@ -55,12 +55,16 @@ Most mistakes came from finding a word and not asking what it belongs to: "stop 
 1. `spelling.py` turns quick typing into the usual words: "nalaikku", "naalaki" → "naalai"; "varadheenga" → "vara vendam". Only for reading, an address stays as typed.
 2. `understand.py` works in layers, and each one takes out what it understood. After "no need to call" is taken out, no "no" is left that could turn down the parcel.
 3. `when.py` gives every day and time a verdict from the words around it: wanted, refused, past or just a fact ("I am back on Thursday"). One day left is the answer; several, and we ask.
-4. `address.py` finds house, landmark and pincode. `yes.py` decides what is a clear yes.
+4. `address.py` finds house, landmark and pincode. "4th floor" is added to the flat we already have. `yes.py` decides what is a clear yes.
+5. A fair question is no mistake of the customer. "How much?", "what time?" and "may I open it first?" each have one honest sentence (`QUESTIONS` in `understand.py`), and then our own question comes again.
 
 ## What counts as a yes
 A wrong yes books a delivery nobody wanted, so this is plain code, never the AI.
-- A clear yes-word and nothing else that matters: "haan ji", "perfect", "👍". What does not matter depends on the question: "ok, send it" agrees to a delivery, but after "Shall we send it back?" we ask once more.
+- A clear yes-word and nothing else that matters: "haan ji", "perfect", "👍". What does not matter depends on the question: "ok, send it" agrees to a delivery.
+- Or "do it" to exactly our question: "bhej do" to a delivery, "cancel it" to a return.
 - Or a yes that repeats exactly what we asked: "Yes, please send it back." Another day, time or address, a "but" or a question mark, and it is not a yes: we ask again.
+- **A return cannot be undone, so there only plain words may stand next to the yes.** After "yes, I will take it" or "yes, the parcel please" we ask again.
+- "Yes, and come tomorrow evening" agrees to an address. The day is what we ask about next.
 
 ## When nobody replies
 One reminder after 30 minutes. An hour later the team gets the order, and the agent makes **one** phone call, by day only, never after STOP. The call speaks the same fixed templates with the voice of the customer's own device, and every key sends an ordinary reply through the same path as the chat. So a call can do nothing a chat cannot. Today it rings in the open web page; a phone company would be one more channel.
