@@ -60,7 +60,7 @@ Half of the failures lose the answer after the write went through. The simple ag
 | Courier sent twice | 17 | 0 |
 | Told "booked" when it was not | 0 | 0 |
 
-## Safety checker: 6 broken promises
+## Safety checker: 0 broken promises
 12,813 conversation states and 42,245 steps, 3 steps deep, over 27 messages, silence, and a TMS that is down or loses answers. It covers those messages in every order, not every possible sentence.
 
 ## Speed, when many customers write at once

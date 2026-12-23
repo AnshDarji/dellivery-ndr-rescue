@@ -309,8 +309,8 @@ class Agent:
             return None
         asks = u.asks or u.asks_when or u.greets or u.intent == WHO or ASKS_STATUS.search(usual(clean(text)))
         if c.outcome == REATTEMPT and asks and self._is_bookable(c.day, c.slot) and not (u.nobody_came or u.no or u.day or u.slot):
-            if u.intent == WHO:
-                self._say(c, self._who(c))
+            if u.sent_otp or u.intent == WHO:
+                self._say(c, "no_otp" if u.sent_otp else self._who(c))
             self._answer_questions(c, u, u.intent)
             return self._say(c, "booked_for", day=c.day, slot=c.slot)  # only before the promised time is over
         return self._hand_off(c, "change_after_done")

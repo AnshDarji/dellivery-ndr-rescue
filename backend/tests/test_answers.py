@@ -119,3 +119,18 @@ def test_and_these_are_not(after, texts):
     ("address", "no its wrong, come tomorrow", ["ask_line1"]), ("address", "no, the old address is fine, come tomorrow", ["ask_slot"])])
 def test_what_must_not_be_misread(after, text, says):
     assert play(after, "en", text)[0] == says
+
+
+def test_an_otp_after_the_booking_still_gets_the_warning():
+    assert play("booked", "en", "my otp is 482913")[0] == ["no_otp", "booked_for"]
+
+
+@pytest.mark.parametrize("way, note, change", [
+    ("en", "call before coming", "no, make it morning"), ("hinglish", "aane se pehle call karna", "shaam nahi, subah"), ("tanglish", "varathuku munnadi call pannunga", "aama ok but evening vendam kaalai podunga")])
+def test_the_note_for_the_rider_survives_a_new_time(way, note, change):
+    assert play("book", way, note, change)[0] == ["confirm_reattempt_with"]
+    assert play("book", way, note, NO[way])[0] == ["ask_change"]
+
+
+def test_a_plain_no_takes_the_note_back():  # they may not want that note, and could not get rid of it otherwise
+    assert play("book", "en", "call before coming", "no", "tomorrow evening")[0] == ["confirm_reattempt"]

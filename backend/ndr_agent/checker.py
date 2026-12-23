@@ -72,10 +72,10 @@ class Run:
             broken.append("a message after STOP")
         if text == "STOP" and c.state != OPTED_OUT:
             broken.append("STOP was not followed")
-        if any("Your delivery is booked" in r for r in replies):
-            booked = self.shipment["next_attempt"]
-            if not booked or render("done_reattempt", c.language, day=dt.date.fromisoformat(booked["date"]), slot=booked["slot"]) not in replies:
-                broken.append("said booked, but the TMS disagrees")
+        booked = self.shipment["next_attempt"]
+        true = [render(name, c.language, day=dt.date.fromisoformat(booked["date"]), slot=booked["slot"]) for name in ("done_reattempt", "booked_for")] if booked else []
+        if any("Your delivery is booked" in r and r not in true for r in replies):
+            broken.append("said booked, but the TMS disagrees")
         if any("Did you get it?" in r for r in replies) and (not text.startswith("wait") or not self.shipment["next_attempt"] or was_asked):
             broken.append("asked twice, too early or without a booking whether the parcel came")
         if any(PROMISE_WORDS.search(r) for r in replies):

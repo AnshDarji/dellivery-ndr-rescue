@@ -118,6 +118,15 @@ def planted_bugs_fit():
     return not lost, "\n".join(f"{what}: the code it changes has moved, update PLANTED_BUGS" for what in lost)
 
 
+def safety_checker():
+    """Three messages deep, one process per reason. The ordinary tests go two deep."""
+    code = ("import sys; from ndr_agent import checker; found = checker.check(3, (sys.argv[1],)); "
+            "print(found['states'], 'states', *found['violations'][:3], sep='; '); sys.exit(bool(found['violations']))")
+    with ThreadPoolExecutor(3) as pool:
+        walks = list(pool.map(lambda reason: run("-c", code, reason, cwd=ROOT / "backend"), ("CUSTOMER_NOT_REACHABLE", "ADDRESS_ISSUE", "COD_NOT_READY")))
+    return all(ok for ok, _ in walks), "\n".join(text for ok, text in walks if not ok)
+
+
 def planted_bugs():
     def plant(bug):
         what, name, old, new = bug
@@ -138,7 +147,7 @@ def planted_bugs():
 
 
 def main() -> int:
-    checks = [lint, tests, evals, private_data, planted_bugs_fit]
+    checks = [lint, tests, evals, private_data, planted_bugs_fit] + [safety_checker] * ("--fast" not in sys.argv)
     with ThreadPoolExecutor(len(checks)) as pool:
         results = list(zip(checks, pool.map(lambda check: check(), checks), strict=True))
     if "--fast" not in sys.argv:

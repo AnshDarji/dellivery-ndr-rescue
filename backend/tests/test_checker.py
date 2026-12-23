@@ -1,4 +1,6 @@
+import json
 import secrets
+from pathlib import Path
 
 from ndr_agent import checker, lab, tms
 from ndr_agent.engine import Agent
@@ -43,3 +45,8 @@ def test_lab_compares_fairly():
     assert result["simple"]["booked_twice"] > 0
     calm = lab.run(chats=10, failure_rate=0)
     assert calm["simple"]["booked_once"] == calm["ours"]["booked_once"] == 10  # equal when nothing fails
+
+
+def test_the_report_we_publish_has_no_broken_promise():
+    report = json.loads((Path(__file__).parents[1] / "ndr_agent/report.json").read_text(encoding="utf-8"))
+    assert report["checker"]["violations"] == 0 and report["chats"]["all"]["right"] == report["chats"]["all"]["total"]

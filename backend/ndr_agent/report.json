@@ -99,7 +99,7 @@
   "depth": 3,
   "states": 12813,
   "steps_tried": 42245,
-  "violations": 6
+  "violations": 0
  },
  "crash": {
   "chats": 60,
