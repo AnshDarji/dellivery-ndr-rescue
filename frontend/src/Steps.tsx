@@ -1,4 +1,4 @@
-import { REASONS, clock, day, deskReason } from './api'
+import { REASONS, REQUESTS, VISITS, clock, day, deskReason } from './api'
 
 export interface Step { at: string; kind: string; data: Record<string, any> }
 
@@ -14,7 +14,8 @@ const SAID: Record<string, string> = {
   done_reattempt: 'Confirmed the booking', done_address_update: 'Confirmed the new address', done_prepaid: 'Sent the payment link', done_rto: 'Confirmed the return',
   ask_line1: 'Asked for house number and street', ask_landmark: 'Asked for a landmark', ask_pincode: 'Asked for the pincode',
   bad_pincode: 'Asked to check the pincode', not_serviceable: 'Said we do not deliver to that pincode', ask_change: 'Asked what to change',
-  nobody_came: 'Said sorry, and noted that nobody came', who_we_are: 'Said who we are and that we never ask for an OTP',
+  nobody_came: 'Said sorry, and noted that nobody came', who_we_are: 'Said who we are and that we never ask for an OTP', who_we_are_amount: 'Said who we are, with the order amount to check', no_otp: 'Warned not to share an OTP',
+  confirm_reattempt_with: 'Asked for a yes to this day, time and request', visit_question: 'Asked if the parcel came', visit_came: 'Said thank you', visit_missed: 'Noted it, and said our team will look',
   redirect: 'Steered back to the delivery', no_promise: 'Said the price cannot change', close_politely: 'Closed politely', opt_out: 'Confirmed STOP, once',
   reminder: 'Sent one reminder', handoff: 'Said our team will get in touch', outcome_unclear: 'Said it is not confirmed yet',
 }
@@ -31,6 +32,7 @@ export function describe({ kind, data }: Step): [string, string?] | null {
     case 'understood': {
       const gave = (data.gave ?? []).map((part: string) => PARTS[part])
       const parts = data.intent === 'address_update' || (!data.intent && gave.length) ? gave.length ? gave : ['the address is wrong'] : [data.yes ? 'a clear yes' : data.no && !data.intent ? 'a no' : data.intent ? MEANING[data.intent] : !data.day && !data.slot && 'not clear, so we ask again', data.day && day(data.day), data.slot, data.nobody_came && 'says nobody came']
+      for (const code of data.requests ?? []) parts.push(`asks the rider to ${REQUESTS[code]}`)
       return [data.by === 'llm' ? 'The AI understood' : 'We understood', parts.filter(Boolean).join(', ')]
     }
     case 'looks_like': return ['It looked like an example we know', `“${data.example}”`]
@@ -40,6 +42,7 @@ export function describe({ kind, data }: Step): [string, string?] | null {
       : data.status === 'asked again' ? ['No answer from the courier system', 'It may be saved or not. We asked again with the same key.']
       : [`${actionName(data.action)}: ${data.status === 'confirmed' ? 'saved' : data.status}`, data.code ?? (data.status === 'confirmed' ? 'The courier system saved it. It cannot be saved twice.' : undefined)]
     case 'handed_to_desk': return ['Passed to the team', deskReason(data.reason)]
+    case 'visit': return ['Did the parcel come?', `${VISITS[data.answer]}. Promised: ${day(data.day)}, ${data.slot}`]
     case 'phoned': return ['Phoned the customer', 'One call per order, by day only']
     case 'call_answered': return ['The customer picked up']
     case 'call_declined': return ['The customer declined the call']

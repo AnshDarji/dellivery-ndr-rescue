@@ -55,6 +55,62 @@ def within_30_min(c: db.ConversationRow, n: db.NdrRow) -> bool:
     return (c.created_at - n.attempted_at).total_seconds() <= 1800
 
 
+SLOTS = ("morning", "afternoon", "evening")
+
+
+def result(c: db.ConversationRow) -> str:
+    """Where one chat led, for the river on the results page."""
+    names = {"reattempt": "booked", "address_update": "address", "prepaid": "online", "rto": "returned"}
+    if c.outcome in names:
+        return names[c.outcome]
+    if c.state == "opted_out":
+        return "stopped"
+    return "desk" if place(c) == "desk" else "waiting" if c.state == "active" else "other"
+
+
+def overview(session, tenant_id: str) -> dict:
+    """Every failed order we know, by city, with what the customers answered after the promised time.
+
+    Orders come from the courier's feed, also those the agent never wrote to. Test chats of the judges are left out.
+    """
+    with session() as s:
+        n = db.NdrRow
+        orders = s.execute(select(n.ndr_id, n.city, n.pincode, n.reason_code, n.attempt_no, n.attempted_at).where(n.tenant_id == tenant_id)).all()
+        chats = s.scalars(select(db.ConversationRow).where(db.ConversationRow.tenant_id == tenant_id, db.ConversationRow.channel != "eval")).all()
+        answers = s.execute(select(db.EventRow.conversation_id, db.EventRow.data).where(db.EventRow.kind == "visit")).all()
+    cities, home, reason = {}, {}, {}
+    hours = [0] * 24
+    for ndr_id, city, pincode, why, attempt, at in orders:
+        name = " ".join(city.split()).title()
+        c = cities.setdefault(name, {"name": name, "pincodes": Counter(), "orders": 0, "second": 0, "need": 0, "rescued": 0, "broken": 0,
+                                     "reasons": Counter(), "slots": {slot: [0, 0] for slot in SLOTS}})
+        c["orders"] += 1
+        c["second"] += attempt > 1
+        c["pincodes"][pincode] += 1
+        c["reasons"][why] += 1
+        hours[at.astimezone(IST).hour] += 1
+        home[ndr_id], reason[ndr_id] = c, why
+    flow, by_id = {}, {}
+    for chat in chats:
+        c = by_id[chat.id] = home[chat.ndr_id]
+        flow.setdefault(reason[chat.ndr_id], Counter())[result(chat)] += 1
+        c["need"] += place(chat) == "desk" or chat.state == "done" and chat.desk_reason is not None
+        c["rescued"] += is_rescued(chat)
+    answers = [(by_id[i], a) for i, a in answers if i in by_id]
+    for c, a in answers:
+        if a["answer"] != "unclear":
+            c["slots"][a["slot"]][0] += 1
+            c["slots"][a["slot"]][1] += a["answer"] != "came"
+            c["broken"] += a["answer"] != "came"
+    demo = {c.id for c in chats if c.channel == "web"}
+    rows = [{**{k: v for k, v in c.items() if k != "pincodes"}, "pincode": c["pincodes"].most_common(1)[0][0]} for c in cities.values()]
+    return {
+        "orders": len(orders), "contacted": len(chats), "hours": hours, "reasons": dict(Counter(reason.values())), "flow": flow,
+        "cities": sorted(rows, key=lambda c: (-c["broken"], -c["need"], -c["orders"], c["name"])),
+        "visits": visits([a for _, a in answers], chats), "demo_answers": sum(1 for c in chats if c.id in demo and c.data.get("visit") not in (None, "asked")),
+    }
+
+
 def compute(session, now: dt.datetime) -> dict:
     with session() as s:
         pairs = s.execute(select(db.ConversationRow, db.NdrRow).join(

@@ -17,7 +17,7 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 
 from . import db, lab, metrics
 from .config import ROOT, Settings
@@ -178,7 +178,8 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             answers = choices(row.language, bool(row.data["pending"]), row.data["expecting"]) if live and row.mode == "agent" else []
             steps = _steps(s, conversation_id, public=True)
             call = _call(steps, service.now())
-            return {"brand": row.data["ndr"]["brand"], "state": row.state, "pending": bool(row.data["pending"]),
+            order = s.get(db.NdrRow, (row.tenant_id, row.ndr_id))
+            return {"brand": row.data["ndr"]["brand"], "city": order.city, "pincode": order.pincode, "state": row.state, "pending": bool(row.data["pending"]),
                     "choices": answers, "call": call, "keys": phone_keys(row.language, answers) if call else [],
                     "wants_place": live and row.data["expecting"] in ("line1", "landmark"), "language": row.language, "with_person": row.mode == "human",
                     "outcome": row.outcome, "day": row.data["day"], "slot": row.data["slot"],
@@ -242,7 +243,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         response.delete_cookie("session")
 
     @app.get("/api/conversations", dependencies=[Depends(desk)])
-    def conversations(state: str = "", reason: str = "", language: str = "", brand: str = "", search: str = ""):
+    def conversations(state: str = "", reason: str = "", language: str = "", brand: str = "", city: str = "", search: str = ""):
         query = select(db.ConversationRow, db.NdrRow).join(
             db.NdrRow, (db.NdrRow.tenant_id == db.ConversationRow.tenant_id) & (db.NdrRow.ndr_id == db.ConversationRow.ndr_id))
         if state == "desk":
@@ -252,13 +253,16 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         for column, value in ((db.NdrRow.reason_code, reason), (db.ConversationRow.language, language), (db.NdrRow.brand, brand)):
             if value:
                 query = query.where(column == value)
+        if city:
+            query = query.where(func.lower(func.trim(db.NdrRow.city)) == city.strip().lower())
         if search:
             words = search.strip()
-            query = query.where(or_(*(column.icontains(words, autoescape=True) for column in (db.NdrRow.awb, db.NdrRow.city, db.NdrRow.brand))))
+            query = query.where(or_(*(column.icontains(words, autoescape=True) for column in (db.NdrRow.awb, db.NdrRow.city, db.NdrRow.brand, db.NdrRow.pincode))))
         with service.session() as s:
-            rows = s.execute(query.order_by(db.ConversationRow.updated_at.desc()).limit(300)).all()
+            newest = query.order_by(db.ConversationRow.updated_at.desc())
+            rows = s.execute(newest if state == "desk" else newest.limit(300)).all()  # the desk list is cut only after sorting
         result = [_summary(c, n, service.now()) for c, n in rows]
-        return sorted(result, key=lambda r: (r["desk_reason"] != "promise_broken", -r["at_risk"])) if state == "desk" else result
+        return sorted(result, key=lambda r: (r["desk_reason"] != "promise_broken", -r["at_risk"]))[:300] if state == "desk" else result
 
     @app.get("/api/counts", dependencies=[Depends(desk)])
     def counts():
@@ -317,6 +321,27 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
     @app.post("/api/conversations/{conversation_id}/correct", dependencies=[Depends(desk)])
     def correct(conversation_id: str, body: Correction):
         service.correct_booking(conversation_id, body.date, body.slot, body.reason)
+
+    @app.get("/api/overview", dependencies=[Depends(desk)])
+    def overview():
+        return metrics.overview(service.session, service.home_tenant)
+
+    @app.get("/api/find", dependencies=[Depends(desk)])
+    def find(q: str = ""):
+        """The search box: cities and orders, also orders the agent never wrote to."""
+        words, n = q.strip()[:80], db.NdrRow
+        if len(words) < 2:
+            return {"cities": [], "orders": []}
+        with service.session() as s:
+            ours = n.tenant_id == service.home_tenant
+            cities = s.execute(select(func.trim(n.city), func.min(n.pincode), func.count()).where(ours, n.city.istartswith(words, autoescape=True))
+                               .group_by(func.trim(n.city)).order_by(func.count().desc()).limit(5)).all()
+            orders = s.execute(select(n.awb, n.city, n.pincode, n.brand, func.max(db.ConversationRow.id)).outerjoin(
+                db.ConversationRow, (db.ConversationRow.tenant_id == n.tenant_id) & (db.ConversationRow.ndr_id == n.ndr_id) & (db.ConversationRow.channel != "eval"))
+                .where(ours, or_(n.awb.istartswith(words, autoescape=True), n.pincode == words))
+                .group_by(n.awb, n.city, n.pincode, n.brand).order_by(n.awb).limit(6)).all()
+        return {"cities": [{"name": name.title(), "pincode": pin, "orders": count} for name, pin, count in cities],
+                "orders": [{"awb": awb, "city": city, "pincode": pin, "brand": brand, "id": chat} for awb, city, pin, brand, chat in orders]}
 
     @app.get("/api/metrics", dependencies=[Depends(desk)])
     def numbers():
@@ -387,11 +412,11 @@ def _steps(s, conversation_id: str, public: bool = False) -> list[dict]:
 
 
 def _summary(c: db.ConversationRow, n: db.NdrRow, now: dt.datetime) -> dict:
-    return {"id": c.id, "awb": n.awb, "brand": n.brand, "reason": n.reason_code, "city": n.city, "language": c.language,
+    return {"id": c.id, "awb": n.awb, "brand": n.brand, "reason": n.reason_code, "city": n.city, "pincode": n.pincode, "language": c.language,
             "attempt": n.attempt_no, "cod_amount": n.cod_amount, "phone": f"••••••••{n.phone_end}", "channel": c.channel,
             "state": c.state, "mode": c.mode, "outcome": c.outcome, "desk_reason": c.desk_reason, "called": bool(c.data.get("called")),
             "failed_at": n.attempted_at, "updated_at": c.updated_at, "at_risk": _at_risk(n),
-            "nobody_came": bool(c.data.get("nobody_came"))}
+            "nobody_came": bool(c.data.get("nobody_came")), "visit": c.data.get("visit"), "requests": c.data.get("requests") or []}
 
 
 def _at_risk(n: db.NdrRow) -> int:

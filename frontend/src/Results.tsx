@@ -1,25 +1,28 @@
 import { useEffect, useState } from 'react'
 import { LANGUAGES, REASONS, call, rupees, why } from './api'
-import { City, Icon, type IconName, cityName } from './parts'
+import type { Overview } from './cities'
+import { Icon, type IconName } from './parts'
 
 interface Group { name: string; chats: number; rescued: number }
-type Place = 'rescued' | 'returned' | 'waiting' | 'stopped' | 'desk' | 'other'
 interface Numbers {
   contacted: number; contacted_within_30_min: number; rescued: number; rescued_percent: number | null
   minutes_to_resolve_median: number | null; minutes_to_resolve_p90: number | null; double_bookings: number
   rupees_per_rescue: number | null; nobody_came: number; return_cost_avoided_at_most: number; groups: Record<string, number>
-  by_reason: Group[]; by_language: Group[]; by_city: Group[]; where: Record<Place, number>
+  by_reason: Group[]; by_language: Group[]; where: { desk: number }; visits: Overview['visits']
   days: { date: string; contacted: number; fast: number; rescued: number; minutes: number | null }[]
 }
 
-const PLACES: [Place, string][] = [['rescued', 'Rescued'], ['returned', 'Sent back'], ['waiting', 'Waiting for a reply'], ['stopped', 'Said STOP'], ['desk', 'With your team'], ['other', 'Closed without a booking']]
 const length = (m: number | null) => m === null ? 'none yet' : m < 1 ? '< 1 min' : m < 90 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`
 
 export function Results() {
   const [n, setN] = useState<Numbers | null>(null)
+  const [flow, setFlow] = useState<Overview['flow'] | null>(null)
   const [error, setError] = useState('')
-  useEffect(() => { call<Numbers>('/metrics').then(setN, e => setError(why(e))) }, [])
-  if (!n) return <p className="empty">{error || 'Counting…'}</p>
+  useEffect(() => {
+    call<Numbers>('/metrics').then(setN, e => setError(why(e)))
+    call<Overview>('/overview').then(o => setFlow(o.flow), e => setError(why(e)))
+  }, [])
+  if (!n || !flow) return <p className="empty">{error || 'Counting…'}</p>
   if (!n.contacted) return <main className="wrap"><div className="pagehead"><h1>No results yet</h1></div><section className="box"><p>Numbers appear here after the first failed delivery.</p></section></main>
   const perReturn = n.rescued ? n.return_cost_avoided_at_most / n.rescued : 0
   const card = (icon: IconName, value: string, label: string, days: (number | null)[] = []) => {
@@ -37,8 +40,8 @@ export function Results() {
     <main className="wrap">
       <div className="pagehead"><h1>{n.rescued} of {n.contacted} failed deliveries rescued</h1>{n.rescued_percent !== null && <Ring percent={n.rescued_percent} />}</div>
       <section className="box results">
-        <p className="lead">Rescued means the customer agreed to a new delivery, a fixed address or online payment.</p>
-        <Flow all={n.contacted} where={n.where} />
+        <p className="lead">Rescued means the customer agreed to a new delivery, a fixed address or online payment, and did not tell us later that the parcel never came.</p>
+        {Object.keys(flow).length > 0 && <River flow={flow} visits={n.visits} />}
         <div className="cards">
           {card('clock', length(n.minutes_to_resolve_median), 'usual time to fix an order', n.days.map(d => d.minutes))}
           {card('once', String(n.double_bookings), 'orders booked twice by the agent')}
@@ -46,13 +49,12 @@ export function Results() {
           {card('send', String(n.contacted_within_30_min), 'customers messaged within 30 min', n.days.map(d => d.fast))}
         </div>
         {n.nobody_came > 0 && <p className="flag"><Icon name="bell" /><span><b>{n.nobody_came} {n.nobody_came === 1 ? 'customer says' : 'customers say'} nobody came.</b> The courier marked these as failed attempts. Worth checking with the courier.</span></p>}
-        <p className="small">The courier system does not tell us if the parcel then arrived, so the saved cost is the most it can be.</p>
+        <p className="small">The courier system does not tell us if a parcel arrived, so we ask the customer. Until everyone has answered, the saved cost is the most it can be.</p>
         <FridayReport n={n} />
         <details>
-        <summary>See it by reason, city and language</summary>
+        <summary>See it by reason and language</summary>
         <div className="groups">
           {bars('Rescued, by reason', n.by_reason, REASONS)}
-          <div><h2>Rescued, by city</h2><ul className="cities">{n.by_city.slice(0, 7).map(c => <li key={c.name}><City name={c.name} /><b>{cityName(c.name)}</b><Share part={c.rescued} all={c.chats} /><span>{c.rescued} of {c.chats}</span></li>)}</ul></div>
           {bars('Rescued, by language', n.by_language, LANGUAGES)}
         </div>
         <dl className="more">
@@ -80,6 +82,7 @@ function FridayReport({ n }: { n: Numbers }) {
     `Return cost saved, at most: ${rupees(n.return_cost_avoided_at_most)}.`,
     n.rupees_per_rescue === null ? '' : `AI cost per rescued order: ${rupees(n.rupees_per_rescue)}. Limit: ₹10.`,
     `Booked twice: ${n.double_bookings}.`,
+    n.visits.came + n.visits.nobody + n.visits.not_received ? `We asked after the delivery: ${n.visits.came} came, ${n.visits.nobody + n.visits.not_received} did not.` : '',
     n.nobody_came ? `${n.nobody_came} ${n.nobody_came === 1 ? 'customer says' : 'customers say'} nobody came. Please ask the courier.` : '',
     n.where.desk ? `${n.where.desk} waiting for our team.` : 'Nobody is waiting for our team.',
     best?.rescued ? `Works best for: ${REASONS[best.name]?.toLowerCase() ?? best.name} (${best.rescued} of ${best.chats}).` : '',
@@ -101,27 +104,37 @@ const Ring = ({ percent }: { percent: number }) => (
   </svg>
 )
 
-/** Where the failed deliveries went. Every order is in exactly one stream, so the streams add up. */
-function Flow({ all, where }: { all: number; where: Record<Place, number> }) {
-  const streams = PLACES.filter(([place]) => where[place] > 0), unit = 280 / all
-  let from = 20, to = 0
-  const drawn = streams.map(([place, name]) => {
-    const height = Math.max(where[place] * unit, 3), a = from, b = to + 4
-    from += where[place] * unit
-    to += Math.max(height, 24) + 26
-    return (
-      <g key={place} className={place}>
-        <path d={`M250 ${a}C520 ${a} 520 ${b} 780 ${b}V${b + height}C520 ${b + height} 520 ${a + where[place] * unit} 250 ${a + where[place] * unit}Z`} />
-        <rect x="780" y={b} width="9" height={height} /><text x="806" y={b + height / 2 + 9}><tspan>{where[place]}</tspan><tspan dx="12">{name}</tspan></text>
-      </g>
-    )
-  })
+const LED: [string, string][] = [['booked', 'New delivery booked'], ['online', 'Pays online'], ['address', 'Address fixed'], ['returned', 'Sent back'], ['desk', 'With your team'], ['waiting', 'Waiting for a reply'], ['stopped', 'Said STOP'], ['other', 'Closed without a booking']]
+interface Part { key: string; name: string; n: number }
+/** Stacks the parts of one column. Small ones keep enough room for their label. */
+function column(parts: Part[], top: number, unit: number) {
+  let y = top
+  return parts.filter(p => p.n > 0).map(p => { const height = Math.max(p.n * unit, 3), at = { ...p, y, height }; y += Math.max(height, 34) + 14; return at })
+}
+
+/** Why it failed, what the agent did, and whether the parcel then came. The wider the stream, the more orders. */
+function River({ flow, visits }: { flow: Overview['flow']; visits: Overview['visits'] }) {
+  const all = Object.values(flow).reduce((n, led) => n + Object.values(led).reduce((a, b) => a + b, 0), 0), unit = 300 / all
+  const sum = (key: string) => Object.values(flow).reduce((n, led) => n + (led[key] ?? 0), 0)
+  const why = column(Object.entries(flow).map(([key, led]) => ({ key, name: REASONS[key] ?? key, n: Object.values(led).reduce((a, b) => a + b, 0) })).sort((a, b) => b.n - a.n), 40, unit)
+  const led = column(LED.map(([key, name]) => ({ key, name, n: sum(key) })), 40, unit)
+  const missed = visits.nobody + visits.not_received, booked = led.find(l => l.key === 'booked')
+  const came = booked ? column([{ key: 'came', name: 'It came', n: visits.came }, { key: 'missed', name: 'It did not come', n: missed }, { key: 'open', name: 'Not known yet', n: Math.max(0, booked.n - visits.came - missed) }], 40, unit) : []
+  const height = Math.max(...[why, led, came].map(c => c.length ? c.at(-1)!.y + Math.max(c.at(-1)!.height, 34) : 0)) + 14
+  const band = (x: number, a: number, to: number, b: number, h: number) => { const m = (x + to) / 2; return `M${x} ${a}C${m} ${a} ${m} ${b} ${to} ${b}v${h}C${m} ${b + h} ${m} ${a + h} ${x} ${a + h}z` }
+  const from = Object.fromEntries(why.map(w => [w.key, w.y])), into = Object.fromEntries(led.map(l => [l.key, l.y]))
+  let out = booked?.y ?? 0
+  const label = (p: Part & { y: number; height: number }, x: number, end = false) => <text key={p.key} x={x} y={p.y + Math.min(Math.max(p.height, 26) / 2 + 6, p.key === 'booked' ? 28 : 999)} textAnchor={end ? 'end' : 'start'}><tspan className="n">{p.n}</tspan><tspan dx="8">{p.name}</tspan></text>
   return (
     <>
-      <svg className="flow" viewBox={`0 -6 1130 ${Math.max(to, 306) + 4}`} role="img" aria-label={`Of ${all} failed deliveries: ${streams.map(([p, name]) => `${where[p]} ${name.toLowerCase()}`).join(', ')}`}>
-        <text className="all" x="0" y="150">{all}</text><text x="0" y="180">failed deliveries</text><rect className="start" x="241" y="20" width="9" height="280" />{drawn}
+      <svg className="river" viewBox={`0 0 1130 ${height}`} role="img" aria-label={`${all} failed deliveries. ${[...led, ...came].map(p => `${p.name}: ${p.n}`).join('. ')}.`}>
+        <text className="head" x="214" y="18" textAnchor="end">Why it failed</text><text className="head" x="580" y="18">What the agent did</text>{came.length > 0 && <text className="head" x="930" y="18">Did it come?</text>}
+        {why.flatMap(w => led.map(l => { const n = flow[w.key][l.key] ?? 0; if (!n) return null; const d = band(236, from[w.key], 560, into[l.key], n * unit); from[w.key] += n * unit; into[l.key] += n * unit; return <path key={w.key + l.key} className={l.key} d={d} /> }))}
+        {came.map(v => { const d = band(570, out, 910, v.y, v.n * unit); out += v.n * unit; return <path key={v.key} className={v.key} d={d} /> })}
+        {why.map(w => <rect key={w.key} className="why" x="226" y={w.y} width="10" height={w.height} rx="3" />)}{led.map(l => <rect key={l.key} className={l.key} x="560" y={l.y} width="10" height={l.height} rx="3" />)}{came.map(v => <rect key={v.key} className={v.key} x="910" y={v.y} width="10" height={v.height} rx="3" />)}
+        {why.map(w => label(w, 214, true))}{led.map(l => label(l, 580))}{came.map(v => label(v, 930))}
       </svg>
-      <div className="flow-small">{streams.map(([place, name]) => <div key={place} className={`bar ${place}`}><b>{name}</b><span>{where[place]}</span><Share part={where[place]} all={all} /></div>)}</div>
+      <div className="flow-small">{[...led, ...came].map(p => <div key={p.key} className={`bar ${p.key}`}><b>{p.name}</b><span>{p.n}</span><Share part={p.n} all={all} /></div>)}</div>
     </>
   )
 }

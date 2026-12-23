@@ -36,8 +36,16 @@ const DESK: Record<string, string> = {
   pincode: 'Pincode did not work twice', change_after_done: 'Wants a change',
   book_delivery: 'A delivery still has to be booked', write_outcome_unknown: 'Courier did not confirm. We keep checking',
   already_done_differently: 'Courier has a different booking', opt_out_not_saved: 'STOP not saved with the courier yet',
-  no_payment_link: 'No payment link from the courier',
+  no_payment_link: 'No payment link from the courier', promise_broken: 'The parcel did not come', visit_unclear: 'Unclear if the parcel came',
 }
+/** The courier system's own words, in plain English. */
+export const EVENTS: Record<string, string> = {
+  NDR: 'Delivery failed', DELIVERY_FAILED: 'Delivery failed', REATTEMPT_SCHEDULED: 'New delivery booked', ADDRESS_UPDATED: 'Address updated',
+  PAYMENT_LINK_SENT: 'Payment link sent', RTO_CONFIRMED: 'Return confirmed', CUSTOMER_OPTED_OUT: 'Customer said STOP',
+}
+/** What a customer can ask the rider for. The courier gets the same words. */
+export const REQUESTS: Record<string, string> = { call_first: 'call before coming', neighbour: 'leave it with a neighbour', guard: 'give it to the security guard' }
+export const VISITS: Record<string, string> = { came: 'It came', nobody: 'Nobody came', not_received: 'Did not get it', unclear: 'Not clear', asked: 'No answer yet' }
 export const deskReason = (code: string) =>
   DESK[code] ?? (code.startsWith('brand_does_not_allow') ? 'This brand wants a person to decide'
     : code.startsWith('tms_rejected') ? `Courier refused it (${code.split(':')[1]})` : code)

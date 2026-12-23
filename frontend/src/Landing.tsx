@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { LANGUAGES, REASONS, call, clock, day, rupees, why } from './api'
+import { EVENTS, LANGUAGES, REASONS, call, clock, day, rupees, why } from './api'
 import { ChatBox, type ChatData, Progress, useChat } from './Chat'
 import { Globe } from './Globe'
 import { Road } from './Road'
-import { City, Header, Icon, type IconName, Lab, Tick } from './parts'
+import { Header, Icon, type IconName, Lab, Tick, Town } from './parts'
 
 /** Tomorrow, or Monday when tomorrow is a Sunday: the same rule the agent follows. */
 function nextDelivery(): string {
@@ -47,7 +47,7 @@ export function Landing() {
           <a className="button main" href="#try">Try the chat</a>
         </section>
       </main>
-      <footer><div className="wrap"><span>NDR Rescue, a pilot for Dellivery</span><a href="/console">Team sign in</a></div></footer>
+      <footer><div className="wrap"><span>NDR Rescue, a pilot for Dellivery</span><a href="/today">Team sign in</a></div></footer>
     </div>
   )
 }
@@ -66,7 +66,7 @@ function Savings() {
   )
 }
 
-const SAMPLES = [['Mumbai', '₹1,099', 'Wants evening, not morning'], ['Hyderabad', '₹1,499', 'Asked to talk to a person'], ['Delhi', '₹1,424', 'Pincode is wrong'], ['Jaipur', '₹974', 'We could not understand']]
+const SAMPLES = [['Shimla', '171001', '₹1,099', 'Wants evening, not morning'], ['Sasaram', '821115', '₹1,499', 'The parcel did not come'], ['Kochi', '682001', '₹1,424', 'Pincode is wrong'], ['Bikaner', '334001', '₹974', 'Asked to talk to a person']]
 
 /** A small picture of the orders page, with sample orders. */
 function Preview() {
@@ -74,7 +74,7 @@ function Preview() {
     <a className="preview" href="/console">
       <span className="bar"><i /><i /><i /><b>Orders that need you</b><small>Sample orders</small></span>
       <span className="halves">
-        <span className="queue">{SAMPLES.map(([city, amount, why], i) => <span key={city} className={i ? '' : 'open'}><City name={city} waiting /><b>{city}</b><em>{amount}</em><small>{why}</small></span>)}</span>
+        <span className="queue">{SAMPLES.map(([city, pincode, amount, why], i) => <span key={city} className={i ? '' : 'open'}><Town pincode={pincode} waiting /><b>{city}</b><em>{amount}</em><small>{why}</small></span>)}</span>
         <span className="case">
           <span className="path">{['Asked', 'Said yes', 'Booked'].map(t => <span key={t} className="done"><i><Tick /></i>{t}</span>)}<span className="problem"><i>!</i>Wants a change</span></span>
           <strong>Customer wants evening, not morning</strong>
@@ -111,8 +111,6 @@ function How() {
   )
 }
 
-const EVENTS: Record<string, string> = { DELIVERY_FAILED: 'Delivery failed', REATTEMPT_SCHEDULED: 'New delivery booked', ADDRESS_UPDATED: 'Address updated', PAYMENT_LINK_SENT: 'Payment link sent', RTO_CONFIRMED: 'Return confirmed', CUSTOMER_OPTED_OUT: 'Customer said STOP' }
-
 /** Do not take our word for it: this is read from the courier system itself. */
 function CourierRecord({ id }: { id: string }) {
   const [record, setRecord] = useState<{ awb: string; events: { at: string; event: string }[] } | null>(null)
@@ -130,6 +128,10 @@ function CourierRecord({ id }: { id: string }) {
 
 /** What happens when a customer never replies, without making anybody wait an hour and a half. */
 function Silence({ live, chat }: { live: ReturnType<typeof useChat>; chat: ChatData }) {
+  if (chat.state === 'done' && chat.outcome === 'reattempt' && !chat.steps.some(s => s.data.template === 'visit_question')) return (
+    <p className="silence"><span><b>And after the delivery?</b>Once the promised time is over, we ask if the parcel came.</span>
+      <button disabled={live.waiting !== null} onClick={() => live.post('/skip-the-wait', {})}>Jump ahead</button></p>
+  )
   if (chat.state !== 'active') return null
   const reminded = chat.steps.some(s => s.kind === 'said' && s.data.template === 'reminder')
   return (
@@ -177,7 +179,7 @@ function Try() {
           <Progress chat={live.chat} />
           {id && live.chat?.steps.some(s => s.kind === 'tms_write' && s.data.status === 'confirmed') && <CourierRecord key={live.chat.steps.length} id={id} />}
           {id && live.chat && <Silence live={live} chat={live.chat} />}
-          {id && <p className="after"><button onClick={() => setId(null)}>Start again</button><a href={`/chat/${id}#decisions`}>See every decision</a></p>}
+          {id && <p className="after"><button onClick={() => setId(null)}>Start again</button><a href={`/chat/${id}#decisions`}>See every decision</a><a href={`/console/${id}`}>See it as the team</a></p>}
         </div>
       </div>
     </section>

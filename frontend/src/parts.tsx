@@ -1,6 +1,8 @@
 import { LETTERS } from './logo'
 import { useEffect, useRef, useState } from 'react'
-import { STOPS, SLOT, floor, ground, landmark, rim, standing } from './art'
+import { STOPS, SLOT, floor, ground, rim, standing } from './art'
+import { badge } from './town'
+import { Find } from './Cities'
 import { call, why } from './api'
 
 const LINES = {
@@ -20,35 +22,20 @@ export const Logo = () => (
   </svg>
 )
 
-/** The first letters of a town, as on a milestone. Indian scripts are cut between whole letters. */
-function letters(town: string): string {
-  const name = town.replace(/[^\p{L}\p{M}]/gu, '')
-  return /^[a-z]/i.test(name) ? name.slice(0, 3).toUpperCase() : [...new Intl.Segmenter().segment(name)].slice(0, 2).map(part => part.segment).join('')
-}
-
-/** A famous city shows its landmark. Any other town in India gets a highway milestone with its own letters. */
-export function City({ name, waiting }: { name: string; waiting?: boolean }) {
-  const kind = `city ${waiting ? 'waiting' : ''}`, drawing = landmark(name)
-  if (drawing) return <i className={kind} dangerouslySetInnerHTML={{ __html: drawing }} />
-  return (
-    <i className={kind}>
-      <svg className="milestone" viewBox="4 2 52 56" aria-hidden="true">
-        <path className="stone" d="M10 54V25a20 20 0 0 1 40 0v29z" /><path className="top" d="M10 27v-2a20 20 0 0 1 40 0v2z" />
-        <path d="M10 54V25a20 20 0 0 1 40 0v29M10 27h40M6 54h48" />
-        {name.trim() ? <text x="30" y="46">{letters(name)}</text> : <path className="pin" d="M30 50c-5-5.5-7-8.5-7-11.5a7 7 0 0 1 14 0c0 3-2 6-7 11.5z" />}
-      </svg>
-    </i>
-  )
-}
+/** Every town in India has a picture of its own, drawn from its pincode. One we did not plan for gets the pin with a parcel. */
+export const Town = ({ pincode, waiting }: { pincode: string | null | undefined; waiting?: boolean }) =>
+  <i className={`town ${waiting ? 'waiting' : ''}`} dangerouslySetInnerHTML={{ __html: badge(pincode) }} />
 export const cityName = (city: string) => city.trim().replace(/(^|\s)[a-z]/g, letter => letter.toUpperCase()) || 'City not given'
 
-export function Header() {
+/** `team` pages also get the search box, which needs a login. */
+export function Header({ team }: { team?: boolean }) {
   const here = location.pathname
-  const link = (to: string, label: string) => <a href={to} aria-current={here.startsWith(to) ? 'page' : undefined}>{label}</a>
+  const link = (to: string, label: string, also = to) => <a href={to} aria-current={here.startsWith(to) || here.startsWith(also) ? 'page' : undefined}>{label}</a>
   return (
     <header className="nav wrap">
       <a className="brand" href="/"><Logo /></a>
-      <nav>{link('/console', 'Orders')}{link('/results', 'Results')}{link('/proof', 'Tests')}</nav>
+      <nav>{link('/today', 'Today')}{here !== '/' && <>{link('/cities', 'Cities', '/city/')}{link('/console', 'Orders')}</>}{link('/results', 'Results')}{link('/proof', 'Tests')}</nav>
+      {team && <Find />}
       {here === '/' && <a className="button main" href="#try">Try the chat</a>}
     </header>
   )

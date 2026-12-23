@@ -3,10 +3,11 @@ import { OUTCOMES, REASONS, call, clock, day, why } from './api'
 import { Phone } from './Phone'
 import { Icon, Scene, Tick } from './parts'
 import { type Step, StepLine, describe } from './Steps'
+import { skyOf, skyline } from './town'
 
 export interface Message { id: number; from: 'customer' | 'agent' | 'ops'; text: string; at: string }
 export interface ChatData {
-  brand: string; state: string; pending: boolean; expecting: string | null; language: string; with_person: boolean
+  brand: string; city: string; pincode: string | null; state: string; pending: boolean; expecting: string | null; language: string; with_person: boolean
   outcome: string | null; day: string | null; slot: string | null; messages: Message[]; steps: Step[]
   choices: string[]; wants_place: boolean; call: 'ringing' | 'answered' | 'declined' | 'missed' | null; keys: PhoneKey[]
 }
@@ -138,13 +139,14 @@ type Stage = ['done' | 'problem' | 'next', string, ReactNode]
 
 /** The four stages of a rescue, worked out from what the agent has really done so far. */
 export function Progress({ chat }: { chat: ChatData | null }) {
-  const steps = chat?.steps ?? []
-  const last = (kind: string, ok: (data: Step['data']) => boolean = () => true) => steps.findLast(s => s.kind === kind && ok(s.data))
+  const steps = chat?.steps ?? [], asked = steps.findIndex(s => s.data.template === 'visit_question')
+  const before = asked < 0 ? steps : steps.slice(0, asked)  // what they say about the delivery is not about the booking
+  const last = (kind: string, ok: (data: Step['data']) => boolean = () => true) => (kind === 'visit' ? steps : before).findLast(s => s.kind === kind && ok(s.data))
   const failed = last('delivery_failed'), meant = last('understood', d => d.intent) ?? last('understood', d => d.day || d.slot || d.gave?.length), yes = last('understood', d => d.yes)
   const saved = last('tms_write', d => d.status === 'confirmed' && d.action !== 'opt-out')
   const stopped = chat?.state === 'opted_out', person = chat?.state === 'handed_off' || chat?.with_person
   const booked = chat?.outcome === 'reattempt' && chat.day
-  const lost = steps.filter(s => s.kind === 'tms_write' && s.data.status === 'asked again').length
+  const lost = before.filter(s => s.kind === 'tms_write' && s.data.status === 'asked again').length
   const stages: Stage[] = [
     ['problem', 'Delivery failed', failed ? REASONS[failed.data.reason] : 'The courier could not hand it over.'],
     meant ? ['done', 'We understood', capital(describe(meant)?.[1] ?? '')] : ['next', 'We understand the reply', 'Any way they like to write it.'],
@@ -153,7 +155,11 @@ export function Progress({ chat }: { chat: ChatData | null }) {
     saved ? ['done', booked ? 'New delivery booked' : OUTCOMES[chat?.outcome ?? ''] ?? 'Saved', booked ? `${day(chat.day!)}, ${chat.slot}. ${lost ? `The courier system’s answer got lost ${lost === 1 ? 'once' : `${lost} times`}. We asked again, and it is still saved only once.` : 'Saved once.'}` : 'Saved once in the courier system.']
       : ['next', stopped ? 'Nothing is booked' : 'We book it once', 'Never twice.'],
   ]
-  if (person) stages.push(['problem', 'A person takes over', 'The team sees the full chat.'])
+  const visit = last('visit', () => true)?.data.answer as string | undefined
+  if (booked) stages.push(visit === 'came' ? ['done', 'The parcel came', 'The customer told us.']
+    : visit ? ['problem', visit === 'unclear' ? 'A person checks the answer' : 'The parcel did not come', 'It goes to the top of the team’s list.']
+    : ['next', 'We ask if it came', asked >= 0 ? 'Waiting for the answer.' : 'Once, after the promised time.'])
+  else if (person) stages.push(['problem', 'A person takes over', 'The team sees the full chat.'])
   return (
     <ol className="progress">{stages.map(([state, title, detail], i) => (
       <li key={i} className={state}><i>{state === 'done' ? <Tick /> : state === 'problem' ? '!' : i + 1}</i><div><h3>{title}</h3><p>{detail}</p></div></li>))}
@@ -177,6 +183,7 @@ export function Chat({ id }: { id: string }) {
       <Scene />
       <main className="chatpage">
         <section className="box" aria-label="Customer chat">
+          <div className="banner" style={{ background: skyOf(chat.pincode) }}><svg viewBox="-170 -88 340 102" preserveAspectRatio="xMidYMax slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: skyline(chat.pincode, 460) }} /></div>
           <header><a href="/" aria-label="Back to start">‹</a><div><h1>{chat.brand} delivery</h1><span>{chat.with_person ? 'You are talking to our team' : 'by Dellivery'}</span></div></header>
           <ChatBox live={live} chat={chat} />
         </section>

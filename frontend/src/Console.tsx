@@ -1,12 +1,13 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
-import { ApiError, LANGUAGES, OUTCOMES, REASONS, ago, call, day, deskReason, rupees, time, why } from './api'
+import { ApiError, EVENTS, LANGUAGES, OUTCOMES, REASONS, REQUESTS, VISITS, ago, call, day, deskReason, rupees, time, why } from './api'
 import { Bubbles, type Message } from './Chat'
-import { City, Header, Icon, Scene, Tick, cityName } from './parts'
+import { Header, Icon, Scene, Tick, Town, cityName } from './parts'
 import { type Step, StepLine, actionName, describe } from './Steps'
+import { skyOf, skyline, stateOf } from './town'
 
 interface Row {
   id: string; awb: string; brand: string; reason: string; city: string; language: string; attempt: number; cod_amount: number
-  phone: string; state: string; mode: string; outcome: string | null; desk_reason: string | null; failed_at: string; updated_at: string; at_risk: number; nobody_came: boolean; called: boolean
+  phone: string; state: string; mode: string; outcome: string | null; desk_reason: string | null; failed_at: string; updated_at: string; at_risk: number; nobody_came: boolean; called: boolean; pincode: string | null; visit: string | null; requests: string[]
 }
 interface Booking { date: string; slot: string }
 interface TeamReply { means: string; text: string }
@@ -19,7 +20,7 @@ export function TeamOnly({ children }: { children: ReactNode }) {
   const [error, setError] = useState('')
   const check = () => { call('/counts').then(() => setSignedIn(true), e => e instanceof ApiError && e.status === 401 ? setSignedIn(false) : setError(why(e))) }
   useEffect(check, [])
-  return <><Scene /><Header />{signedIn === null ? <p className="empty">{error || 'Opening…'}</p> : signedIn ? children : <SignIn done={check} />}</>
+  return <><Scene /><Header team={signedIn === true} />{signedIn === null ? <p className="empty">{error || 'Opening…'}</p> : signedIn ? children : <SignIn done={check} />}</>
 }
 
 function SignIn({ done }: { done: () => void }) {
@@ -55,7 +56,7 @@ const status = (r: Row) => r.mode === 'human' ? 'You are handling this'
 export function Desk() {
   const [selected, setSelected] = useState<string | null>(location.pathname.split('/')[2] ?? null)
   const [view, setView] = useState<string>(selected ? '' : 'desk')
-  const [filters, setFilters] = useState({ reason: '', language: '', search: '' })
+  const [filters, setFilters] = useState({ reason: '', language: '', city: new URLSearchParams(location.search).get('city') ?? '', search: '' })
   const [rows, setRows] = useState<Row[] | null>(null)
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [error, setError] = useState('')
@@ -89,13 +90,13 @@ export function Desk() {
       <div className="pagehead">
         <div>
           <h1>{n === undefined ? 'Orders' : n === 0 ? 'No orders need you' : n === 1 ? '1 order needs you' : `${n} orders need you`}</h1>
-          {counts.rupees_waiting > 0 && <p className="lead">Worth {rupees(counts.rupees_waiting)}. The biggest risk is on top.</p>}
+          {counts.rupees_waiting > 0 && <p className="lead">Worth {rupees(counts.rupees_waiting)}. The most urgent is on top.</p>}
         </div>
         <div className="views">{VIEWS.map(([code, label]) => <button key={code} aria-pressed={view === code} onClick={() => { setView(code); setRows(null); open(null) }}>{label}{code && <small>{counts[code]}</small>}</button>)}</div>
       </div>
       <div className="filters">
         <input type="search" aria-label="Find by order number, city or shop" placeholder="Order number, city or shop" value={filters.search} onChange={e => setFilters({ ...filters, search: e.target.value })} />
-        {choose('reason', 'Any reason', REASONS)}{choose('language', 'Any language', LANGUAGES)}
+        {filters.city && <button className="only" onClick={() => setFilters({ ...filters, city: '' })}>Only {cityName(filters.city)} ✕</button>}{choose('reason', 'Any reason', REASONS)}{choose('language', 'Any language', LANGUAGES)}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <div className={`desk ${selected ? 'two' : ''}`}>
@@ -104,7 +105,7 @@ export function Desk() {
             ? <p className="empty">{view === 'desk' && !filters.search ? 'Nobody is waiting for you. The agent is handling every chat.' : 'No orders match.'}</p>
             : <ul>{rows.map(r => (
               <li key={r.id}><button aria-pressed={r.id === selected} onClick={() => open(r.id)}>
-                <City name={r.city} waiting={needsYou(r)} /><b>{cityName(r.city)}</b><b className="amount" title="Cash on delivery">{rupees(r.cod_amount)}</b>
+                <Town pincode={r.pincode} waiting={needsYou(r)} /><b>{cityName(r.city)}</b><b className="amount" title="Cash on delivery">{rupees(r.cod_amount)}</b>
                 <span>{status(r)}</span><small>{r.nobody_came ? 'Says nobody came' : r.brand}</small><small className="ago"><Icon name="clock" />{ago(r.updated_at)}</small>
               </button></li>))}</ul>}
         </section>
@@ -125,6 +126,8 @@ const HELP: Record<string, [string, string]> = {
   write_outcome_unknown: ['The courier system did not confirm', 'We do not know yet if it was saved. We keep checking.'],
   already_done_differently: ['The courier system has a different booking', 'Look at the courier record before you reply.'],
   opt_out_not_saved: ['STOP is not saved in the courier system yet', 'We are silent already, and we keep trying to save it.'],
+  promise_broken: ['The parcel did not come', 'We asked after the promised time, and the customer says they do not have it.'],
+  visit_unclear: ['Please read the last message', 'We asked if the parcel came, and the answer was not clear.'],
   no_payment_link: ['The courier system gave no payment link', 'The customer wants to pay online.'],
 }
 function headline(d: Detail): [string, string] {
@@ -163,17 +166,20 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
   }
   if (!data) return <article className="box case"><p className="empty">{error || 'Loading…'}</p></article>
   const human = data.mode === 'human', stopped = data.state === 'opted_out'
-  const canChange = data.booked && (data.state === 'done' || data.desk_reason === 'change_after_done')
+  const canChange = data.booked && (data.state === 'done' || ['change_after_done', 'promise_broken'].includes(data.desk_reason ?? ''))
   const [title, detail] = headline(data)
   return (
     <article className="box case" aria-label={`Order ${data.awb}`}>
       <button className="back" onClick={close}>‹ All orders</button>
-      <p className="meta small"><span>{data.brand}, {cityName(data.city)}</span><span>Order {data.awb}</span><span>{rupees(data.cod_amount)} cash on delivery</span><span>Phone {data.phone}</span></p>
+      <div className="banner" style={{ background: skyOf(data.pincode) }}><svg viewBox="-280 -84 560 98" preserveAspectRatio="xMidYMax slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: skyline(data.pincode, 620) }} /></div>
+      <p className="meta small"><span>{data.brand}, {cityName(data.city)}{stateOf(data.pincode) && stateOf(data.pincode) !== cityName(data.city) ? `, ${stateOf(data.pincode)}` : ''}</span><span>Order {data.awb}</span><span>{rupees(data.cod_amount)} cash on delivery</span><span>Phone {data.phone}</span></p>
       {changing && data.booked ? <Change booked={data.booked} cancel={() => setChanging(false)} save={async body => { const ok = await act('correct', body); if (ok) setChanging(false); return ok }} />
         : <>
           <Path data={data} />
           <h2>{title}</h2>
           <p className="lead">{detail}</p>
+          {data.visit && data.booked && <BothSides data={data} />}
+          {data.requests.length > 0 && <p className="flag calm"><Icon name="phone" /><span><b>For the rider:</b> {data.requests.map(r => REQUESTS[r]).join(', ')}.{data.booked ? ' This is in the courier’s note.' : ''}</span></p>}
           {data.nobody_came && <p className="flag"><Icon name="bell" /><span><b>The customer says nobody came.</b> The courier wrote “{REASONS[data.reason].toLowerCase()}”.{data.booked && ' The courier system has a note about it.'}</span></p>}
           <div className="actions">
             {canChange && <button className={needsYou(data) ? 'main' : ''} onClick={() => setChanging(true)}><Icon name="edit" />Change the delivery time</button>}
@@ -200,6 +206,20 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
         </div>
       </div>
     </article>
+  )
+}
+
+/** Both sides next to each other: what we promised, what the customer says, and what the courier system holds. */
+function BothSides({ data }: { data: Detail }) {
+  const [tms, setTms] = useState<Tms | null>(null)
+  useEffect(() => { call<Tms>(`/conversations/${data.id}/tms`).then(setTms, () => {}) }, [data.id, data.visit])
+  const missed = data.visit === 'nobody' || data.visit === 'not_received', last = tms?.timeline.at(-1)
+  return (
+    <dl className="promise">
+      <div><dt>We promised</dt><dd>{booking(data.booked!)}</dd></div>
+      <div className={missed ? 'missed' : ''}><dt>Customer says</dt><dd>{VISITS[data.visit!]}</dd></div>
+      <div><dt>Courier’s record</dt><dd>{last ? <>{plain(last.event)}<small>{time(last.at)}</small></> : '…'}</dd></div>
+    </dl>
   )
 }
 
@@ -259,7 +279,7 @@ function Change({ booked, save, cancel }: { booked: Booking; save: (body: unknow
 }
 
 const plain = (code: string) => {
-  if (code === 'NDR') return 'Delivery failed'
+  if (EVENTS[code]) return EVENTS[code]
   const words = code.replaceAll('_', ' ').toLowerCase()
   return words[0].toUpperCase() + words.slice(1)
 }
