@@ -21,8 +21,9 @@ We tested 138 ways to say yes. The agent missed 68: "done", "perfect", "👍👍
 | Angry, old, confused, in a hurry | 31 of 39 |
 | Mixed | 32 of 40 |
 | Mixed, after all of the above | 36 of 38 |
+| Mixed, one more | 30 of 38 |
 
-After the fixes all 275 end with the courier system exactly right, and they are now tests (`eval/data/hard_chats.jsonl`). We wrote these chats ourselves, so the fair number is the last fresh batch, 36 of 38, not the 275. The AI step is there for the rest.
+After the fixes all 313 end with the courier system exactly right, and they are now tests (`eval/data/hard_chats.jsonl`). We wrote these chats ourselves, so the fair number is the last two fresh batches together, 66 of 76 (87%), not the 313. The AI step is there for the rest.
 
 **The worst ones we found**
 - "STOP. I do not want this." was not a STOP, because the message had more than three words.

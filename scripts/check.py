@@ -60,7 +60,7 @@ def lint():
 
 
 def tests():
-    ok, out = run("-m", "pytest", "-q", "-x", cwd=ROOT / "backend")
+    ok, out = run("-m", "pytest", "-q", "-x", "-n", "auto", cwd=ROOT / "backend")
     return ok, out.splitlines()[-1] if ok else out
 
 

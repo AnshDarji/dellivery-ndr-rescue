@@ -119,3 +119,14 @@ def test_a_bus_stop_is_not_a_stop(text):
 def test_the_hindi_full_stop_is_not_part_of_the_word():
     u = understand("कल नहीं, परसों सुबह।", MONDAY)
     assert (u.day, u.slot) == (dt.date(2026, 12, 23), "morning")
+
+
+def test_a_four_digit_flat_is_not_a_pincode():
+    a = understand("Apartment 1204, Tower 3, Prestige Heights", MONDAY).address
+    assert a.line1 == "Apartment 1204, Tower 3, Prestige Heights" and not a.bad_pincode
+    assert understand("pincode number 4110, near temple", MONDAY).address.bad_pincode == "4110"
+
+
+def test_busy_until_an_hour_leaves_the_rest_of_that_day():
+    u = understand("I'll be in a meeting till 3 tomorrow, so come after 4.", MONDAY)
+    assert (u.day, u.slot) == (dt.date(2026, 12, 22), "evening")

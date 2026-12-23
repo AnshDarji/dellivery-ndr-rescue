@@ -35,7 +35,7 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell in the region of
 |---|---|---|
 | M1 Discovery note | Done | `docs/discovery.md` |
 | M2 TMS client: retries, rate limit, pagination, no double booking | Done | `tms.py`, `tests/test_tms.py` |
-| M3 Conversation: 5 failure reasons, 4 languages, confirm, one reminder | Done, 275 whole chats as tests | `engine.py`, `messages.py` |
+| M3 Conversation: 5 failure reasons, 4 languages, confirm, one reminder | Done, 313 whole chats as tests | `engine.py`, `messages.py` |
 | M4 Write-back and timeline | Done | Console, "History" and "Courier" |
 | M5 Console: filters, chat, takeover, metrics | Done, with ready replies in the customer's language | `/console` |
 | M6 Safety: masking, no promises, STOP | Done | `privacy.py`, `checker.py` |

@@ -61,6 +61,9 @@ ORDINAL = re.compile(  # "on 24th", "24th afternoon", but not "4th floor"
 CLOCK = re.compile(rf"(?<!\d)(\d{{1,2}})(?::\d\d)? ?(?:(am|pm|baje|bje|बजे)(?!{_L})|(மணி|mani(?:kku)?))", re.I)
 # "office in the morning" rules the morning out; "office me hu, shaam ko aana" does not rule the evening out.
 AFTER_HOUR = re.compile(r"\b(?:after|around|post) (\d{1,2})(?!\d| ?(?:st|nd|rd|th|days?|hours?|hrs?|min|rupees|rs|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|am|pm|%))|\b(?:at (\d{1,2})(?= ?(?:$|[,.]|tomorrow|today|sharp|o.clock))|between (\d{1,2})(?!\d))|(?<!\d)(\d{1,2}) (?:ke baad|के बाद|மணிக்கு மேல|(?:se|से) \d{1,2}(?!\d))", re.I)
+THAN = _rx(r"than (?:the )?\w+")  # "evening is better than morning"
+TIME_AFTER = re.compile(r"\b(?:after|between|around) \d|\d ke baad", re.I)
+TILL_HOUR = re.compile(r"\b(?:till|until|upto|up to) \d{1,2}(?!\d)|\d ?(?:baje )?tak\b", re.I)
 BUSY_BEFORE = re.compile(r"\b(?:at work|busy|away|out|not free|office)\b(?:(?!\b(?:hu|hun|hoon|hai|rahunga|rahungi|come|send|deliver)\b)[^,.])*$", re.I)
 # "kal" is also yesterday: "kal koi nahi aaya", "कल मिल गया था".
 YESTERDAY = re.compile(r"(?<!\w)(?:kal|kl|कल)(?!\w)(?:(?!bhej|aana|aao|aa ja|deliver|de do|भेज|आना|आओ)[^,.।])*?(?:aaya|aya|aaye|gaya|gya|tha|thi|mila|kiya|आया|आए|गया|था|थी|मिला|किया)(?!\w)", re.I)
@@ -118,11 +121,11 @@ ASKS_WHEN = _rx(
     r"|kab (?:tak )?(?:aayega|ayega|aaega|aega|milega|aaoge|aayenge|deliver|aa raha)|(?:order|parcel|saman|samaan) (?:kahan?|kidhar)|(?:phir|fir) ?se|dobara"
     "|कब (?:तक )?(?:आएगा|आयेगा|मिलेगा|आओगे|आएंगे)|(?:ऑर्डर|पार्सल|सामान) (?:कहाँ|कहां)|फिर से|दोबारा", "எப்போ|எப்ப |எங்கே|எங்க |மறுபடி|மீண்டும்|திரும்ப அனுப்பு|eppo|enga irukk|marubadi|thirumba anuppu")
 NOT_ONLINE = _rx(
-    r"(?:don't|dont|do not|not|won't|will not|can't|cannot|no) (?:want to |want )?(?:pay |do |make )?online(?: payment)?|online (?:payment |pay )?(?:nahi|nahin|nhi|mat|na)(?: \\w+)?"
+    r"(?:don't|dont|do not|not|won't|will not|can't|cannot|no) (?:want to |want )?(?:pay |do |make )?online(?: payment)?|online (?:payment |pay )?(?:is )?(?:nahi|nahin|nhi|mat|na|not)(?: \w+)?"
     "|ऑनलाइन (?:पेमेंट |भुगतान )?नहीं", "ஆன்லைன்[^ ]* வேண்டாம்|online vendam")
 ALREADY_PAID = _rx("already paid|paid already|have paid|pay kar diya|payment kar diya|payment ho gaya|पेमेंट कर दिया|भुगतान कर दिया")
 PREPAID_RX = _rx(
-    r"pay online|online pay|online payment|online (?:kar|de|dun|du|transfer|bhej|ho)\w*|pay now|upi|gpay|g pay|google pay|phonepe|phone pe|paytm|payment link|card payment|pay (?:by|with|using) (?:card|upi)|debit card|credit card|(?:send|share)(?: me)?(?: the| a)? link|link (?:bhej|do|de|send|share)\w*"
+    r"pay online|online pay|online (?:is|works|theek|thik|sahi|chalega|hi)|(?:ok|okay|then|yes|haan|via|through|toh|to) online|online payment|online (?:kar|de|dun|du|transfer|bhej|ho)\w*|pay now|upi|gpay|g pay|google pay|phonepe|phone pe|paytm|payment link|card payment|pay (?:by|with|using) (?:card|upi)|debit card|credit card|(?:send|share)(?: me)?(?: the| a)? link|link (?:bhej|do|de|send|share)\w*"
     "|prepaid|ऑनलाइन|यूपीआई|पेटीएम|फोन ?पे|गूगल पे|जीपे|कार्ड से|लिंक (?:भेज|भेजो|दो)", "ஆன்லை|யுபிஐ|லிங்க்|ஜிபே|கூகுள் பே|போன்பே")
 NOT_ORDERED = _rx(
     r"(?:never|not|didn't|didnt|did not) (?:order|ordered|place|placed)|wasn't me|not my (?:order|parcel)|(?:isn't|is not|not) mine|fake order"
@@ -165,6 +168,8 @@ YES_FILLER = set("it's its it is that that's this all good please pls thanks tha
 # These add nothing to a yes: "haan bhej do", "ok book it bro", "ஆமா பண்ணுங்க".
 WITH_YES = YES_FILLER | set("bro yaar da thing sounds works for me book send kardo bhej dijiye done accha acha achha "
                             "a lot ab now again of course same abhi अब "
+                            "would will be suits suit nice ye yeh yahi wahi mera meri sakte sakta hain ho aa "
+                            "பண்ணலாம் செய்யலாம் அனுப்பலாம் pannalam anuppalam "
                             "beta uncle aunty didi madam mam boss dear anna akka thambi baba le jao jaiye बेटा दीदी अंकल मैडम ले जाओ जाइए "
                             "looks look bhejo bhejna bhejiye anuppungal pannungal भेजो भेजिए भेजिये அனுப்புங்கள் பண்ணுங்கள் செய்யுங்கள் "
                             "dhanyavaad dhanyavad dhanyawad shukriya bahut the address very much so "
@@ -215,6 +220,8 @@ def understand(raw: str, today: dt.date) -> Understanding:
     if away:  # the day named there does not work; another part of the message may name one that does
         rest = ", ".join(part for part in CLAUSE.split(text) if not AWAY_RX.search(part))
         u.day, u.slot = find_day(YESTERDAY.sub("", rest), today), find_slot(rest)
+        if u.slot and not u.day and TILL_HOUR.search(text):  # "in a meeting till 3 tomorrow, so come after 4"
+            u.day = find_day(YESTERDAY.sub("", text), today)
         away = u.no = not (u.day or u.slot)
 
     u.address = parse_address(text)
@@ -277,7 +284,7 @@ def is_opt_out(text: str) -> bool:
 
 def is_yes(text: str) -> bool:
     """Every word must be a yes-word or filler, so "yes but evening" never counts as a yes. Nor does "yes?"."""
-    if "?" in text or re.match(r"(?:is|are|was|did|has|can|kya|क्या) ", text, re.I):
+    if "?" in text or re.match(r"(?:is|are|was|did|does|has|can|will|would|could|should|kya|क्या) ", text, re.I):
         return False
     text = re.sub(r"([👍👌✅🆗])", r" \1 ", SMILE.sub(" ", text.lower()))
     text = re.sub(r"([a-z])\1{2,}", r"\1", text)  # yesss, haaan
@@ -318,6 +325,7 @@ def _kept(rx, text: str) -> tuple[bool, str]:
 
 
 def find_slot(text: str) -> str | None:
+    text = THAN.sub("", text)
     found = [name for name, rx in SLOTS.items() if _kept(rx, text)[0]]
     if not found and (m := CLOCK.search(text)):
         return _slot_at(int(m[1]), (m[2] or "").lower())
@@ -391,22 +399,31 @@ TALK = _rx("i|i'm|i've|my|sorry|think|please|it|you|typed|wrong|oh|actually|hi|h
 SENTENCE = r"[,\n]|(?<=[^\W\d_]{3})[.!।] +(?=[^\W\d_])"  # not after "No." or "M.G."
 HOUSE_IS = re.compile(r"^(?:the |my |mera |meri )?(?:house|flat|door|plot|makan|makaan|ghar ka) (?:number|no\.?|nambar) (?:is|hai) +(?=\S*\d)", re.I)
 LEFTOVERS = {"the", "my", "and", "is", "aur", "hai", "mera", "और", "है", "மற்றும்", "the area"}
-IN_ONE_BREATH = re.compile(r"(\d[^,\n]*?) +((?:near|opposite|opp\.?|behind|beside|next to) )", re.I)  # "12 rose road near sbi atm"
+IN_ONE_BREATH = re.compile(r"(\d[^,\n]*?) +((?:near|opposite|opp\.?|behind|beside|next to|(?:nearest )?landmark(?: is)?:?) )", re.I)  # "12 rose road near sbi atm"
 NO_NUMBER = _rx(r"no (?:house|flat|door) (?:number|no)|(?:house|flat|door|ghar ka|makan ka|makaan)? ?(?:number|no|nambar) (?:nahi|nahin|nhi|illa)|(?:don't|dont|do not) have (?:a |any )?(?:house |flat |door )?number"
                 "|नंबर नहीं|नम्बर नहीं", "எண் இல்லை|நம்பர் இல்லை")
+
+
+def _is_house_number(text: str, m: re.Match) -> bool:
+    """"Apartment 1204, Tower 3": four digits with more address after them. A pincode comes last or has its name."""
+    return m[1].isdigit() and len(m[1]) == 4 and m[0].strip() == m[1] and "pin" not in text[:m.start()][-14:].lower() \
+        and bool(re.match(r"[, ]+[^\W\d_]{3}", text[m.end():])) and not _LANDMARK[0].match(text[m.end():].strip(" ,"))
 
 
 def parse_address(text: str) -> Address:
     text, a = clean(text), Address()
     if m := DIGIPIN.search(text):
         a.digipin, text = m[1].replace("-", "").upper(), DIGIPIN.sub("", text)
-    for m in _PIN.finditer(text):
+    pins = [m for m in _PIN.finditer(text) if not _is_house_number(text, m)]
+    for m in pins:
         digits = m[1].replace(" ", "")
         if len(digits) == 6 and digits[0] != "0":
             a.pincode, a.bad_pincode = digits, None
         elif not a.pincode:
             a.bad_pincode = digits
-    rest = _PIN.sub("", text)
+    rest = text
+    for m in reversed(pins):
+        rest = rest[:m.start()] + rest[m.end():]
     while (shorter := _LEAD.sub("", rest)) != rest:  # "House no is missing. Full address: ..."
         rest = shorter
     rest = _IT_IS.sub("", re.sub(r"\bopp\. ?", "opposite ", rest, flags=re.I))
@@ -424,7 +441,7 @@ def parse_address(text: str) -> Address:
     first = next((i for i, part in enumerate(line) if re.search(r"\d", part)), 0)
     line = [part for i, part in enumerate(line) if i >= first or not TALK.search(part)]
     # A deliverable line needs a house number; without one this may be ordinary text, or a village.
-    is_time = line and (any(rx.search(line[0]) for rx in (ORDINAL, CALENDAR, CLOCK)) or SLASHED.search(line[0]) and find_slot(line[0])) and not PLACE.search(line[0])  # "24th afternoon"
+    is_time = line and (any(rx.search(line[0]) for rx in (ORDINAL, CALENDAR, CLOCK, TIME_AFTER)) or SLASHED.search(line[0]) and find_slot(line[0])) and not PLACE.search(line[0])  # "24th afternoon"
     if line and re.search(r"\d", line[0]) and not is_time:
         a.line1 = ", ".join(line)
     elif line and not NO_NUMBER.search(rest):
