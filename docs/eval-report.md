@@ -1,6 +1,6 @@
 # Evaluation report
 
-Made by `eval/report.py` on 2026-12-22. Do not edit by hand.
+Made by `eval/report.py` on 2026-12-23. Do not edit by hand.
 
 ## Sample chats: 300 of 300
 A chat passes only if the TMS ends up exactly right: the right write, once, with the right details, and nothing before a yes. 8% of TMS calls fail on purpose. After each address fix the chat goes on to book the delivery.

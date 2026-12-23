@@ -9,6 +9,11 @@ When a cash-on-delivery order fails, this agent messages the customer in English
 | Live link | *not deployed yet* |
 | Console login | *added when the link is live* |
 
+| | |
+|---|---|
+| ![First page](docs/images/start.jpg) | ![The chat, and the courier system's own record](docs/images/chat.jpg) |
+| ![Orders that need a person](docs/images/orders.jpg) | ![What happens when the courier system fails](docs/images/tests.jpg) |
+
 ## A two-minute tour
 Each chat is the live agent on a new test order.
 1. **Break it.** On the first page, switch on "Break the courier system", start a chat, write "kal subah bhej do", then "haan". The courier system's answer gets lost twice, and its own record still shows one booking.
