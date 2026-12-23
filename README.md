@@ -72,7 +72,7 @@ Numbers and their limits are in [`docs/eval-report.md`](docs/eval-report.md), ma
 - 300 of 300 sample chats end correctly. They reuse a few sentences and we built our rules from them, so this proves the flow, not our understanding of real people.
 - On 105 new, messy messages the agent understood 37 the day before. Now 77 are right, and nothing it misreads is saved without a yes.
 - We killed our own server three times during 60 chats: 60 ended with the right booking, nobody was booked twice (`eval/crash_test.py`).
-- A checker visits 6,670 conversation states and finds no broken safety rule.
+- A checker visits 11,264 conversation states and finds no broken safety rule.
 
 ## Test hooks for the judges
 On when `EVAL_HOOKS_ENABLED=true`. Paths and shapes are exactly as in the brief.
@@ -91,4 +91,4 @@ curl -X POST $URL/api/eval/conversations/$ID/messages -H 'Content-Type: applicat
 
 More: [`ARCHITECTURE.md`](ARCHITECTURE.md) · [`docs/build-log.md`](docs/build-log.md) (what broke) · [`docs/tms-notes.md`](docs/tms-notes.md) (how the TMS really behaves)
 
-All drawings on the site are our own, made in `frontend/src/art.ts` and `town.ts`. Nobody drew the towns: the pincode decides the land and the buildings. Fonts: Newsreader, Wix Madefor and Anek, under the SIL Open Font License.
+All drawings on the site are our own, made in `frontend/src/art.ts` and `town.ts`. The monuments on the first page are drawn by hand in code; every other town is drawn from its pincode. Fonts: Newsreader, Wix Madefor and Anek, under the SIL Open Font License.

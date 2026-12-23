@@ -97,14 +97,14 @@
  "reader": "our rules and our own examples; the AI step is not measured yet",
  "checker": {
   "depth": 3,
-  "states": 6728,
-  "steps_tried": 23324,
+  "states": 11264,
+  "steps_tried": 39690,
   "violations": 0
  },
  "crash": {
   "chats": 60,
   "kills": 3,
-  "seconds": 20,
+  "seconds": 22,
   "finished": 60,
   "exactly_right": 60,
   "booked_twice": 0

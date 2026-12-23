@@ -82,11 +82,6 @@ export function skyline(pincode: string | null | undefined, width: number): stri
   const pin = whole(pincode)
   return pin ? line(1.5, back(pin, width) + row(pin, width - 10, sizeOf(pin), true) + front(pin, width) + p(`M${-width / 2 - 12} 0H${width / 2 + 12}`)) : anyWide(width)
 }
-/** Only its three or four buildings, to stand on the globe with open sky around them. */
-export const onGlobe = (pincode: string) => {
-  const pin = whole(pincode)
-  return pin ? line(1.3, row(pin, sizeOf(pin) > 1 ? 92 : 84, sizeOf(pin), false)) : line(1.5, pinMark(1.2))
-}
 export const skyOf = (pincode: string | null | undefined): string => {
   const pin = whole(pincode), land = pin ? landOf(pin) : 'plain'
   return `linear-gradient(#fff, ${SKY[land]} 60%, ${land === 'desert' ? '#ffe9ad' : '#c9dcff'})`

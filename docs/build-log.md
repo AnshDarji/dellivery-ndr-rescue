@@ -7,6 +7,8 @@ What broke or surprised us, why, and what we changed. Newest first.
 
 **The pictures.** Famous cities had a drawn monument, every other town a grey stone. With 30 cities the page looked half empty, and a customer in Sasaram got less than one in Mumbai. Now each town draws itself from its pincode: the first digits decide between sea, hills, desert, river and plains, the rest picks the buildings.
 
+**Too much of it.** Then we put towns everywhere: behind every page, above every order. The owner's verdict: crowded. We took out what answered no question. Today went from nine boxes to one, and the first page kept its monuments.
+
 **The numbers.** The first design showed "88%" for 7 of 8 parcels and marked the "worst hours" in orange even when every hour was the same. With fewer than 5 answers we now show the count, and hours are marked only when they clearly stand out.
 
 **A reviewer's catch:** adding a column to a table does nothing for a database that already exists. Orders saved before would have shown the "unknown city" picture for ever. The column is now added by itself, and the next sweep of the feed fills it.
