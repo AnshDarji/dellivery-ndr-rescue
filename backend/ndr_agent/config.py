@@ -34,6 +34,8 @@ class Settings:
     auto_contact_hours: int = 0  # message customers whose delivery failed this recently; 0 = nobody
     groq_api_key: str = ""
     gemini_api_key: str = ""
+    groq_api_key_spare: str = ""  # takes over when the main key stops working, never to get past a limit
+    gemini_api_key_spare: str = ""
     groq_model: str = ""
     gemini_model: str = ""
     llm_daily_limit: int = 2000
@@ -55,6 +57,7 @@ class Settings:
             handoff_after=int(get("HANDOFF_AFTER_REMINDER_MINUTES", cls.handoff_after)),
             public_url=get("PUBLIC_URL", ""), auto_contact_hours=int(get("AUTO_CONTACT_HOURS", 0)),
             groq_api_key=get("GROQ_API_KEY", ""), gemini_api_key=get("GEMINI_API_KEY", ""),
+            groq_api_key_spare=get("GROQ_API_KEY_SPARE", ""), gemini_api_key_spare=get("GEMINI_API_KEY_SPARE", ""),
             groq_model=get("GROQ_MODEL", ""), gemini_model=get("GEMINI_MODEL", ""),
             llm_daily_limit=int(get("LLM_DAILY_LIMIT", cls.llm_daily_limit)))
         if settings.tms_base_url != "fake" and settings.secret_key in ("local-only", "change-me"):

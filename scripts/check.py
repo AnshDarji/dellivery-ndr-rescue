@@ -57,6 +57,7 @@ PLANTED_BUGS = [
     ("saves the wrong city", ENGINE, '"city": ndr.city', '"city": "Delhi"'),
     ("reads a day the customer ruled out as a request", WHEN, "when.refused |= busy", "pass"),
     ("books at the wrong address", ENGINE, 'or c.expecting == "line1" and not c.misses)', ")"),
+    ("a spare key is used to get past the daily limit", "backend/ndr_agent/reader.py", 'return response.status_code in (400, 401, 403) and "api key" in response.text.lower()', "return response.status_code >= 400"),
     ("a name reaches the AI company", "backend/ndr_agent/privacy.py", "return _hide_names(text)", "return text"),
 ]
 

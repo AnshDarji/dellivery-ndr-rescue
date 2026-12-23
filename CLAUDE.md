@@ -41,7 +41,7 @@ python3 -m venv .venv && .venv/bin/pip install -e 'backend[dev]'   # set up
 - `docs/PLAN.md`: phases, acceptance checks and cut order. `docs/build-log.md`: what broke and what we changed, newest first.
 
 ## How we work
-- The free AI plans end at 100 (Groq) and 500 (Gemini) questions a day, and the live site needs them. Test with the recorded answers (`eval/recorded.py`). No keys of several accounts: both companies forbid it.
+- The free AI plans end at 100 (Groq) and 500 (Gemini) questions a day, and the live site needs them. Test with the recorded answers (`eval/recorded.py`). Never join several accounts to get past a limit (Groq forbids it by name); a spare key is only for a main key that stopped working.
 - A new set of messages is scored once before anything is changed, and that number goes into `eval/data/first_try.json`.
 - Build features with the `build-slice` skill. Close each phase with the `phase-gate` skill.
 - Fix a bug by first writing the test that shows it.

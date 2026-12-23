@@ -72,6 +72,7 @@ class Provider:
     model: str
     dollars_in: float  # per million tokens
     dollars_out: float
+    spare: str = ""  # a second key, for the day the first one is deleted, expired or blocked
 
 
 # List prices checked on 23 December 2026. The rupee rate is a round assumption.
@@ -82,13 +83,13 @@ RUPEES_PER_DOLLAR = 90
 
 class Reader:
     def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None):
-        def provider(url, key, model):
-            return Provider(url, key, model, *PRICES.get(model, (1.0, 5.0))) if key else None
+        def provider(url, key, model, spare):
+            return Provider(url, key, model, *PRICES.get(model, (1.0, 5.0)), spare=spare) if key else None
 
         self.groq = provider("https://api.groq.com/openai/v1/chat/completions", settings.groq_api_key,
-                             settings.groq_model or "openai/gpt-oss-120b")
+                             settings.groq_model or "openai/gpt-oss-120b", settings.groq_api_key_spare)
         self.gemini = provider("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-                               settings.gemini_api_key, settings.gemini_model or "gemini-3.5-flash-lite")
+                               settings.gemini_api_key, settings.gemini_model or "gemini-3.5-flash-lite", settings.gemini_api_key_spare)
         self._http = httpx.Client(timeout=8, transport=transport)
 
     @property
@@ -105,15 +106,22 @@ class Reader:
                 break  # otherwise it refused or failed, for example too many calls a minute: ask the other company
         return meaning, call
 
+    def _post(self, provider: Provider, masked: str) -> httpx.Response:
+        return self._http.post(provider.url, headers={"Authorization": f"Bearer {provider.key}"}, json={
+            "model": provider.model, "temperature": 0,
+            "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": masked}],
+            "response_format": {"type": "json_schema",
+                                "json_schema": {"name": "reading", "strict": True, "schema": SCHEMA}}})
+
     def _ask(self, provider: Provider, masked: str, today: dt.date) -> tuple[Understanding | None, Call]:
         call = Call(provider.model, masked)
         started = time.monotonic()
         try:
-            response = self._http.post(provider.url, headers={"Authorization": f"Bearer {provider.key}"}, json={
-                "model": provider.model, "temperature": 0,
-                "messages": [{"role": "system", "content": PROMPT}, {"role": "user", "content": call.masked}],
-                "response_format": {"type": "json_schema",
-                                    "json_schema": {"name": "reading", "strict": True, "schema": SCHEMA}}})
+            response, spare = self._post(provider, masked), provider.spare
+            if spare and _key_stopped_working(response):
+                log.warning("The key for %s stopped working, the spare one takes over", provider.model)
+                provider.key, provider.spare = spare, ""
+                response = self._post(provider, masked)
             response.raise_for_status()
             body = response.json()
             usage = body.get("usage") or {}
@@ -127,6 +135,11 @@ class Reader:
             meaning = call.answer = None
         call.ms = round((time.monotonic() - started) * 1000)
         return meaning, call
+
+
+def _key_stopped_working(response: httpx.Response) -> bool:
+    """Not a limit (429): there the other company is asked. Both companies count per account and do not allow a second one to get past that."""
+    return response.status_code in (400, 401, 403) and "api key" in response.text.lower()
 
 
 def to_understanding(answer: dict, today: dt.date) -> Understanding | None:

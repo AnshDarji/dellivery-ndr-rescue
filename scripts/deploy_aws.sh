@@ -5,6 +5,7 @@
 #   curl -fsSLO https://raw.githubusercontent.com/AnshDarji/dellivery-ndr-rescue/main/scripts/deploy_aws.sh
 #   bash deploy_aws.sh             first time: asks for the keys, then creates everything
 #   bash deploy_aws.sh update      load the newest code from main
+#   bash deploy_aws.sh spare       save the spare AI keys, from .env in this folder or typed; then run update
 #   bash deploy_aws.sh status      is it up?
 #   bash deploy_aws.sh login       show the console login again
 #   bash deploy_aws.sh logs        last lines of the server log
@@ -85,6 +86,16 @@ case ${1:-create} in
     say "Loading the newest code"
     on_server "$load_and_start" || restart_with_newest
     exit ;;
+  spare)
+    in_file() { [[ -f .env ]] && sed -n "s/^$1=//p" .env | tail -n 1 | tr -d "\r\"' " || true; }
+    groq=$(in_file GROQ_API_KEY_SPARE) gemini=$(in_file GEMINI_API_KEY_SPARE)
+    [[ -n $groq$gemini ]] || { read -rsp "Spare Groq key: " groq; echo; read -rsp "Spare Gemini key: " gemini; echo; }
+    now=$(aws ssm get-parameter --name "$PARAM" --with-decryption --query Parameter.Value | tr -d '\r' | grep -v '_API_KEY_SPARE=')
+    [[ $now == *SECRET_KEY=* && -n $groq$gemini ]] || { echo "Nothing was changed: no spare key given, or the settings could not be read."; exit 1; }
+    aws ssm put-parameter --name "$PARAM" --type SecureString --overwrite --value "$now
+GROQ_API_KEY_SPARE=$groq
+GEMINI_API_KEY_SPARE=$gemini" >/dev/null
+    say "Saved. Now run: bash deploy_aws.sh update"; exit ;;
   login)
     aws ssm get-parameter --name "$PARAM" --with-decryption --query Parameter.Value | grep '^CONSOLE_' ; exit ;;
   logs) on_server "tail -n 15 /var/log/cloud-init-output.log; cd /opt/app && docker compose logs --tail 25 app"; exit ;;
@@ -103,7 +114,7 @@ case ${1:-create} in
     if none "$dist"; then say "Everything is gone."; else say "Server and keys are gone. Last step by hand: disable and delete CloudFront distribution $dist in the AWS console."; fi
     exit ;;
   create) ;;
-  *) echo "Use: create, update, status, login, logs or delete"; exit 1 ;;
+  *) echo "Use: create, update, spare, status, login, logs or delete"; exit 1 ;;
 esac
 
 say "Region: $REGION"

@@ -31,7 +31,7 @@ flowchart LR
 ## The life of one message
 1. The message is saved as "not handled".
 2. A worker takes a **lease** on the conversation, so two never work on it at once.
-3. Rules read it, in layers. If they cannot, or if the customer changes their mind, names several days or writes a lot, the AI reads a **masked** copy and picks a meaning from a fixed list. For such a message the AI says what is wanted, the rules add dates and requests for the rider. A STOP, a yes, money and an address are never the AI's to decide. Without a key, or when the AI fails, `similar.py` looks for the most alike of about 500 examples on our own server.
+3. Rules read it, in layers. If they cannot, or if the customer changes their mind, names several days or writes a lot, the AI reads a **masked** copy and picks a meaning from a fixed list. For such a message the AI says what is wanted, the rules add dates and requests for the rider. A STOP, a yes, money and an address are never the AI's to decide. If one company refuses, the other is asked. A spare key takes over when a main key is deleted or expires, but never to get past a daily limit: the companies count per account. Without a key, or when the AI fails, `similar.py` looks for the most alike of about 500 examples on our own server.
 4. The engine decides. Before any write it asks a question that states exactly what will be saved.
 5. After a clear yes, the TMS client writes with a fixed **idempotency key**.
 6. The new state, the replies, the steps and "handled" are saved in **one transaction**.
