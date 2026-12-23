@@ -29,7 +29,8 @@ Timeline events seen: `DELIVERY_FAILED`, `REATTEMPT_SCHEDULED`, `ADDRESS_UPDATED
 - Every write answers with `{awb, status, next_attempt, address, payment_mode, payment_link, opted_out}`, and each of the five shows its own change. Address text comes back exactly as sent. The note of a re-attempt stands word for word in the timeline.
 - `next_attempt` is `{"date": "2026-12-24", "slot": "morning"}`. A replay with another slot still returns the first one.
 - Errors look like `{"error": {"code": "BAD_DATE", "message": "..."}}`.
-- Sunday 27 Dec was refused, but it was also outside the window (23 to 26 Dec). A Sunday *inside* the window can be tested from 24 Dec.
+- Sunday 27 Dec is refused. On the 23rd because it was outside the window (`BAD_DATE`), and on the 24th, inside the window, with its own error: `SUNDAY`, "No deliveries on Sunday".
+- The window moves at midnight in India, not in London: one minute after it, the 23rd was refused.
 
 ## Idempotency (the important part)
 - Same `Idempotency-Key` again → original response replayed, header `Idempotent-Replay: true`, **no new timeline event**.

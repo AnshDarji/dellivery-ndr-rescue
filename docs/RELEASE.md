@@ -48,7 +48,6 @@ One failure here means no release, whatever the other scores say.
 
 ## Not checked
 - Hindi and Tamil replies by a native speaker. A second AI has read every line and we changed 70 sentences.
-- Sunday inside the booking window on the real TMS (possible from 24 December).
 - Speed on the live server with more than 18 customers at once.
 - The new reader together with the real AI on new messages (the free limit was used up on 23 December; planned for the 24th).
 - Real customers. All chats so far are ours.

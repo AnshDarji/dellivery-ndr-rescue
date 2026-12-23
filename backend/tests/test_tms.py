@@ -41,6 +41,13 @@ def test_someone_elses_booking_is_not_claimed_as_ours(tms, fake):
         tms.reattempt("N1", "AWB1", "2026-12-22", "morning")
 
 
+def test_a_sunday_inside_the_window_is_refused_like_in_the_real_system(tms, clock):
+    clock.advance(3 * 24 * 3600)  # Thursday, 24 December
+    with pytest.raises(TmsRejected) as e:
+        tms.reattempt("N1", "AWB1", "2026-12-27", "morning")
+    assert e.value.code == "SUNDAY"
+
+
 def test_rejection_is_not_retried_and_leaves_key_usable(tms, fake):
     with pytest.raises(TmsRejected) as e:
         tms.reattempt("N1", "AWB1", "2026-12-30", "morning")

@@ -117,9 +117,10 @@ class FakeTms:
         if action == "reattempt":
             self.last_note = body.get("note")  # tests look at what the courier would read
             today, date = self.clock.now().date(), dt.date.fromisoformat(body["date"])
-            # Sunday rejection comes from the TMS docs; not yet seen in the sandbox.
-            if not today <= date <= today + dt.timedelta(days=3) or date.weekday() == 6:
+            if not today <= date <= today + dt.timedelta(days=3):
                 return "BAD_DATE"
+            if date.weekday() == 6:
+                return "SUNDAY"
             if body["slot"] not in ("morning", "afternoon", "evening"):
                 return "BAD_SLOT"
             s["status"], s["next_attempt"] = "REATTEMPT_SCHEDULED", {"date": body["date"], "slot": body["slot"]}

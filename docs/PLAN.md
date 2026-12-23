@@ -33,7 +33,7 @@ Added in the day: nine wrong readings fixed (a denied cancel, OTPs, an empty "ok
 Left:
 1. Live link: **done on 23 December**, in Sydney. AWS does not allow CloudFront on this account until it is verified, so the server has its own certificate.
 2. AI step with real keys: **done on 23 December**, 97 of 105 new messages.
-3. Sunday inside the window, testable from 24 December.
+3. Sunday inside the window: refused with `SUNDAY`, measured on 24 December.
 4. A Hindi and a Tamil speaker reading the templates.
 5. `final-review` before submitting, and walkthrough practice.
 
