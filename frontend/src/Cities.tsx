@@ -89,7 +89,7 @@ export function Today() {
           {list.length ? <ol className="dofirst">{list.slice(0, 4).map(([key, title, detail, href], i) => <li key={key}><div><b>{title}</b><small>{detail}</small></div><a className={`button ${i ? '' : 'main'}`} href={href} aria-label={`Open ${title}`}>Open</a></li>)}</ol>
             : <p className="lead">{paused ? 'New messages wait for you, or for the end of the pause.' : 'The agent is handling every chat.'}</p>}
           {list.length > 4 && <a className="more-link" href={sample ? '/cities?sample' : '/console'}>See all {list.length}</a>}
-          {silent > 0 && <p className="small silent">{number(silent)} {silent === 1 ? 'customer' : 'customers'} did not answer our message and the reminder. <a href="/console?view=silent">Phone them when there is time</a></p>}
+          {silent > 0 && <p className="small silent">{number(silent)} {silent === 1 ? 'customer' : 'customers'} did not answer our reminder. <a href="/console?view=silent">Phone them when there is time</a></p>}
         </div>
         <div className="kept-side">
           <h2>Promises kept</h2>
@@ -98,7 +98,7 @@ export function Today() {
           {!sample && <dl><div><dt>Usual time to fix an order</dt><dd>{length(metrics?.minutes_to_resolve_median ?? null)}</dd></div><div><dt>Booked twice</dt><dd>{metrics?.double_bookings ?? 0}</dd></div></dl>}
         </div>
       </section>
-      <p className="under">{number(data.orders)} failed deliveries in {cities.length} {cities.length === 1 ? 'city' : 'cities'}.{!sample && ' These are test orders from the courier’s sandbox. Nobody is behind most of them, so most messages stay without an answer.'}{data.demo_answers > 0 && ` ${data.demo_answers} ${data.demo_answers === 1 ? 'answer comes' : 'answers come'} from demo chats.`}<SeeSample /></p>
+      <p className="under">{number(data.orders)} {sample ? 'failed deliveries' : 'test orders from the courier’s sandbox'} in {cities.length} {cities.length === 1 ? 'city' : 'cities'}.{!sample && ' Nobody is behind most of them, so few customers answer.'}<SeeSample /></p>
     </main>
   )
 }

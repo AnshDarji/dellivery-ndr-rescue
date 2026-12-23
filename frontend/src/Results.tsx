@@ -101,7 +101,7 @@ function FridayReport({ n }: { n: Numbers }) {
     `Booked twice: ${n.double_bookings}.`,
     n.visits.came + n.visits.nobody + n.visits.not_received ? `We asked after the delivery: ${n.visits.came} came, ${n.visits.nobody + n.visits.not_received} did not.` : '',
     n.nobody_came ? `${n.nobody_came} ${n.nobody_came === 1 ? 'customer says' : 'customers say'} nobody came. Please ask the courier.` : '',
-    n.where.desk ? `${n.where.desk} waiting for our team.` : 'Nobody is waiting for our team.', n.where.silent ? `${n.where.silent} did not answer yet and get a call from the team.` : '',
+    n.where.desk ? `${n.where.desk} waiting for our team.` : 'Nobody is waiting for our team.', n.where.silent ? `${n.where.silent} did not answer our reminder and get a call from the team.` : '',
     best?.rescued ? `Works best for: ${REASONS[best.name]?.toLowerCase() ?? best.name} (${best.rescued} of ${best.chats}).` : '',
   ].filter((line, i) => line || i === 1).join('\n')
   return (
@@ -115,7 +115,7 @@ function FridayReport({ n }: { n: Numbers }) {
 
 const Share = ({ part, all }: { part: number; all: number }) => <i className="share"><i style={{ width: `${100 * part / Math.max(all, 1)}%` }} /></i>
 
-const LED: [string, string][] = [['booked', 'New delivery booked'], ['online', 'Pays online'], ['address', 'Address fixed'], ['returned', 'Sent back'], ['desk', 'With your team'], ['silent', 'Did not answer'], ['waiting', 'Waiting for a reply'], ['stopped', 'Said STOP'], ['other', 'Closed without a booking']]
+const LED: [string, string][] = [['booked', 'New delivery booked'], ['online', 'Pays online'], ['address', 'Address fixed'], ['returned', 'Sent back'], ['desk', 'With your team'], ['silent', 'No answer'], ['waiting', 'Waiting for a reply'], ['stopped', 'Said STOP'], ['other', 'Closed without a booking']]
 interface Part { key: string; name: string; n: number }
 /** Stacks the parts of one column. Small ones keep enough room for their label. */
 function column(parts: Part[], top: number, unit: number) {

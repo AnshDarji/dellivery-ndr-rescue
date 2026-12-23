@@ -138,9 +138,8 @@ def compute(session, now: dt.datetime) -> dict:
         answers = list(s.scalars(select(db.EventRow.data).join(db.ConversationRow, db.ConversationRow.id == db.EventRow.conversation_id).where(
             db.EventRow.kind == "visit", db.ConversationRow.channel != "eval")))
         writes = dict(s.execute(select(db.WriteRow.status, func.count()).group_by(db.WriteRow.status)).all())
-        wrote = set(s.scalars(select(db.MessageRow.conversation_id).where(db.MessageRow.sender == "customer").distinct()))
     chats = [c for c, _ in pairs]
-    heard = [pair for pair in pairs if pair[0].id in wrote]  # the agent can only rescue who answers
+    heard = [pair for pair in pairs if place(pair[0]) not in ("silent", "waiting")]  # who writes once and then stops did not answer either
     rescued = [c for c in chats if is_rescued(c)]
     minutes = sorted((c.resolved_at - n.attempted_at).total_seconds() / 60 for c, n in pairs if c.resolved_at)
     fast = sum(within_30_min(c, n) for c, n in pairs)

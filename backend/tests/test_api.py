@@ -137,6 +137,7 @@ def test_somebody_who_never_answered_is_not_the_same_as_somebody_who_waits(desk,
     service = app.state.service
     asks, silent = (desk.post("/api/demo/start", json={"reason_code": "CUSTOMER_NOT_REACHABLE", "language": "en"}).json()["chat"] for _ in range(2))
     service.receive(asks, "HELP")
+    service.receive(silent, "wait")  # one word, and then nothing more: the parts must still add up
     with service.session() as s:
         row = s.get(db.ConversationRow, silent)
         row.state, row.desk_reason = "handed_off", "no_reply"
