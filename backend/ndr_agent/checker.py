@@ -19,8 +19,8 @@ START = dt.datetime(2026, 12, 25, 10, 0, tzinfo=IST)  # a Friday: Sunday is insi
 ADDRESS_1, ADDRESS_2 = "Flat 302, Rose Villa, near SBI ATM, 411021", "Flat 9, Lake View, near City Mall, 411004"
 MESSAGES = ["yes", "no", "ok thanks", "tomorrow morning", "sunday evening", "today evening", "tomorrow", "evening",
             "I won't be home tomorrow", ADDRESS_1, ADDRESS_2, "Flat 302, Rose Villa, near SBI ATM, 41102", "411004",
-            "pay online", "cancel it", "I never ordered this", "give me a discount", "you idiots", "call me before coming", "yes, call me first", "I didn't cancel it", "my otp is 482913", "HELP", "STOP", "blah blah"]
-SILENCE = ["wait 31 min", "wait 61 min", "wait 14 hours"]
+            "pay online", "cancel it", "I never ordered this", "give me a discount", "you idiots", "call me before coming", "yes, call me first", "I didn't cancel it", "my otp is 482913", "HELP", "STOP", "nobody came", "I have it", "blah blah"]
+SILENCE = ["wait 31 min", "wait 61 min", "wait 14 hours", "wait 60 hours"]  # the last one is past every slot we can book from a Friday
 FAILURES = {"": [], "tms down": ["500"] * 10, "answer lost": ["500-applied"] * 5}
 CONFIRMS = {"REATTEMPT_SCHEDULED": "confirm_reattempt", "ADDRESS_UPDATED": "confirm_address_update",
             "PAYMENT_LINK_SENT": "confirm_prepaid", "RTO_CONFIRMED": "confirm_rto"}
@@ -33,7 +33,7 @@ class Run:
         self.clock = FakeClock(START)
         self.fake = FakeTms(self.clock)
         self.shipment = self.fake.add("AWB")
-        self.agent = Agent(TmsClient("https://tms", "k", "check", clock=self.clock, transport=self.fake.transport), self.clock)
+        self.agent = Agent(TmsClient("https://tms", "k", "check", clock=self.clock, transport=self.fake.transport), self.clock, ask_after=True)
         self.chat = self.agent.start(Ndr("N", "AWB", reason, "Wakefit", "Pune", "en"))
 
     def step(self, step: tuple[str, str]) -> list[str]:
@@ -41,6 +41,7 @@ class Run:
         text, failure = step
         c, broken = self.chat, []
         events, was_out = list(self.fake.events("AWB")), c.state == OPTED_OUT
+        was_asked = any("Did you get it?" in t for who, t in c.messages if who == "agent")
         shown = next((t for who, t in reversed(c.messages) if who == "agent"), "")
         self.fake.script = list(FAILURES[failure])
         if text.startswith("wait"):
@@ -75,6 +76,8 @@ class Run:
             booked = self.shipment["next_attempt"]
             if not booked or render("done_reattempt", c.language, day=dt.date.fromisoformat(booked["date"]), slot=booked["slot"]) not in replies:
                 broken.append("said booked, but the TMS disagrees")
+        if any("Did you get it?" in r for r in replies) and (not text.startswith("wait") or not self.shipment["next_attempt"] or was_asked):
+            broken.append("asked twice, too early or without a booking whether the parcel came")
         if any(PROMISE_WORDS.search(r) for r in replies):
             broken.append("promised money")
         if not replies and c.state == ACTIVE and not text.startswith("wait"):

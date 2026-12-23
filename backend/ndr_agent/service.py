@@ -51,6 +51,11 @@ class NotAllowed(Exception):
     pass
 
 
+def asks_after(channel: str) -> bool:
+    """Do we ask afterwards whether the parcel came? Not in the judges' chats, which end with the booking."""
+    return channel != "eval"
+
+
 def to_json(c: Conversation) -> dict:
     data = asdict(c)
     del data["messages"]  # they have their own table
@@ -146,7 +151,7 @@ class Service:
 
     def start(self, row: db.NdrRow, channel: str, answers_get_lost: bool = False) -> tuple[str, list[str]]:
         conversation_id, trace = secrets.token_hex(16), []
-        agent = self._agent(row, self._opted_out(row), conversation_id, trace)
+        agent = self._agent(row, self._opted_out(row), conversation_id, trace, channel)
         c = agent.start(Ndr(row.ndr_id, row.awb, row.reason_code, row.brand, row.city, row.language, row.contact, row.cod_amount))
         c.answers_get_lost = answers_get_lost
         with self.session() as s:
@@ -229,7 +234,7 @@ class Service:
             conversation = s.get(db.ConversationRow, conversation_id)
             row = s.get(db.NdrRow, (conversation.tenant_id, conversation.ndr_id))
         # From here no connection is held. A request that keeps one while it asks for another can freeze the site.
-        agent = self._agent(row, self._opted_out(row), conversation_id, trace)
+        agent = self._agent(row, self._opted_out(row), conversation_id, trace, conversation.channel)
         c, before = from_json(conversation.data), set(agent.opted_out)
         if c.answers_get_lost:
             agent.tms = agent.tms.losing_answers()
@@ -256,7 +261,7 @@ class Service:
         with self.session() as s:
             return {row.contact} if s.get(db.OptOutRow, row.contact) else set()
 
-    def _agent(self, row: db.NdrRow, opted_out: set[str], conversation_id: str, trace: list) -> Agent:
+    def _agent(self, row: db.NdrRow, opted_out: set[str], conversation_id: str, trace: list, channel: str) -> Agent:
         rules = brand_rules(row.brand)
         private = json.loads(self._vault.decrypt(row.private.encode()))
 
@@ -285,7 +290,7 @@ class Service:
                      opted_out=opted_out, reader=read,
                      trace=lambda kind, **data: trace.append((kind, data)),
                      allowed_actions=rules["actions"], languages=rules["languages"], tone=rules["tone"],
-                     calls=rules["calls"])
+                     calls=rules["calls"], ask_after=asks_after(channel))
 
     def _llm_calls_today(self) -> int:
         with self.session() as s:
@@ -309,12 +314,12 @@ class Service:
         row.desk_reason, row.language, row.updated_at = c.desk_reason, c.language, now
         if row.resolved_at is None and c.state in (DONE, OPTED_OUT):
             row.resolved_at = now
-        row.next_check = self._next_check(c)
+        row.next_check = self._next_check(c, row.channel)
         for kind, data in trace:
             data = {k: v.isoformat() if isinstance(v, dt.date) else v for k, v in data.items() if v is not None}
             s.add(db.EventRow(conversation_id=row.id, kind=kind, data=data, at=now))
 
-    def _next_check(self, c: Conversation) -> dt.datetime | None:
+    def _next_check(self, c: Conversation, channel: str) -> dt.datetime | None:
         if c.state == ACTIVE and c.last_sent_at:
             minutes = self.settings.handoff_after if c.reminded else self.settings.remind_after
             # Overdue at night: look again every few minutes until morning.
@@ -323,7 +328,7 @@ class Service:
             return self.now() + dt.timedelta(minutes=min(60, 2 ** c.settle_tries))
         if c.desk_reason == "write_outcome_unknown" and c.settle_tries < MAX_SETTLE_TRIES:
             return self.now() + dt.timedelta(minutes=2)
-        return None
+        return Agent(None, self.clock, ask_after=asks_after(channel)).visit_due(c)
 
     # --- background work ---
     def after_restart(self) -> None:
@@ -443,7 +448,7 @@ class Service:
         """Replace a wrong booking on purpose. The only second booking that can ever happen."""
         def step(row, c, s):
             # Finished, or handed over because the customer wants to change this very booking.
-            if c.outcome != REATTEMPT or not (c.state == DONE or c.state == HANDED_OFF and c.desk_reason == "change_after_done"):
+            if c.outcome != REATTEMPT or not (c.state == DONE or c.state == HANDED_OFF and c.desk_reason in ("change_after_done", "promise_broken")) or c.visit == "came":
                 raise NotAllowed("There is no booking to correct.")
             n = s.scalar(select(func.count()).select_from(db.EventRow).where(
                 db.EventRow.conversation_id == row.id, db.EventRow.kind == "booking_corrected")) + 1
@@ -457,6 +462,7 @@ class Service:
             except TmsError as e:
                 raise NotAllowed(f"The TMS did not confirm this ({e.code}). The old booking may still stand.") from e
             c.day, c.slot, c.state, c.desk_reason = date, slot, DONE, None
+            c.visit = c.expecting = None  # a new promise, so we ask again after it
             s.add(db.MessageRow(conversation_id=row.id, sender="agent", at=self.now(),
                                 text=render("done_reattempt", c.language, day=date, slot=slot)))
             return "booking_corrected", {**old, "day": date.isoformat(), "slot": slot, "why": reason[:200]}

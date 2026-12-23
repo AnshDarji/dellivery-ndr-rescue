@@ -174,6 +174,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             if not row:
                 raise NotFound("No such chat")
             live = row.state == "active" or row.state == "handed_off" and row.desk_reason == "no_reply"
+            live = live or row.state == "done" and row.data["expecting"] == "visit"
             answers = choices(row.language, bool(row.data["pending"]), row.data["expecting"]) if live and row.mode == "agent" else []
             steps = _steps(s, conversation_id, public=True)
             call = _call(steps, service.now())
@@ -257,7 +258,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         with service.session() as s:
             rows = s.execute(query.order_by(db.ConversationRow.updated_at.desc()).limit(300)).all()
         result = [_summary(c, n, service.now()) for c, n in rows]
-        return sorted(result, key=lambda r: -r["at_risk"]) if state == "desk" else result
+        return sorted(result, key=lambda r: (r["desk_reason"] != "promise_broken", -r["at_risk"])) if state == "desk" else result
 
     @app.get("/api/counts", dependencies=[Depends(desk)])
     def counts():

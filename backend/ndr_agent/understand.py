@@ -304,6 +304,27 @@ def understand(raw: str, today: dt.date) -> Understanding:
     return u
 
 
+CAME, NOBODY, NOT_RECEIVED = "came", "nobody", "not_received"  # did the promised parcel come?
+HAVE_IT = _rx("(?:i )?(?:have|got|received) (?:it|them|the parcel|my parcel|the order|my order)(?: today| already| yesterday)?|mil (?:gaya|gya|gayi|chuka)|delivered|मिल (?:गया|गयी|गई|चुका)",
+              "கிடைத்து|கிடைச்ச|வந்துடுச்சு|வந்துவிட்டது|வாங்கி|kedachi|kidaichi|vandhuduchu")
+NOT_GOT = _rx(
+    r"(?:not|never|didn't|didnt|haven't|havent) (?:yet |even )?(?:get|got|gotten|receive|received|delivered|come|came|reached|arrived)|not yet|(?:nahi|nahin|nhi) (?:mila|mili|aaya|aya|pahuncha)|(?:mila|mili|aaya|aya) (?:hi )?(?:nahi|nahin|nhi)"
+    "|नहीं (?:मिला|मिली|आया|पहुँचा|पहुंचा)|(?:मिला|आया) (?:ही )?नहीं", "கிடைக்க(?:வில்லை|ல|வே)|வர(?:வில்லை|ல|வே இல்லை)|kidaikkala|varala")
+MORE_TO_SAY = _rx("not|no|never|yet|but|nahi|nahin|nhi|par|lekin|broken|damaged|wrong|open|opened|empty|नहीं|पर|लेकिन|टूटा|गलत", "இல்லை|ஆனா|உடைந்|illa")
+
+
+def read_visit(raw: str, u: Understanding) -> str | None:
+    """The answer to "Did you get it?". None when it is not clear: then a person looks at it."""
+    text = clean(raw)
+    if u.nobody_came:
+        return NOBODY
+    if NOT_GOT.search(text) or u.no and len(text.split()) <= 3 or u.intent == REATTEMPT:
+        return NOT_RECEIVED
+    if (u.yes or HAVE_IT.search(text)) and "?" not in text and not MORE_TO_SAY.search(text):
+        return CAME
+    return None
+
+
 def is_opt_out(text: str) -> bool:
     if OPT_OUT_RX.search(text):
         return True

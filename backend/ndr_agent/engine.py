@@ -12,8 +12,8 @@ from dataclasses import dataclass, field
 
 from .messages import LANGUAGES, courier_note, render
 from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
-from .understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, WHO, YES_FILLER, NO_NUMBER, PLACE, QUESTION, agrees, begins_with_yes,
-                         Address, Understanding, clean, detect_language, fix_number, understand)
+from .understand import (ABUSE, ADDRESS, HUMAN, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, WHO, YES_FILLER, NO_NUMBER, PLACE, QUESTION, CAME, agrees, begins_with_yes,
+                         Address, Understanding, clean, detect_language, fix_number, read_visit, understand)
 
 ACTIVE, DONE, HANDED_OFF, CLOSED, OPTED_OUT = "active", "done", "handed_off", "closed", "opted_out"
 
@@ -42,7 +42,7 @@ class Conversation:
     ndr: Ndr
     language: str = "en"
     state: str = ACTIVE
-    expecting: str | None = None  # want, day, slot, line1, landmark, pincode
+    expecting: str | None = None  # want, day, slot, line1, landmark, pincode, or visit after the promised time
     pending: str | None = None  # action waiting for a yes
     day: dt.date | None = None
     slot: str | None = None
@@ -60,6 +60,7 @@ class Conversation:
     answers_get_lost: bool = False  # demo switch: the courier system saves, but its first answers are lost
     nobody_came: bool = False  # the customer says there was no delivery attempt
     requests: list[str] = field(default_factory=list)  # what the rider should know: read back in the question, sent as the note
+    visit: str | None = None  # did the promised parcel come? asked, came, nobody, not_received or unclear
     last_sent_at: dt.datetime | None = None
     messages: list[tuple[str, str]] = field(default_factory=list)  # ("agent" | "customer", text)
 
@@ -68,13 +69,14 @@ class Agent:
     def __init__(self, tms: TmsClient, clock, *, remind_after_minutes: int = 30, handoff_after_minutes: int = 60,
                  opted_out: set | None = None,
                  reader=None, trace=None, allowed_actions=None, languages=None, tone: str = "warm",
-                 calls: bool = True):
+                 calls: bool = True, ask_after: bool = False):
         self.tms, self.clock = tms, clock
         self.opted_out = set() if opted_out is None else opted_out  # ours, so it holds when the TMS is down
         self.reader = reader  # for what the rules miss: reader(text, today) -> Understanding, or None if it cannot tell
         self.trace = trace or (lambda kind, **data: None)
         self.allowed_actions = allowed_actions or (REATTEMPT, ADDRESS, PREPAID, RTO)
         self.languages = languages or LANGUAGES
+        self.ask_after = ask_after  # ask once, after the promised time, whether the parcel came
         self.calls = calls  # may we phone a customer who does not reply?
         self.tone = tone  # of the first message: "warm" or "formal"
         self.remind_after = dt.timedelta(minutes=remind_after_minutes)
@@ -116,7 +118,14 @@ class Agent:
         """Call regularly: one reminder, then one phone call and the team. `waited` skips the clock in a demo."""
         if c.state == OPTED_OUT and c.desk_reason == "opt_out_not_saved":
             self._save_opt_out(c)
-        if self._silenced(c) or c.state != ACTIVE:
+        if self._silenced(c):
+            return []
+        due = self.visit_due(c)
+        if due and (waited or due <= self.clock.now()):
+            c.visit, c.expecting = "asked", "visit"
+            self._say(c, "visit_question", day=c.day, slot=c.slot)
+            return [c.messages[-1][1]]
+        if c.state != ACTIVE:
             return []
         idle = self.clock.now() - c.last_sent_at
         if not c.reminded and (waited or idle >= self.remind_after and self.clock.now().hour in REMINDER_HOURS):
@@ -141,6 +150,22 @@ class Agent:
         self.trace("phoned")
         return True
 
+    def visit_due(self, c: Conversation) -> dt.datetime | None:
+        """When to ask whether the parcel came: once the booked time is over, but never at night. None: do not ask."""
+        if not self.ask_after or c.visit or c.state != DONE or c.outcome != REATTEMPT or c.desk_reason:
+            return None
+        over = dt.datetime.combine(c.day, dt.time(SLOT_OVER[c.slot]), self.clock.now().tzinfo)
+        return over if over.hour in REMINDER_HOURS else over.replace(hour=REMINDER_HOURS.start) + dt.timedelta(days=1)
+
+    def _visit_answer(self, c: Conversation, text: str, u: Understanding) -> None:
+        c.expecting, c.visit = None, read_visit(text, u) or "unclear"
+        self.trace("visit", answer=c.visit, day=c.day, slot=c.slot)
+        if c.visit == CAME:
+            return self._say(c, "visit_came")
+        if c.visit == "unclear":
+            return self._hand_off(c, "visit_unclear")
+        return self._hand_off(c, "promise_broken", "visit_missed")
+
     def _silenced(self, c: Conversation) -> bool:
         """After STOP, in this chat or in another one about the same order, nothing more is said."""
         if c.state != OPTED_OUT and (c.ndr.contact or c.ndr.awb) in self.opted_out:
@@ -155,6 +180,8 @@ class Agent:
             if c.desk_reason not in ("no_reply", "book_delivery"):
                 return None
             c.state, c.desk_reason = ACTIVE, "book_delivery" if c.address_saved else None  # only silence got us here
+        if c.state == DONE and c.expecting == "visit":
+            return self._visit_answer(c, text, u)
         if c.state == DONE:
             if _is_thanks(text, u):
                 return None

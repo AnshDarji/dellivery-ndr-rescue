@@ -90,6 +90,21 @@ _T = {
         "Ho gaya. Aapki delivery {day} ko {slot} ke liye book hai.",
         "हो गया। आपकी डिलीवरी {day} को {slot} के लिए बुक है।",
         "முடிந்தது. உங்கள் டெலிவரி {day} அன்று {slot} பதிவாகியுள்ளது."),
+    "visit_question": (
+        "Your {brand} parcel was planned for {day}, in the {slot}. Did you get it?",
+        "Aapka {brand} parcel {day} ko {slot} mein aana tha. Kya aapko mil gaya?",
+        "आपका {brand} पार्सल {day} को {slot} में आना था। क्या आपको मिल गया?",
+        "உங்கள் {brand} பார்சல் {day} அன்று {slot} வர வேண்டியது. உங்களுக்குக் கிடைத்ததா?"),
+    "visit_came": (
+        "Thank you. We have noted that you have your parcel.",
+        "Shukriya. Humne note kar liya hai ki parcel aapko mil gaya.",
+        "धन्यवाद। हमने दर्ज कर लिया है कि पार्सल आपको मिल गया।",
+        "நன்றி. பார்சல் உங்களுக்குக் கிடைத்ததாகக் குறித்துக்கொண்டோம்."),
+    "visit_missed": (
+        "Thank you for telling us. We have noted it, and our team will look at it and get back to you.",
+        "Batane ke liye shukriya. Humne note kar liya hai. Humari team dekhegi aur aapse sampark karegi.",
+        "बताने के लिए धन्यवाद। हमने दर्ज कर लिया है। हमारी टीम देखेगी और आपसे संपर्क करेगी।",
+        "சொன்னதற்கு நன்றி. குறித்துக்கொண்டோம். எங்கள் குழு பார்த்து உங்களைத் தொடர்புகொள்ளும்."),
     "ask_line1": (
         "Please send your house or flat number with the street or area.",
         "Please ghar ya flat number, gali ya area ke saath bhejiye.",
@@ -223,13 +238,17 @@ _DAY_NAMES = {
 # Ready answers, to tap in the chat or to press on the phone. They are read like any other message.
 CHOICES = {
     "en": {"yes": ["Yes", "No"], "slot": ["Morning", "Afternoon", "Evening"],
-           "want": ["tomorrow morning", "tomorrow evening", "I don't want it, take it back"]},
+           "want": ["tomorrow morning", "tomorrow evening", "I don't want it, take it back"],
+           "visit": ["I have it", "They came, but I did not get it", "Nobody came"]},
     "hinglish": {"yes": ["haan ji", "nahi"], "slot": ["Subah", "Dopahar", "Shaam"],
-                 "want": ["kal subah bhej do", "kal shaam ko aana", "nahi chahiye, wapas le jao"]},
+                 "want": ["kal subah bhej do", "kal shaam ko aana", "nahi chahiye, wapas le jao"],
+                 "visit": ["Mil gaya", "Aaye the, par parcel nahi mila", "Koi nahi aaya"]},
     "hi": {"yes": ["हाँ", "नहीं"], "slot": ["सुबह", "दोपहर", "शाम"],
-           "want": ["कल सुबह भेज दीजिए", "कल शाम को आना", "नहीं चाहिए, वापस ले जाओ"]},
+           "want": ["कल सुबह भेज दीजिए", "कल शाम को आना", "नहीं चाहिए, वापस ले जाओ"],
+           "visit": ["मिल गया", "आए थे, पर पार्सल नहीं मिला", "कोई नहीं आया"]},
     "ta": {"yes": ["ஆம்", "இல்லை"], "slot": ["காலை", "மதியம்", "மாலை"],
-           "want": ["நாளை காலை வாருங்கள்", "நாளை மாலை வாருங்கள்", "வேண்டாம், திருப்பி அனுப்புங்கள்"]},
+           "want": ["நாளை காலை வாருங்கள்", "நாளை மாலை வாருங்கள்", "வேண்டாம், திருப்பி அனுப்புங்கள்"],
+           "visit": ["கிடைத்துவிட்டது", "வந்தார்கள், ஆனால் பார்சல் கிடைக்கவில்லை", "யாரும் வரவில்லை"]},
 }
 # Spoken on the phone after the message itself.
 PRESS = {"en": "Press {key}: {choice}.", "hinglish": "{key} dabaiye: {choice}.", "hi": "{key} दबाइए: {choice}।", "ta": "{key} அழுத்தவும்: {choice}."}
@@ -272,7 +291,7 @@ def team_replies(language: str) -> list[dict]:
 
 
 def choices(language: str, pending: bool, expecting: str | None) -> list[str]:
-    kind = "yes" if pending else {"slot": "slot", "day": "want", "want": "want"}.get(expecting or "want")
+    kind = "yes" if pending else {"slot": "slot", "day": "want", "want": "want", "visit": "visit"}.get(expecting or "want")
     return CHOICES[language][kind] if kind else []
 
 
