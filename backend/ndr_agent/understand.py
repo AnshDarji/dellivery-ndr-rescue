@@ -69,7 +69,12 @@ BUSY_BEFORE = re.compile(r"\b(?:at work|busy|away|out|not free|office)\b(?:(?!\b
 # "kal" is also yesterday: "kal koi nahi aaya", "कल मिल गया था".
 YESTERDAY = re.compile(r"(?<!\w)(?:kal|kl|कल)(?!\w)(?:(?!bhej|aana|aao|aa ja|deliver|de do|भेज|आना|आओ)[^,.।])*?(?:aaya|aya|aaye|gaya|gya|tha|thi|mila|kiya|आया|आए|गया|था|थी|मिला|किया)(?!\w)", re.I)
 NOT_BEFORE = re.compile(r"(?:\bnot|\btill|\buntil|\bdon't come|\bexcept) (?:on )?$", re.I)
-NOT_AFTER = re.compile(r"^[\u0b80-\u0bff]* ?(?:ko |me |mein |को |में )?(?:sota|soti|sone|busy|kaam|office|nahi|nahin|nhi|mat|नहीं|मत|வேண்டாம்)", re.I)
+NOT_AFTER = re.compile(r"^(?:[\u0b80-\u0bff]*|k+u) ?(?:ko |me |mein |को |में |vara |வர )?(?:sota|soti|sone|busy|kaam|office|nahi|nahin|nhi|mat|नहीं|मत|வேண்டாம்|முடியாது|vendaa?m|mudiya\w+|(?:illa|இல்லை)(?= ?(?:[,.]|$)))", re.I)
+# "Not tomorrow, the next day": counts from the day named before it, and only if that day was turned down.
+NEXT_DAY = _rx(r"(?:the )?next day|(?:the )?day after(?: that)?(?! (?:tom|tmr|tmw|2m))|agle din|uske (?:agle din|baad (?:wale|vale) din)|(?:उसके )?अगले दिन|उसके बाद (?:वाले )?दिन",
+               "adutha na+l|(?<!naalai )marunaal|அடுத்த நாள்|(?<!நாளை)(?<!நாளை )மறுநாள்")
+TURNED_DOWN = _rx("not|no|can't|cant|cannot|won't|wont|busy|away|out|nahi|nahin|nhi|mat|नहीं|मत", "mudiya|vendaa?m|illa(?!na)|முடியாது|வேண்டாம்|இல்லை|மாட்டே")
+OR_ELSE = re.compile(r"(?:\bor|\bya|\billana|\bif not|\botherwise|\bwarna|या|அல்லது|இல்லனா)[ ,]*(?:on )?$|\billa ?$", re.I)
 
 DELIVERY_CUE = _rx(
     "deliver|delivery|redeliver|come|send|bring|want|home|available|works|fine|ok|okay|please|pls|free"
@@ -270,6 +275,8 @@ def understand(raw: str, today: dt.date) -> Understanding:
     if away:  # the day named there does not work; another part of the message may name one that does
         rest = ", ".join(part for part in CLAUSE.split(text) if not AWAY_RX.search(part))
         u.day, u.slot = find_day(YESTERDAY.sub("", rest), today), find_slot(rest)
+        if _next_day(text):  # "not free tomorrow. Next day evening": the first part says which day is meant
+            u.day = find_day(text, today)
         if u.slot and not u.day and TILL_HOUR.search(text):  # "in a meeting till 3 tomorrow, so come after 4"
             u.day = find_day(YESTERDAY.sub("", text), today)
         away = u.no = not (u.day or u.slot)
@@ -277,7 +284,7 @@ def understand(raw: str, today: dt.date) -> Understanding:
     u.address = parse_address(text)
     # "aaj nahi, kal": two days named and one left over is a choice, even without a word like "come".
     named = [rx for _, rx in RELATIVE_DAYS] + WEEKDAYS
-    chosen = u.day is not None and sum(len(rx.findall(text)) for rx in named) > 1
+    chosen = u.day is not None and (sum(len(rx.findall(text)) for rx in named) > 1 or bool(_next_day(text)))
     several = u.day is None and not away and sum(len(rx.findall(text)) for rx in named) > 1  # "Wednesday or Thursday"
     cue, words = chosen or several or bool(DELIVERY_CUE.search(text)), len(text.split())
     wants = set()
@@ -431,6 +438,8 @@ def _slot_at(hour: int, unit: str) -> str | None:
 
 def find_day(text: str, today: dt.date) -> dt.date | None:
     """One clear day, or None when there is none or several."""
+    if m := _next_day(text):
+        return _day_after_the_last_one(text[:m.start()], today)
     days = set()
     for offset, rx in RELATIVE_DAYS:
         hit, text = _kept(rx, text)
@@ -451,6 +460,23 @@ def find_day(text: str, today: dt.date) -> dt.date | None:
         if day:
             days.add(day)
     return days.pop() if len(days) == 1 else None
+
+
+def _next_day(text: str) -> re.Match | None:
+    """"The next day" as a wish. "The next day I am away" is not one."""
+    m = NEXT_DAY.search(text)
+    return m if m and not TURNED_DOWN.search(re.split(r"[,.;।]", text[m.end():])[0]) else None
+
+
+def _day_after_the_last_one(before: str, today: dt.date) -> dt.date | None:
+    if OR_ELSE.search(before) or not TURNED_DOWN.search(before):
+        return None  # "tomorrow or the next day": we ask
+    named = [(n, rx) for n, rx in RELATIVE_DAYS] + [((i - today.weekday()) % 7, rx) for i, rx in enumerate(WEEKDAYS)]
+    found = []
+    for n, rx in named:
+        found += [(m.start(), n) for m in rx.finditer(before)]
+        before = rx.sub(lambda m: "#" * len(m.group()), before)
+    return today + dt.timedelta(days=max(found)[1] + 1) if found else None
 
 
 def _calendar_day(day: int, month: str | None, today: dt.date) -> dt.date | None:

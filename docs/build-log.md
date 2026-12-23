@@ -2,8 +2,13 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 23 Dec — Going live, and "not tomorrow, the next day"
+**Live.** AWS refused CloudFront: a new account must be verified first. The script had a second way ready, a server with its own certificate, and the site was up at the first try. 26 of 26 chats through the judges' hooks ended right in the real TMS (`eval/run_live.py`), on sample chats we know.
+
+**The wrong day.** Another AI reviewed our plan and gave a Tamil test sentence: "I can't come tomorrow, try the next day". We asked: "tomorrow evening?" The agent did not know the words "next day", skipped them and took the only day it knew. Nothing is saved without a yes, but a customer in a hurry says yes. It now counts from the day that was turned down, and asks when that is not clear (`test_next_day.py`).
+
 ## 23 Dec — We stopped at "booked", and the pages stopped at seven cities
-**The promise.** Every tool we read about ends when the new delivery is booked. So did ours. Now the agent asks once, after the promised time: did you get it? A "no" goes to the top of the desk's list, next to what we promised and what the courier's record says, and it no longer counts as a rescue. Our own numbers got worse and truer.
+**The promise.** The tools we read about stop at the new booking, or trust the courier's word that it arrived. So did ours. Now the agent asks once, after the promised time: did you get it? A "no" goes to the top of the desk's list, next to what we promised and what the courier's record says, and it no longer counts as a rescue. Our own numbers got worse and truer.
 
 **The pictures.** Famous cities had a drawn monument, every other town a grey stone. With 30 cities the page looked half empty, and a customer in Sasaram got less than one in Mumbai. Now each town draws itself from its pincode: the first digits decide between sea, hills, desert, river and plains, the rest picks the buildings.
 
