@@ -12,6 +12,8 @@
 }
 * { box-sizing: border-box; min-width: 0; margin: 0; }
 html { scroll-behavior: smooth; }
+/* The size of everything on a laptop. The build turns every px here into rem, so this one line scales the whole site. PX in capitals stays: text inside a drawing shrinks with the drawing. */
+@media (min-width: 901px) { html { font-size: 75%; } }
 body { background: #fff; color: var(--ink); font: 17px/1.55 var(--text); overflow-x: clip; }
 h1, h2, .preview strong { font-family: var(--serif); font-weight: 500; letter-spacing: -.025em; line-height: 1.04; text-wrap: balance; }
 h1 { font-size: clamp(36px, 3.9vw, 56px); letter-spacing: -.03em; }
@@ -107,14 +109,14 @@ label { display: grid; gap: 6px; font-weight: 600; font-size: 16px; }
 .globe:active { cursor: grabbing; }
 .globe svg { width: 100%; min-width: 1040px; margin-left: 50%; transform: translateX(-50%); }
 .globe::after { top: 40%; }
-.globe text { font: 600 17px var(--text); fill: #fff; }
+.globe text { font: 600 17PX var(--text); fill: #fff; }
 .mark rect { fill: #f26a2e; }
 .mark path { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .mark .booked rect { fill: var(--gold); }
 .mark .booked path { stroke: var(--ink); }
 .driving .van { stroke: #081737; stroke-width: 1.6; stroke-linejoin: round; transform: scale(1.25) rotate(var(--lean, 0deg)); }
 .van .wind { fill: none; stroke: var(--gold); stroke-width: 2.5; stroke-linecap: round; opacity: var(--rush, 0); }
-.passing { position: absolute; inset: calc(39.5% + clamp(74px, 6.7vw, 100px)) 0 auto; display: grid; justify-items: center; gap: 8px; color: #fff; pointer-events: none; }
+.passing { position: absolute; inset: calc(39.5% + max(74PX, 6.7vw)) 0 auto; display: grid; justify-items: center; gap: 8px; color: #fff; pointer-events: none; }
 .passing q { color: #ffe7ae; font: italic 500 clamp(23px, 2.2vw, 32px)/1.2 var(--serif); }
 .passing q:is(:lang(hi), :lang(ta)):not(:lang(hi-Latn)) { font-style: normal; }
 .tour { position: absolute; z-index: 3; inset: clamp(22px, 3.4vw, 52px) 0 auto; display: flex; justify-content: center; align-items: center; gap: 9px; }
@@ -363,15 +365,15 @@ td small { display: block; }
 .river path.missed, .river path.desk { fill: #fbc3a8; }
 .river rect.missed, .river rect.desk { fill: #f26a2e; }
 .river rect.why { fill: var(--ink); }
-.river text { font: 500 16px var(--text); fill: var(--ink); }
-.river .n { font: 600 21px var(--display); }
-.river .head { font-size: 15px; fill: var(--muted); }
+.river text { font: 500 16PX var(--text); fill: var(--ink); }
+.river .n { font: 600 21PX var(--display); }
+.river .head { font-size: 15PX; fill: var(--muted); }
 .flow-small { display: none; }
 .waits svg { width: 100%; margin-top: 22px; }
 .waits circle { fill: #7ea6ff; }
 .waits circle.slow { fill: #f26a2e; }
 .waits a:is(:hover, :focus-visible) circle { stroke: var(--gold); stroke-width: 4; }
-.waits text { font: 400 15px var(--text); fill: var(--muted); }
+.waits text { font: 400 15PX var(--text); fill: var(--muted); }
 .waits .goal { stroke: var(--ink); stroke-dasharray: 3 6; }
 .waits .axis { stroke: #0b1f4b33; }
 .figures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-bottom: 22px; }
@@ -423,7 +425,7 @@ td small { display: block; }
 .dial path { fill: none; stroke: #dfe8fb; stroke-width: 15; stroke-linecap: round; }
 .dial .fill { stroke: var(--gold); }
 .dial .goal { stroke: var(--ink); stroke-width: 3; }
-.dial text { font: 500 42px var(--serif); fill: var(--ink); letter-spacing: -.03em; }
+.dial text { font: 500 42PX var(--serif); fill: var(--ink); letter-spacing: -.03em; }
 .india { margin-bottom: 24px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 15px; color: var(--muted); margin-top: 20px; }
 .legend li::before { content: ""; display: inline-block; width: 13px; height: 13px; border-radius: 4px; margin-right: 7px; vertical-align: -1px; background: var(--c); box-shadow: inset 0 0 0 1px #0b1f4b1c; }
