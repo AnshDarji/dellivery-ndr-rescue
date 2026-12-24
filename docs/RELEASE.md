@@ -26,7 +26,7 @@ One failure here means no release, whatever the other scores say.
 |---|---|---|
 | Sample chats end right in the TMS | 300 of 300 | We wrote the rules after reading them |
 | Real chats on the live link | 26 of 26 | The same sample chats |
-| New messages, first try, without the AI | 92 of 120 right, 9 asked again, 19 wrong | The most honest number here. Written by an AI that had never seen our work, not by customers |
+| New messages, first try | 92 of 120 right without the AI, 101 with it | The most honest numbers here. Written by an AI that had never seen our work, not by customers |
 | Whole chats, first try, without the AI | 57 of 60 end right | Written by an outside AI that had read our code and was told to break us |
 | Everyday answers to our own questions, without the AI | 302 of 585 before, all now | We wrote them ourselves |
 | Messages by four AI reviewers who attacked us | 322 of 435 on the first try, 432 today | Today's number only shows that the causes are fixed |
@@ -36,7 +36,7 @@ One failure here means no release, whatever the other scores say.
 ## Known problems
 | Problem | How bad | What happens today |
 |---|---|---|
-| About one in six new messages was read wrongly on the first try, without the AI | Medium | Nothing is saved: every booking and return needs a yes to a question that names it. The worst two were wishes for silence that we did not hear; both are heard now |
+| About one in seven new messages was read wrongly on the first try, also with the AI | Medium | Nothing is saved: every booking and return needs a yes to a question that names it. The worst two were wishes for silence that we did not hear; both are heard now |
 | Many customers on one courier key wait | Medium | The courier allows 30 calls a minute. 18 customers at once on the live site: no errors, half answered within 1.3 seconds, the slowest after 59 |
 | The free AI plans allow 100 (Groq) and 500 (Gemini) questions a day | Medium | The other company is asked, then our own examples. 300 sample chats need 21 questions. A paid key costs about 3 paise per question |
 | One server, no copy of the database | High for real use | If it stops, the site is down until it is back |
@@ -49,7 +49,6 @@ One failure here means no release, whatever the other scores say.
 ## Not checked
 - Hindi and Tamil replies by a native speaker. A second AI has read every line and we changed 70 sentences.
 - Speed on the live server with more than 18 customers at once.
-- The new reader together with the real AI on new messages (the free limit was used up on 23 December; planned for the 24th).
 - Real customers. All chats so far are ours.
 
 ## Before real customers

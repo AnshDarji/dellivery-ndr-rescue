@@ -75,7 +75,7 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell in the region of
 Numbers and their limits are in [`docs/eval-report.md`](docs/eval-report.md), made by `eval/report.py`.
 - **With 30% of TMS calls failing, a simple agent sent the courier twice for 17 of 100 customers. Ours: 0.** Try it on the Tests page (`/proof`).
 - 300 of 300 sample chats end correctly. They reuse a few sentences and we built our rules from them, so this proves the flow, not our understanding of real people.
-- **120 new messages by writers who had never seen our work, run once: 92 right with our rules alone**, 9 asked again, 19 wrong. The version of the same morning got 76. We fixed the causes, and now all 120 are right, which only shows that the fixes work.
+- **120 new messages by writers who had never seen our work, run once: 92 right with our rules alone, 101 with the AI**. The version of the same morning got 76. We fixed the causes, and now all 120 are right, which only shows that the fixes work.
 - **60 whole chats by an outside AI that had read our code and was told to break us: 57 ended right on the first try**, with our rules alone. The three causes are fixed (`eval/whole_chats.py`).
 - 585 everyday answers to our own questions, such as "later", "kitne baje?" or "I will pay cash", in five ways of writing: 302 got the right next sentence without the AI, now all do, and 25 more were added (`tests/test_answers.py`). We wrote these ourselves.
 - We killed our own server three times during 60 chats: 60 ended with the right booking, nobody was booked twice (`eval/crash_test.py`).

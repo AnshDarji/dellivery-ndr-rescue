@@ -2,6 +2,11 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 24 Dec — What the AI really adds
+We asked the real AI about 218 test messages that had no answer on file. The most honest set, 120 messages nobody had seen: our old code alone read 92, and with the AI 101. On today's code the seven sets together give 1,058 of 1,071, but we know those sets, so that only shows that the causes are fixed.
+
+One miss was our own mistake. We hide digits from the AI, so "around 5 pm" reaches it as "around [NUM] pm". It answered "afternoon" and overruled our rule, which had read "evening". Next to a digit our own reading counts now, as it already did for dates.
+
 ## 24 Dec — What a judge sees in ten seconds
 We showed the outside AI a picture of our pages. Its three biggest points were already fixed, because the picture was a day old. These were true:
 - An order that a person had taken over said "If they answer later, the agent carries on". It says that you are handling the chat now.

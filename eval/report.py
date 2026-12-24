@@ -141,7 +141,7 @@ The address chats of the client end when the corrected address is saved, and we 
 {table('Outcome', sample['by_outcome'])}
 
 ## New messages, first try: {messages['all']['right']} of {sum(messages['all'].values())}
-Two AI writers who had seen neither our code nor our rules wrote 120 messages like a normal week's inbox. We ran them **once** with {who}: its free daily limit was used up. "Asked again" is safe. "Wrong" costs the customer an extra message, because nothing is saved without a yes.
+Two AI writers who had seen neither our code nor our rules wrote 120 messages like a normal week's inbox. We ran them **once** with {who}: its free daily limit was used up. A day later we gave the same old code the AI's answers: **{first["messages_inbox"]["right_with_ai"]} of {first["messages_inbox"]["of"]}**. "Asked again" is safe. "Wrong" costs the customer an extra message, because nothing is saved without a yes.
 
 | | Right | Asked again | Wrong |
 |---|---|---|---|

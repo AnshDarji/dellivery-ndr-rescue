@@ -29,7 +29,7 @@ The address chats of the client end when the corrected address is saved, and we 
 | no_promise | 17 of 17 |
 
 ## New messages, first try: 92 of 120
-Two AI writers who had seen neither our code nor our rules wrote 120 messages like a normal week's inbox. We ran them **once** with our rules and our own examples, without the AI: its free daily limit was used up. "Asked again" is safe. "Wrong" costs the customer an extra message, because nothing is saved without a yes.
+Two AI writers who had seen neither our code nor our rules wrote 120 messages like a normal week's inbox. We ran them **once** with our rules and our own examples, without the AI: its free daily limit was used up. A day later we gave the same old code the AI's answers: **101 of 120**. "Asked again" is safe. "Wrong" costs the customer an extra message, because nothing is saved without a yes.
 
 | | Right | Asked again | Wrong |
 |---|---|---|---|
@@ -42,14 +42,14 @@ Two AI writers who had seen neither our code nor our rules wrote 120 messages li
 
 **Every set we have, and what became of it.** Only the first try says something about messages we have never seen. "Today" shows that the causes were fixed, no more than that. No real customer has written to us yet.
 
-| Written by | First try | Today, without AI |
-|---|---|---|
-| An outside AI that had read our code and our tests, asked for 60 whole chats that break us | 57 of 60 | 60 |
-| Two AI writers who saw nothing of our project, asked for a normal week's inbox | 92 of 120 | 120 |
-| Four AI reviewers told to attack us. They wrote these before they saw our rules | 322 of 435 | 432 |
-| An outside AI, asked to write as customers type | 90 of 120 (with AI) | 120 |
-| The same AI, asked for much harder ones | 36 of 60 (with AI) | 53 |
-| We wrote them ourselves after improving the agent | 66 of 105 | 89 |
+| Written by | First try | Today, without AI | Today, with AI |
+|---|---|---|---|
+| An outside AI that had read our code and our tests, asked for 60 whole chats that break us | 57 of 60 | 60 | 60 |
+| Two AI writers who saw nothing of our project, asked for a normal week's inbox | 92 of 120 | 120 | 118 |
+| Four AI reviewers told to attack us. They wrote these before they saw our rules | 322 of 435 | 432 | 431 |
+| An outside AI, asked to write as customers type | 90 of 120 (with AI) | 120 | 120 |
+| The same AI, asked for much harder ones | 36 of 60 (with AI) | 53 | 60 |
+| We wrote them ourselves after improving the agent | 66 of 105 | 89 | 101 |
 
 First tries can be repeated with the code of the commit in `eval/data/first_try.json`.
 

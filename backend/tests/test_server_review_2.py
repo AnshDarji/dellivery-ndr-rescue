@@ -135,6 +135,12 @@ def test_8_the_ai_does_not_know_which_week(text, said, day):
     assert u.day == with_second_opinion(u, ai, text).day == dt.date(2026, 12, day)
 
 
+def test_8b_the_ai_cannot_see_an_hour():
+    text = "he called when I was in a meeting and had already left. pls try once more tmrw around 5 pm"
+    ai = to_understanding({"meaning": "wants_delivery", "day": "tomorrow", "time": "afternoon", "sure": True}, MONDAY)  # it saw "around [NUM] pm"
+    assert with_second_opinion(understand(text, MONDAY), ai, text).slot == "evening"
+
+
 @pytest.mark.parametrize("hour, minute, wish, wait", [(19, 45, "today evening", 14 * 60), (11, 45, "today morning", 31)])
 def test_9_a_reminder_never_asks_for_a_time_that_is_over(hour, minute, wish, wait):
     clock, fake, agent, c = chat(dt.datetime(2026, 12, 21, hour, minute, tzinfo=IST))

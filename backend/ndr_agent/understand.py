@@ -600,9 +600,10 @@ def with_second_opinion(u: Understanding, ai: Understanding | None, text: str = 
         return u
     if not u.refuses and (ai.intent == OPT_OUT or ai.intent == RTO and u.intent):
         return u  # silence and a return need a word from the customer that says so
-    digits = u.day and re.search(r"\d", text)  # digits are hidden from the AI, so it cannot know the date
+    has_digits = re.search(r"\d", text)  # they are hidden from the AI, so it cannot know a date or "5 pm"
+    digits, hour_hidden = u.day and has_digits, u.slot and has_digits
     same_weekday = u.day and ai.by_name and ai.day.weekday() == u.day.weekday()  # it cannot say which week either: "next Monday"
-    day, slot = u.day if digits or same_weekday else ai.day or u.day, ai.slot or u.slot
+    day, slot = u.day if digits or same_weekday else ai.day or u.day, u.slot if hour_hidden else ai.slot or u.slot
     return replace(u, intent=ai.intent, rto_reason=ai.rto_reason, day=day, slot=slot, by=ai.by, by_name=(u if day == u.day else ai).by_name,
                    nobody_came=ai.nobody_came or u.nobody_came, too_far=u.too_far and not day, not_then=u.not_then - {day, slot},
                    yes=False, no=u.no and ai.intent == u.intent)  # only the customer's own words can be a yes
