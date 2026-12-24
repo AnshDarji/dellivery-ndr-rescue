@@ -34,7 +34,7 @@ export function Header({ team }: { team?: boolean }) {
   return (
     <header className="nav wrap">
       <a className="brand" href="/"><Logo /></a>
-      <nav>{link('/today', 'Today')}{here !== '/' && <>{link('/cities', 'Cities', '/city/')}{link('/console', 'Orders')}</>}{link('/results', 'Results')}{!team && link('/proof', 'Tests')}</nav>
+      <nav>{link('/today', 'Today')}{here !== '/' && <>{link('/cities', 'Cities', '/city/')}{link('/console', 'Orders')}</>}{link('/results', 'Results')}{link('/proof', 'Tests')}</nav>
       {team && <Find />}
       {here === '/' && <a className="button main" href="#try">Try the chat</a>}
     </header>

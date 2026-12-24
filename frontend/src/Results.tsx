@@ -38,7 +38,7 @@ export function Results() {
     <main className="wrap">
       <SampleNote />
       <div className="pagehead"><div><h1>{o.booked.missed ? `Of ${number(booked)} new deliveries, ${number(o.booked.missed)} never came` : n ? `${n.rescued} of ${n.answered} customers who answered were rescued` : 'Results'}</h1>
-        <p className="lead">Read it from left to right. The wider the stream, the more orders.{n && n.contacted > n.answered && ` ${number(n.contacted - n.answered)} have not answered: most of them are test orders from the courier’s sandbox, with nobody behind them.`}</p></div></div>
+        <p className="lead"><span className="with-river">Read it from left to right. The wider the stream, the more orders. </span>{n && n.contacted > n.answered && `${number(n.contacted - n.answered)} have not answered: most of them are test orders from the courier’s sandbox, with nobody behind them.`}</p></div></div>
       <section className="box"><River flow={o.flow} booked={o.booked} /></section>
       <Waits waits={o.waits} />
       {n && <section className="box results">
@@ -75,9 +75,9 @@ function Waits({ waits }: { waits: Overview['waits'] }) {
   })
   const half = Math.max(40, ...dots.map(d => Math.abs(d.y))) + r, slow = dots.filter(d => d.minutes > GOAL_MINUTES).length, middle = dots[Math.floor(dots.length / 2)].minutes
   return (
-    <section className="box waits"><h2>{slow ? `${slow} of ${dots.length} customers waited longer than 2 hours` : 'Every customer was helped within 2 hours'}</h2>
-      <p className="lead">Every dot is one customer. {middle < 1 ? 'Half were helped in under a minute.' : `Half were helped within ${length(middle)}.`}</p>
-      <svg viewBox={`0 0 1080 ${half * 2 + 44}`} role="img" aria-label={`${dots.length} customers, ${slow} waited longer than two hours`}>
+    <section className="box waits"><h2>{slow ? `${slow} of ${dots.length} resolved orders took longer than 2 hours` : `All ${dots.length} resolved orders took less than 2 hours`}</h2>
+      <p className="lead">Every dot is one customer. {middle < 1 ? 'Half took under a minute.' : `Half took less than ${length(middle)}.`}</p>
+      <svg viewBox={`0 0 1080 ${half * 2 + 44}`} role="img" aria-label={`${dots.length} resolved orders, ${slow} took longer than two hours`}>
         <path className="goal" d={`M${x(GOAL_MINUTES)} 0V${half * 2 + 8}`} /><text x={x(GOAL_MINUTES) + 9} y="14">Goal: 2 hours</text>
         {dots.map(d => { const dot = <circle className={d.minutes > GOAL_MINUTES ? 'slow' : ''} cx={d.x} cy={half + d.y} r={r - 1}><title>{`${d.city}, ${length(d.minutes)}`}</title></circle>; return sample ? <g key={d.id}>{dot}</g> : <a key={d.id} href={`/console/${d.id}`} aria-label={`${d.city}, ${length(d.minutes)}`}>{dot}</a> })}
         <path className="axis" d={`M20 ${half * 2 + 12}H1060`} />{TICKS.map(([m, name]) => <text key={m} x={x(m)} y={half * 2 + 36} textAnchor="middle">{name}</text>)}
@@ -134,6 +134,7 @@ function River({ flow, booked: visits }: Pick<Overview, 'flow' | 'booked'>) {
   const height = Math.max(...[why, led, came].map(c => c.length ? c.at(-1)!.y + Math.max(c.at(-1)!.height, 34) : 0)) + 14
   const band = (x: number, a: number, to: number, b: number, h: number) => { const m = (x + to) / 2; return `M${x} ${a}C${m} ${a} ${m} ${b} ${to} ${b}v${h}C${m} ${b + h} ${m} ${a + h} ${x} ${a + h}z` }
   const from = Object.fromEntries(why.map(w => [w.key, w.y])), into = Object.fromEntries(led.map(l => [l.key, l.y]))
+  const bar = (p: Part, of: number) => <div key={p.key} className={`bar ${p.key}`}><b>{p.name}</b><span>{number(p.n)}</span><Share part={p.n} all={of} /></div>
   let out = booked?.y ?? 0
   const label = (p: Part & { y: number; height: number }, x: number, end = false) => <text key={p.key} x={x} y={p.y + Math.min(Math.max(p.height, 26) / 2 + 6, p.key === 'booked' ? 28 : 999)} textAnchor={end ? 'end' : 'start'}><tspan className="n">{number(p.n)}</tspan><tspan dx="8">{p.name}</tspan></text>
   return (
@@ -145,7 +146,7 @@ function River({ flow, booked: visits }: Pick<Overview, 'flow' | 'booked'>) {
         {why.map(w => <rect key={w.key} className="why" x="226" y={w.y} width="10" height={w.height} rx="3" />)}{led.map(l => <rect key={l.key} className={l.key} x="560" y={l.y} width="10" height={l.height} rx="3" />)}{came.map(v => <rect key={v.key} className={v.key} x="910" y={v.y} width="10" height={v.height} rx="3" />)}
         {why.map(w => label(w, 214, true))}{led.map(l => label(l, 580))}{came.map(v => label(v, 930))}
       </svg>
-      <div className="flow-small">{[...led, ...came].map(p => <div key={p.key} className={`bar ${p.key}`}><b>{p.name}</b><span>{number(p.n)}</span><Share part={p.n} all={all} /></div>)}</div>
+      <div className="flow-small">{led.map(p => bar(p, all))}{booked && <><h3>Did the new deliveries come?</h3>{came.map(p => bar(p, booked.n))}</>}</div>
     </>
   )
 }

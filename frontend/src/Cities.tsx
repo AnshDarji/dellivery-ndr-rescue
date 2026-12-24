@@ -75,7 +75,7 @@ export function Today() {
   const [metrics, setMetrics] = useState<Metrics | null>(null)
   useEffect(() => { if (!sample) call<Metrics>('/metrics').then(setMetrics, () => {}) }, [])
   if (!data) return <p className="empty">{error || 'Counting…'}</p>
-  const { cities } = data, bad = cities.filter(misses), need = cities.reduce((n, c) => n + c.need, 0), silent = cities.reduce((n, c) => n + c.silent, 0), answers = total(cities)
+  const { cities } = data, bad = cities.filter(misses), need = cities.reduce((n, c) => n + c.need, 0), silent = cities.reduce((n, c) => n + c.silent, 0), answers = total(cities), known = enough(answers)
   const headline = bad.length ? `${bad.length} of ${cities.length} cities need you` : need ? `${number(need)} ${need === 1 ? 'order needs' : 'orders need'} you` : paused ? 'The agent is paused' : 'Nothing needs you right now'
   const list: [string, string, string, string][] = sample ? bad.map(c => [c.name, c.name, trouble(c), cityLink(c.name)])
     : waiting.map(w => [w.id, `${w.brand}, ${rupees(w.cod_amount)}`, `${reason(w)}, ${cityName(w.city)}`, `/console/${w.id}`])
@@ -92,10 +92,10 @@ export function Today() {
           {silent > 0 && <p className="small silent">{number(silent)} {silent === 1 ? 'customer' : 'customers'} did not answer our reminder. <a href="/console?view=silent">Phone them when there is time</a></p>}
         </div>
         <div className="kept-side">
-          <h2>Promises kept</h2>
-          <Dial answers={answers} />
-          <p className="small">{answers[0] ? `${number(answers[0] - answers[1])} of ${number(answers[0])} promised parcels came. The goal is ${GOAL}%.` : 'We ask every customer once, after the promised time.'}</p>
-          {!sample && <dl><div><dt>Usual time to fix an order</dt><dd>{length(metrics?.minutes_to_resolve_median ?? null)}</dd></div><div><dt>Booked twice</dt><dd>{metrics?.double_bookings ?? 0}</dd></div></dl>}
+          <h2>{known ? 'Promises kept' : 'How the agent is doing'}</h2>
+          {known && <Dial answers={answers} />}
+          <p className="small">{known ? `${number(answers[0] - answers[1])} of ${number(answers[0])} promised parcels came. The goal is ${GOAL}%.` : 'After the promised time we ask every customer once if the parcel came.'}</p>
+          {!sample && <dl>{!known && <div><dt>Parcels that came</dt><dd>{answers[0] ? `${answers[0] - answers[1]} of ${answers[0]}` : 'No answers yet'}</dd></div>}<div><dt>Usual time to fix an order</dt><dd>{length(metrics?.minutes_to_resolve_median ?? null)}</dd></div><div><dt>Booked twice</dt><dd>{metrics?.double_bookings ?? 0}</dd></div></dl>}
         </div>
       </section>
       <p className="under">{number(data.orders)} {sample ? 'failed deliveries' : 'test orders from the courier’s sandbox'} in {cities.length} {cities.length === 1 ? 'city' : 'cities'}.{!sample && ' Nobody is behind most of them, so few customers answer.'}<SeeSample /></p>
@@ -103,13 +103,13 @@ export function Today() {
   )
 }
 
-/** A half circle that fills up. With fewer than 5 answers it shows the count and stays empty. */
+/** A half circle that fills up. Only shown from 5 answers. */
 function Dial({ answers }: { answers: Answers }) {
-  const known = enough(answers), p = known ? percent(answers) : 0, angle = Math.PI * (1 - GOAL / 100), at = (r: number) => `${100 + r * Math.cos(angle)} ${100 - r * Math.sin(angle)}`
+  const p = percent(answers), angle = Math.PI * (1 - GOAL / 100), at = (r: number) => `${100 + r * Math.cos(angle)} ${100 - r * Math.sin(angle)}`
   return (
-    <svg className="dial" viewBox="0 0 200 112" role="img" aria-label={known ? `${p} percent` : 'Too few answers for a percentage'}>
-      <path d="M16 100a84 84 0 0 1 168 0" />{known && <path className="fill" pathLength={100} strokeDasharray={`${p} 200`} d="M16 100a84 84 0 0 1 168 0" />}{known && <path className="goal" d={`M${at(70)}L${at(98)}`} />}
-      <text x="100" y="100" textAnchor="middle">{known ? `${p}%` : answers[0] ? `${answers[0] - answers[1]} of ${answers[0]}` : '–'}</text>
+    <svg className="dial" viewBox="0 0 200 112" role="img" aria-label={`${p} percent`}>
+      <path d="M16 100a84 84 0 0 1 168 0" /><path className="fill" pathLength={100} strokeDasharray={`${p} 200`} d="M16 100a84 84 0 0 1 168 0" /><path className="goal" d={`M${at(70)}L${at(98)}`} />
+      <text x="100" y="100" textAnchor="middle">{p}%</text>
     </svg>
   )
 }
@@ -133,19 +133,25 @@ const Columns = ({ cities }: { cities: CityStat[] }) => (
   <div className="columns"><span />{SLOTS.map(s => { const a = total(cities, s); return <div key={s}><svg viewBox="0 0 32 32" aria-hidden="true">{SKY[s]}</svg><span>{capital(s)}<b>{enough(a) ? `${percent(a)}%` : a[0] ? `${a[0] - a[1]} of ${a[0]}` : 'No answers yet'}</b></span></div> })}</div>
 )
 
-const Line = ({ c }: { c: CityStat }) => (
-  <li><a href={cityLink(c.name)}><Town pincode={c.pincode} waiting={c.need > 0 && !sample} /><span className="who"><b>{cityName(c.name)}</b><small>{stateOf(c.pincode) || 'Pincode not known'}</small></span>
-    <span className="failed"><b>{number(c.orders)}</b><small>failed{c.need > 0 && !sample ? `, ${c.need} need you` : ''}</small></span>{SLOTS.map(s => <Kept key={s} slot={s} answers={c.slots[s]} />)}</a></li>
+/** Until 5 customers have said if their parcel came, the columns show what we do know. */
+const SO_FAR = [['Failed more than once', 'second'], ['Rescued', 'rescued'], ['No answer', 'silent']] as const
+const SoFar = ({ cities }: { cities: CityStat[] }) => (
+  <div className="columns sofar"><span />{SO_FAR.map(([name, key]) => <div key={key}><span>{name}<b>{number(cities.reduce((n, c) => n + c[key], 0))}</b></span></div>)}</div>
 )
 
-function Group({ title, note, cities, fold }: { title: string; note: string; cities: CityStat[]; fold: boolean }) {
+const Line = ({ c, early }: { c: CityStat; early: boolean }) => (
+  <li><a href={cityLink(c.name)}><Town pincode={c.pincode} waiting={c.need > 0 && !sample} /><span className="who"><b>{cityName(c.name)}</b><small>{stateOf(c.pincode) || 'Pincode not known'}</small></span>
+    <span className="failed"><b>{number(c.orders)}</b><small>failed{c.need > 0 && !sample ? `, ${c.need} need you` : ''}</small></span>{early ? SO_FAR.map(([name, key]) => <div key={key} className="kept none">{number(c[key])}<small className="slotname">{name}</small></div>) : SLOTS.map(s => <Kept key={s} slot={s} answers={c.slots[s]} />)}</a></li>
+)
+
+function Group({ title, note, cities, fold, early = false }: { title: string; note: string; cities: CityStat[]; fold: boolean; early?: boolean }) {
   const [open, setOpen] = useState(!fold)
   useEffect(() => setOpen(!fold), [fold])
   if (!cities.length) return null
   return (
     <section className="group">
       <header><div><h3>{title}</h3><small>{note}</small></div>{fold && <button onClick={() => setOpen(!open)}>{open ? 'Hide' : 'Show'}</button>}</header>
-      {open && <ul className="lines">{cities.map(c => <Line key={c.name} c={c} />)}</ul>}
+      {open && <ul className="lines">{cities.map(c => <Line key={c.name} c={c} early={early} />)}</ul>}
     </section>
   )
 }
@@ -162,19 +168,19 @@ export function CitiesPage() {
   if (!data) return <p className="empty">{error || 'Counting…'}</p>
   const { cities } = data, many = cities.length > 40
   const bad = cities.filter(misses), rest = cities.filter(c => !misses(c)), judged = rest.filter(c => weakest(c) !== null), few = rest.filter(c => weakest(c) === null)
-  const answered = total(data.cities)[0]
+  const answered = total(data.cities)[0], early = !enough(total(data.cities))
   return (
     <main className="wrap">
       <SampleNote />
       <div className="pagehead"><div><h1>{story(data.cities)}</h1><p className="lead">{answered ? `How many promised parcels really came, city by city. The goal is ${GOAL}%.` : 'After every promised delivery we ask the customer if the parcel came. The answers appear here.'}</p></div></div>
       {many && <India cities={cities} />}
       <section className="box citylist">
-        <Columns cities={cities} />
+        {early ? <SoFar cities={cities} /> : <Columns cities={cities} />}
         <Group title={`${bad.length} ${bad.length === 1 ? 'city' : 'cities'} to look at`} note={`Under ${GOAL}% at one time of the day`} cities={bad} fold={false} />
         <Group title={`${judged.length} ${judged.length === 1 ? 'city' : 'cities'} reached the goal`} note="At every time of the day with 5 or more answers" cities={judged} fold={many} />
-        <Group title={bad.length + judged.length ? `${few.length} with too few answers` : `${few.length} ${few.length === 1 ? 'city' : 'cities'}`} note="We show a percentage from 5 answers" cities={few} fold={many} />
+        <Group title={bad.length + judged.length ? `${few.length} with too few answers` : `${few.length} ${few.length === 1 ? 'city' : 'cities'}`} note={early ? 'Morning, afternoon and evening are compared from 5 answers' : 'We show a percentage from 5 answers'} cities={few} fold={many} early={early} />
       </section>
-      <p className="under">{data.demo_answers > 0 && `${data.demo_answers} ${data.demo_answers === 1 ? 'answer comes' : 'answers come'} from demo chats.`}<SeeSample /></p>
+      <p className="under">{answered > 0 && data.demo_answers > 0 && `${data.demo_answers} ${data.demo_answers === 1 ? 'answer comes' : 'answers come'} from demo chats.`}<SeeSample /></p>
     </main>
   )
 }

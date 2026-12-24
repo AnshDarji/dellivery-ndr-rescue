@@ -97,7 +97,7 @@ const status = (r: Row) => r.mode === 'human' ? 'You are handling this'
 export function Desk() {
   const [selected, setSelected] = useState<string | null>(location.pathname.split('/')[2] ?? null)
   const [view, setView] = useState<string>(selected ? '' : new URLSearchParams(location.search).get('view') ?? 'desk')
-  const [filters, setFilters] = useState({ reason: '', language: '', city: new URLSearchParams(location.search).get('city') ?? '', search: '' })
+  const [filters, setFilters] = useState({ reason: '', language: '', city: new URLSearchParams(location.search).get('city') ?? '' })
   const [rows, setRows] = useState<Row[] | null>(null)
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [error, setError] = useState('')
@@ -134,16 +134,15 @@ export function Desk() {
           {counts.rupees_waiting > 0 && <p className="lead">Worth {rupees(counts.rupees_waiting)}. The most urgent is on top.</p>}
         </div>
         <div className="views">{VIEWS.filter(([code]) => code !== 'tests' || counts.tests > 0).map(([code, label]) => <button key={code} aria-pressed={view === code} onClick={() => { setView(code); setRows(null); open(null) }}>{label}{code && <small>{counts[code]}</small>}</button>)}</div>
-      </div>
-      <div className="filters">
-        <input type="search" aria-label="Find by order number, city or shop" placeholder="Order number, city or shop" value={filters.search} onChange={e => setFilters({ ...filters, search: e.target.value })} />
-        {filters.city && <button className="only" onClick={() => setFilters({ ...filters, city: '' })}>Only {cityName(filters.city)} ✕</button>}{choose('reason', 'Any reason', REASONS)}{choose('language', 'Any language', LANGUAGES)}
+        <div className="filters">
+          {filters.city && <button className="only" onClick={() => setFilters({ ...filters, city: '' })}>Only {cityName(filters.city)} ✕</button>}{choose('reason', 'Any reason', REASONS)}{choose('language', 'Any language', LANGUAGES)}
+        </div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <div className={`desk ${selected ? 'two' : ''}`}>
         <section className="box queue" aria-label="Orders">
           {rows === null ? <p className="empty">Loading…</p> : rows.length === 0
-            ? <p className="empty">{filters.search ? 'No orders match.' : view === 'desk' ? 'Nobody is waiting for you. The agent is handling every chat.' : view === 'silent' ? 'Everybody has answered so far.' : 'No orders match.'}</p>
+            ? <p className="empty">{filters.city || filters.reason || filters.language ? 'No orders match.' : view === 'desk' ? 'Nobody is waiting for you. The agent is handling every chat.' : view === 'silent' ? 'Everybody has answered so far.' : 'No orders match.'}</p>
             : <ul>{rows.map(r => (
               <li key={r.id}><button aria-pressed={r.id === selected} onClick={() => open(r.id)}>
                 <Town pincode={r.pincode} waiting={needsYou(r)} /><b>{cityName(r.city)}</b><b className="amount" title="Cash on delivery">{rupees(r.cod_amount)}</b>
@@ -176,11 +175,11 @@ const HELP: Record<string, [string, string]> = {
 }
 function headline(d: Detail): [string, string] {
   const booked = d.booked ? `A delivery is booked for ${booking(d.booked)}.` : 'Nothing is booked yet.'
+  if (d.mode === 'human' && d.state !== 'opted_out') return ['You are handling this chat', `${d.desk_reason ? `${deskReason(d.desk_reason)}. ` : ''}${booked} The agent stays silent until you hand it back.`]
   if (d.desk_reason === 'change_after_done') return ['Customer wants to change something', `${booked} Only you can change it.`]
   if (d.state === 'done' && d.desk_reason === 'book_delivery') return [OUTCOMES[d.outcome ?? ''] ?? 'Saved', 'The new delivery still has to be booked by your team.']
   if (d.desk_reason) return HELP[d.desk_reason] ?? [deskReason(d.desk_reason), booked]
   if (d.outcome === 'by_team') return ['Finished by the team', 'If the customer writes again, the order comes back to you.']
-  if (d.mode === 'human') return ['You are talking to this customer', `The agent stays silent. ${booked}`]
   if (d.state === 'opted_out') return ['The customer said STOP', 'Nobody can message them again.']
   if (d.state === 'active') return ['Waiting for the customer', 'The agent is handling this chat.']
   return [OUTCOMES[d.outcome ?? 'open'] ?? 'Finished', d.booked ? booked : 'The agent has finished.']

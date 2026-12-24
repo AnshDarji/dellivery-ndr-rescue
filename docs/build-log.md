@@ -2,6 +2,13 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 24 Dec — What a judge sees in ten seconds
+We showed the outside AI a picture of our pages. Its three biggest points were already fixed, because the picture was a day old. These were true:
+- An order that a person had taken over said "If they answer later, the agent carries on". It says that you are handling the chat now.
+- Today showed an empty half circle and Cities mostly dashes, because hardly anybody has been asked yet if the parcel came. Until five customers have answered, both show what we do know.
+- "Every customer was helped within 2 hours" was only true for the resolved ones, and now it says so.
+- On a phone, Results explained a stream that is not there. Orders had two search boxes. The Tests page was missing from the team's menu.
+
 ## 24 Dec — "Yes, next week" booked tomorrow
 The outside AI looked at the server a second time and named twelve more. One was fixed the evening before, the other eleven were real. The first one broke our most important rule. We asked "tomorrow evening?", the customer wrote "Yes, next week", and we booked tomorrow.
 
