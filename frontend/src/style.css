@@ -57,6 +57,7 @@ label { display: grid; gap: 6px; font-weight: 600; font-size: 16px; }
 .banner svg { position: absolute; left: 0; bottom: 0; width: 100%; }
 
 /* --- top of the page --- */
+.nav.wrap { max-width: none; padding-inline: max(clamp(14px, 3vw, 36px), calc(50% - 600px + clamp(14px, 3vw, 36px))); }  /* as wide as the screen, with its content over the page's */
 .nav { display: flex; align-items: center; gap: 22px; min-height: 76px; }
 .nav .brand { display: flex; align-items: center; min-height: 44px; margin-right: auto; }
 .nav nav { display: flex; gap: 4px; }
@@ -84,7 +85,7 @@ label { display: grid; gap: 6px; font-weight: 600; font-size: 16px; }
 /* It stays at the top while you scroll, and gets a ground of its own as soon as something passes under it. */
 @media (min-width: 901px) {
   .nav:not(.over) { position: sticky; top: 0; z-index: 7; }
-  .nav:not(.over)::before { content: ""; position: absolute; z-index: -1; inset: 0 -100vw; background: #ffffffeb; box-shadow: 0 1px 0 #0b1f4b1f, 0 14px 30px -24px #0b1f4b; opacity: 0; }
+  .nav:not(.over)::before { content: ""; position: absolute; z-index: -1; inset: 0; background: #ffffffeb; box-shadow: 0 1px 0 #0b1f4b1f, 0 14px 30px -24px #0b1f4b; opacity: 0; }
   @supports (animation-timeline: scroll()) { .nav:not(.over)::before { animation: ground linear both; animation-timeline: scroll(root); animation-range: 0 50px; } }
 }
 @keyframes ground { to { opacity: 1; } }
@@ -488,7 +489,8 @@ td small { display: block; }
 .only { background: var(--gold); }
 
 @media (max-width: 900px) {
-  .opening { padding-top: 116px; background: linear-gradient(#fff, #f7faff 160px, #dfebff 380px, #b9d4ff 560px, var(--night) 900px); }
+  .nav.over { position: relative; }  /* logged in it has one row more, so the page starts below it */
+  .opening { padding-top: 6px; background: linear-gradient(#fff, #f7faff 160px, #dfebff 380px, #b9d4ff 560px, var(--night) 900px); }
   .road a { width: 60px; }
   .road a span { display: none; white-space: nowrap; inset-inline: -30px; }
   .road [aria-current] span { display: block; }
