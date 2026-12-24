@@ -1,15 +1,8 @@
 import { useEffect, useState } from 'react'
 import { LANGUAGES, call, why } from './api'
 import { Count } from './motion'
-import { Lab } from './parts'
-
-interface Score { right: number; total: number }
-interface Report {
-  chats?: { all: Score; by_language: Record<string, Score> }
-  messages?: Record<string, { right: number; missed: number; wrong: number }>; reader?: string
-  crash?: { chats: number; kills: number; seconds: number; exactly_right: number; booked_twice: number }
-  checker?: { states: number; depth: number; violations: number }
-}
+import { Lab, Summary } from './parts'
+import { type Report, others, tests } from './summary'
 
 /** Every number here comes from a test in the repository, with its limits next to it. */
 export function Proof() {
@@ -20,14 +13,16 @@ export function Proof() {
   return (
     <>
       <main className="wrap">
-        <div className="pagehead"><h1>Does it ever book twice? <em>No.</em></h1></div>
+        <div className="pagehead"><div><h1>Can you trust the agent?</h1><p className="lead">We tried to break it. Here is what happened, with the limits of each test.</p>{(crash || checker || messages) && <Summary page>{tests(report)}</Summary>}</div></div>
         <section className="box">
+          <h2>Does a customer ever get two vans?</h2>
           <p className="lead">Sometimes a courier system saves a booking but fails before it says so. Simple software then books again, and a second van comes. Move the slider to make it fail more often.</p>
           <Lab />
         </section>
         {error && <p className="error" role="alert">{error}</p>}
         <section className="box">
-          <h2>Other tests</h2>
+          <h2>What else did we test?</h2>
+          <Summary>{others(report)}</Summary>
           <ul className="tests">
             {chats && <li><strong><Count>{`${chats.all.right} of ${chats.all.total}`}</Count></strong><span>sample chats ended with the right booking. We knew these chats while building, so they do not show how well we understand new people.</span></li>}
             {crash && <li><strong><Count>{`${crash.exactly_right} of ${crash.chats}`}</Count></strong><span>chats ended with the right booking while we killed our own server {crash.kills} times in {crash.seconds} seconds and one courier call in four failed. {crash.booked_twice === 0 ? 'Nobody was booked twice.' : `${crash.booked_twice} were booked twice.`} The courier system here is our copy.</span></li>}

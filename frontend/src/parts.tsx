@@ -4,6 +4,7 @@ import { floor, ground, rim } from './art'
 import { badge } from './town'
 import { call, why } from './api'
 import { Count } from './motion'
+import { type Side, lab } from './summary'
 
 const LINES = {
   language: 'M4 5h16v11H11l-5 4v-4H4zM8.5 9h7M8.5 12.5h4', once: 'M4 8l8-4 8 4v8l-8 4-8-4zM9 12l2.2 2.2L15.5 10',
@@ -31,9 +32,11 @@ export const cityName = (city: string) => city.trim().replace(/(^|\s)[a-z]/g, le
 // The working pages rest on the same horizon, with nothing standing on it.
 export const Scene = () => <div className="scene" aria-hidden="true"><svg viewBox="0 -420 1440 560" dangerouslySetInnerHTML={{ __html: ground('still') + rim }} /></div>
 
+/** What the numbers say right now, under the title of the view. The words come from summary.ts. */
+export const Summary = ({ children, page = false }: { children: string; page?: boolean }) => <p className={`summary ${page ? 'whole' : ''}`}>{page && <b>Summary</b>}<span>{children}</span></p>
+
 export const Tick = () => <svg className="tick" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 10.5 3.5 3.5L15 6.5" /></svg>
 
-interface Side { booked_once: number; booked_twice: number; not_booked: number }
 interface LabResult { ours: Side; simple: Side }
 
 /** The reliability test: 100 customers, a courier system that fails, a simple program and ours. Runs on the server. */
@@ -66,6 +69,7 @@ export function Lab() {
         <input type="range" min={0} max={60} step={10} value={rate} style={{ '--fill': `${rate / .6}%` } as CSSProperties} onChange={e => setRate(Number(e.target.value))} /></label>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="sides">{side('Simple software', result?.simple)}{side('NDR Rescue', result?.ours)}</div>
+      {result && <Summary>{lab(rate, result.simple, result.ours)}</Summary>}
       <p className="small">Each blue box is a customer. An orange box on top is a second van sent by mistake. This test runs now, with 100 customers, on our own copy of the courier system.</p>
     </div>
   )

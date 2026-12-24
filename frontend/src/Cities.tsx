@@ -3,7 +3,8 @@ import { REASONS, call, callAndKeep, deskReason, lastTime, rupees, why } from '.
 import { type Answers, type CityStat, GOAL, type Overview, SLOTS, type Slot, ZONES, enough, misses, percent, sampleWeek, total, weakest, zoneOf } from './cities'
 import { PauseButton, usePause } from './Console'
 import { Count } from './motion'
-import { Icon, Tick, Town, cityName } from './parts'
+import { Icon, Summary, Tick, Town, cityName } from './parts'
+import * as summary from './summary'
 import { skyOf, skyline, stateOf } from './town'
 
 const sample = new URLSearchParams(location.search).has('sample')
@@ -52,6 +53,8 @@ const shade = (c: CityStat) => { const slot = weakest(c); return slot === null ?
 function India({ cities }: { cities: CityStat[] }) {
   return (
     <section className="box india">
+      <h2>Which cities missed the goal?</h2>
+      <Summary>{summary.map(cities)}</Summary>
       <div className="zones">{ZONES.map((name, z) => {
         const here = cities.filter(c => zoneOf(c) === z).sort((a, b) => Number(misses(b)) - Number(misses(a)) || (a.pincode ?? '').localeCompare(b.pincode ?? ''))
         return here.length ? <div key={name}><b>{name}</b>
@@ -64,7 +67,7 @@ function India({ cities }: { cities: CityStat[] }) {
 
 export function ByReason({ reasons, title }: { reasons: Record<string, number>; title: string }) {
   const rows = Object.entries(reasons).sort((a, b) => b[1] - a[1]), all = rows.reduce((n, [, k]) => n + k, 0)
-  return <section><h2>{title}</h2>{rows.map(([code, n]) => <div key={code} className="bar"><b>{REASONS[code] ?? code}</b><span>{number(n)}</span><i className="share"><i style={{ width: `${100 * n / all}%` }} /></i></div>)}</section>
+  return <section><h2>{title}</h2><Summary>{summary.reasons(reasons)}</Summary>{rows.map(([code, n]) => <div key={code} className="bar"><b>{REASONS[code] ?? code}</b><span>{number(n)}</span><i className="share"><i style={{ width: `${100 * n / all}%` }} /></i></div>)}</section>
 }
 
 const length = (m: number | null) => m === null ? 'none yet' : m < 1 ? '< 1 min' : m < 90 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`
@@ -77,13 +80,13 @@ export function Today() {
   useEffect(() => { if (!sample) callAndKeep<Metrics>('/metrics').then(setMetrics, () => {}) }, [])
   if (!data) return <p className="empty">{error || 'Counting…'}</p>
   const { cities } = data, bad = cities.filter(misses), need = cities.reduce((n, c) => n + c.need, 0), silent = cities.reduce((n, c) => n + c.silent, 0), answers = total(cities), known = enough(answers)
-  const headline = bad.length ? `${bad.length} of ${cities.length} cities need you` : need ? `${number(need)} ${need === 1 ? 'order needs' : 'orders need'} you` : paused ? 'The agent is paused' : 'Nothing needs you right now'
+  const worth = waiting.length === need ? waiting.reduce((n, w) => n + w.cod_amount, 0) : 0
   const list: [string, string, string, string][] = sample ? bad.map(c => [c.name, c.name, trouble(c), cityLink(c.name)])
     : waiting.map(w => [w.id, `${w.brand}, ${rupees(w.cod_amount)}`, `${reason(w)}, ${cityName(w.city)}`, `/console/${w.id}`])
   return (
     <main className="wrap narrow">
       <SampleNote />
-      <div className="pagehead"><h1>{headline}</h1>{!sample && pause && !paused && <PauseButton />}</div>
+      <div className="pagehead"><div><h1>What needs you today?</h1><Summary page>{summary.today(cities, worth, Boolean(paused))}</Summary></div>{!sample && pause && !paused && <PauseButton />}</div>
       <section className="box today">
         <div>
           <h2>Do these first</h2>
@@ -93,10 +96,10 @@ export function Today() {
           {silent > 0 && <p className="small silent">{number(silent)} {silent === 1 ? 'customer' : 'customers'} did not answer our reminder. <a href="/console?view=silent">Phone them when there is time</a></p>}
         </div>
         <div className="kept-side">
-          <h2>{known ? 'Promises kept' : 'How the agent is doing'}</h2>
+          <h2>How is the agent doing?</h2>
           {known && <Dial answers={answers} />}
-          <p className="small">{known ? `${number(answers[0] - answers[1])} of ${number(answers[0])} promised parcels came. The goal is ${GOAL}%.` : 'After the promised time we ask every customer once if the parcel came.'}</p>
-          {!sample && <dl>{!known && <div><dt>Parcels that came</dt><dd>{answers[0] ? `${answers[0] - answers[1]} of ${answers[0]}` : 'No answers yet'}</dd></div>}<div><dt>Usual time to fix an order</dt><dd>{length(metrics?.minutes_to_resolve_median ?? null)}</dd></div><div><dt>Booked twice</dt><dd>{metrics?.double_bookings ?? 0}</dd></div></dl>}
+          <Summary>{summary.promises(cities)}</Summary>
+          {!sample && <dl><div><dt>Usual time to fix an order</dt><dd>{length(metrics?.minutes_to_resolve_median ?? null)}</dd></div><div><dt>Booked twice</dt><dd>{metrics?.double_bookings ?? 0}</dd></div></dl>}
         </div>
       </section>
       <p className="under">{number(data.orders)} {sample ? 'failed deliveries' : 'test orders from the courier’s sandbox'} in {cities.length} {cities.length === 1 ? 'city' : 'cities'}.{!sample && ' Nobody is behind most of them, so few customers answer.'}<SeeSample /></p>
@@ -157,13 +160,6 @@ function Group({ title, note, cities, fold, early = false }: { title: string; no
   )
 }
 
-/** The headline is worked out from the answers, so it only says what is true today. */
-function story(cities: CityStat[]): string {
-  const known = SLOTS.map(s => [s, total(cities, s)] as const).filter(([, a]) => a[0] >= 20).sort((a, b) => percent(b[1]) - percent(a[1]))
-  const best = known[0], worst = known.at(-1)
-  return best && worst && percent(best[1]) >= GOAL && percent(worst[1]) < percent(best[1]) - 10 && cities.some(c => misses(c) && weakest(c) === worst[0]) ? `${capital(best[0])}s hold. ${capital(worst[0])}s slip.` : 'How every city is doing'
-}
-
 export function CitiesPage() {
   const [data, error] = useOverview()
   if (!data) return <p className="empty">{error || 'Counting…'}</p>
@@ -173,9 +169,11 @@ export function CitiesPage() {
   return (
     <main className="wrap">
       <SampleNote />
-      <div className="pagehead"><div><h1>{story(data.cities)}</h1><p className="lead">{answered ? `How many promised parcels really came, city by city. The goal is ${GOAL}%.` : 'After every promised delivery we ask the customer if the parcel came. The answers appear here.'}</p></div></div>
+      <div className="pagehead"><div><h1>Do the promised parcels really come?</h1><p className="lead">When we promise a new delivery, we ask the customer afterwards if the parcel came. Here you see the answers for each city.</p><Summary page>{summary.promises(cities)}</Summary></div></div>
       {many && <India cities={cities} />}
       <section className="box citylist">
+        <h2>{early ? 'What do we know about each city?' : 'Where and when do they not come?'}</h2>
+        <Summary>{summary.list(cities)}</Summary>
         {early ? <SoFar cities={cities} /> : <Columns cities={cities} />}
         <Group title={`${bad.length} ${bad.length === 1 ? 'city' : 'cities'} to look at`} note={`Under ${GOAL}% at one time of the day`} cities={bad} fold={false} />
         <Group title={`${judged.length} ${judged.length === 1 ? 'city' : 'cities'} reached the goal`} note="At every time of the day with 5 or more answers" cities={judged} fold={many} />
@@ -206,10 +204,10 @@ export function CityPage({ name }: { name: string }) {
       <div className="wrap">
         <SampleNote />
         <section className="box citybox">
-          <div><h2>Did the parcels come?</h2>
+          <div><h2>Do the parcels come here?</h2><Summary>{summary.city(c)}</Summary>
             {asked ? SLOTS.map(s => { const [n, missed] = c.slots[s]; return <div key={s} className={`bar ${enough(c.slots[s]) && percent(c.slots[s]) < GOAL ? 'desk' : ''}`}><b>{capital(s)}</b><span>{n ? `${n - missed} of ${n}` : '–'}</span><i className="share"><i style={{ width: `${n ? 100 * (n - missed) / n : 0}%` }} /></i></div> })
-              : <p>No answers yet. We ask every customer once, after the promised time.</p>}</div>
-          <ByReason reasons={c.reasons} title="Why they fail" />
+              : null}</div>
+          <ByReason reasons={c.reasons} title="Why do deliveries fail here?" />
           <div className="next"><h2>What you can do</h2>{advice}{!sample && c.need > 0 && <a className="button main" href={waiting.length === 1 ? `/console/${waiting[0].id}` : `/console?city=${encodeURIComponent(c.name)}`}>Open the {c.need === 1 ? 'order' : `${c.need} orders`}</a>}</div>
         </section>
       </div>

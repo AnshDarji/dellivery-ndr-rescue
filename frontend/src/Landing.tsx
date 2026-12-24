@@ -1,10 +1,11 @@
 import { type CSSProperties, useEffect, useState } from 'react'
-import { EVENTS, LANGUAGES, REASONS, call, clock, day, rupees, why } from './api'
+import { EVENTS, LANGUAGES, REASONS, call, clock, day, why } from './api'
 import { ChatBox, type ChatData, Progress, useChat } from './Chat'
 import { Globe } from './Globe'
 import { Road } from './Road'
 import { leanToMouse } from './motion'
 import { Icon, type IconName, Lab, Tick, Town } from './parts'
+import { savings } from './summary'
 
 /** Tomorrow, or Monday when tomorrow is a Sunday: the same rule the agent follows. */
 function nextDelivery(): string {
@@ -43,8 +44,8 @@ export function Landing() {
         <How />
         <Try />
         <section className="box wide" id="test">
-          <h2>One order, one delivery</h2>
-          <p className="lead">When the courier system fails in the middle of a booking, simple software tries again and sends a second van. In our tests, we never did.</p>
+          <h2>Does a customer ever get two vans?</h2>
+          <p className="lead">When the courier system fails in the middle of a booking, simple software tries again and sends a second van. Move the slider to make it fail more often.</p>
           <Lab />
         </section>
         <section className="box wide end" id="end">
@@ -59,10 +60,10 @@ export function Landing() {
 /** Only the client's own numbers: returns from 31% to 24%, and 150 to 200 rupees for each return. */
 function Savings() {
   const [orders, setOrders] = useState(10000)
-  const fewer = Math.round(orders * .07)
   return (
     <>
-      <h2>{fewer.toLocaleString('en-IN')} fewer returns a month save {rupees(fewer * 150)} to {rupees(fewer * 200)}</h2>
+      <h2>How much can a brand save?</h2>
+      <p className="saves">{savings(orders)}</p>
       <label className="savings">For a brand with {orders.toLocaleString('en-IN')} cash orders a month
         <input type="range" min={1000} max={100000} step={1000} value={orders} style={{ '--fill': `${(orders - 1000) / 990}%` } as CSSProperties} onChange={e => setOrders(Number(e.target.value))} /></label>
       <p className="small">This is Dellivery’s goal, not our result: returns down from 31% to 24%, at ₹150 to ₹200 each.</p>

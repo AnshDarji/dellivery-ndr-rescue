@@ -1,5 +1,7 @@
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public instead?: string) { super(message) }
+  status: number
+  instead?: string
+  constructor(status: number, message: string, instead?: string) { super(message); this.status = status; this.instead = instead }
 }
 
 export async function call<T>(path: string, body?: unknown): Promise<T> {

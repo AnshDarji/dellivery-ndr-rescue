@@ -66,6 +66,13 @@ label { display: grid; gap: 6px; font-weight: 600; font-size: 16px; }
 .nav nav a[aria-current] { color: var(--ink); }
 .nav a i { position: absolute; inset: auto 12px 1px; height: 3px; border-radius: 2px; background: var(--gold); }
 .nav > :is(button, .button) { flex: none; min-height: 45px; padding: 9px 18px; font-size: 16px; }
+/* The line under a title: what the numbers say right now (summary.ts). On top of a page it has its own ground, in a box it is plain. */
+.summary { margin: 6px 0 18px; font-size: var(--little); line-height: 1.5; color: var(--muted); max-width: 46em; }
+.lab .summary { margin: 14px auto 6px; text-align: center; color: var(--ink); }
+.summary.whole { max-width: 100%; display: inline-flex; align-items: baseline; gap: 12px; margin: 16px 0 0; padding: 11px 18px; border-radius: 16px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); }
+.summary.whole b { flex: none; color: var(--blue); font-weight: 600; }
+.pagehead .lead { font-size: var(--little); }
+.saves { margin-top: 10px; font-size: clamp(19px, 1.9vw, 25px); font-weight: 600; line-height: 1.35; }
 .pagehead { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 30px; padding: 20px 0 26px; }
 .views { display: flex; flex-wrap: wrap; gap: 6px; }
 .views button { min-height: 44px; padding: 8px 14px; }
@@ -389,7 +396,7 @@ td small { display: block; }
 .figures dd { margin: 0; font: 500 clamp(27px, 2.8vw, 38px)/1.15 var(--serif); letter-spacing: -.03em; }
 .figures dt { font-size: var(--little); color: var(--muted); }
 .groups { display: grid; grid-template-columns: repeat(2, 1fr); gap: 34px 48px; margin-top: 18px; }
-.groups h2, .tests ~ h2 { font-size: 28px; margin-bottom: 16px; }
+.groups h2 { font-size: 28px; margin-bottom: 16px; }
 .bar { display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; margin-top: 13px; font-size: 16px; }
 .preview .bar { font-size: inherit; margin: 0; }
 .bar .share { grid-column: 1 / 3; }
@@ -423,7 +430,8 @@ td small { display: block; }
 .under { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 18px; font-size: var(--little); color: var(--muted); }
 .today { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(28px, 6vw, 84px); }
 :is(.today, .citybox, .waits, .groups) h2 { font: 500 20px/1.3 var(--display); letter-spacing: -.01em; margin-bottom: 14px; }
-.waits h2 { font: 500 clamp(24px, 2.4vw, 32px)/1.1 var(--serif); margin: 0; }
+.wrap > .box:not(.wide, .today, .citybox, .case) > h2 { font: 500 clamp(24px, 2.4vw, 32px)/1.15 var(--serif); margin: 0; }
+.citylist > h2 { padding-top: 26px; }
 .kept-side { text-align: center; }
 .kept-side h2 { margin-bottom: 4px; }
 .kept-side dl { margin-top: 20px; text-align: left; }

@@ -1,7 +1,8 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { ApiError, EVENTS, LANGUAGES, OUTCOMES, REASONS, REQUESTS, VISITS, ago, call, day, deskReason, rupees, time, why } from './api'
 import { Bubbles, type Message } from './Chat'
-import { Icon, Tick, Town, cityName } from './parts'
+import { Icon, Summary, Tick, Town, cityName } from './parts'
+import * as summary from './summary'
 import { type Step, StepLine, actionName, describe } from './Steps'
 import { stateOf } from './town'
 
@@ -95,13 +96,13 @@ export function Desk() {
       <option value="">{label}</option>{Object.entries(options).map(([code, text]) => <option key={code} value={code}>{text}</option>)}
     </select>
   )
-  const n = counts.desk
+  const filtered = Boolean(filters.city || filters.reason || filters.language)
   return (
     <main className="wrap">
       <div className="pagehead">
         <div>
-          <h1>{n === undefined ? 'Orders' : n === 0 ? 'No orders need you' : n === 1 ? '1 order needs you' : `${n} orders need you`}</h1>
-          {counts.rupees_waiting > 0 && <p className="lead">Worth {rupees(counts.rupees_waiting)}. The most urgent is on top.</p>}
+          <h1>Which orders need a person?</h1>
+          <Summary page>{summary.orders(view, counts, rows && rows.length, filtered)}</Summary>
         </div>
         <div className="views">{VIEWS.filter(([code]) => code !== 'tests' || counts.tests > 0).map(([code, label]) => <button key={code} aria-pressed={view === code} onClick={() => { setView(code); setRows(null); open(null) }}>{label}{code && <small>{counts[code]}</small>}</button>)}</div>
         <div className="filters">
@@ -112,7 +113,7 @@ export function Desk() {
       <div className={`desk ${selected ? 'two' : ''}`}>
         <section className="box queue" aria-label="Orders">
           {rows === null ? <p className="empty">Loading…</p> : rows.length === 0
-            ? <p className="empty">{filters.city || filters.reason || filters.language ? 'No orders match.' : view === 'desk' ? 'Nobody is waiting for you. The agent is handling every chat.' : view === 'silent' ? 'Everybody has answered so far.' : 'No orders match.'}</p>
+            ? <p className="empty">{filtered ? 'No orders match.' : view === 'desk' ? 'Nobody is waiting for you. The agent is handling every chat.' : view === 'silent' ? 'Everybody has answered so far.' : 'No orders match.'}</p>
             : <ul>{rows.map(r => (
               <li key={r.id}><button aria-pressed={r.id === selected} onClick={() => open(r.id)}>
                 <Town pincode={r.pincode} waiting={needsYou(r)} /><b>{cityName(r.city)}</b><b className="amount" title="Cash on delivery">{rupees(r.cod_amount)}</b>
@@ -225,7 +226,7 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
           </div>
           {side === 'story' && <ol className="steps" tabIndex={0} aria-label="Steps">{data.steps.map((s, i) => <StepLine key={i} step={s} />)}</ol>}
           {side === 'courier' && <Courier tms={tms} data={data} />}
-          {side === 'summary' && <Summary data={data} tms={tms} />}
+          {side === 'summary' && <OrderSummary data={data} tms={tms} />}
         </div>
       </div>
     </article>
@@ -337,7 +338,7 @@ function brandRules(rules: Rules) {
   return `${rules.tone === 'formal' ? 'formal' : 'warm'} tone. ${team.length ? `Your team decides about ${team.join(' and ')}.` : 'The agent may settle everything.'}${rules.calls ? '' : ' No phone calls.'}`
 }
 
-function Summary({ data, tms }: { data: Detail; tms: Tms | null }) {
+function OrderSummary({ data, tms }: { data: Detail; tms: Tms | null }) {
   const [copied, setCopied] = useState(false)
   const lines = data.steps.map(s => ({ s, d: describe(s) })).filter(x => x.d && x.s.kind !== 'said')
   const correction = data.steps.find(s => s.kind === 'booking_corrected')

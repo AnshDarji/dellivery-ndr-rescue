@@ -1,4 +1,4 @@
-import { stateOf } from './town'
+import { stateOf } from './town.ts'
 
 export const SLOTS = ['morning', 'afternoon', 'evening'] as const
 export type Slot = typeof SLOTS[number]
@@ -64,6 +64,8 @@ export function sampleWeek(): Overview {
     const all = Math.round(orders * part), booked = Math.round(all * LED[i][0] * share), rest = all - booked
     return [reason, { booked, online: Math.round(rest * LED[i][1]), returned: Math.round(rest * LED[i][2]), waiting: Math.round(rest * LED[i][3]), desk: Math.round(rest * LED[i][4]) }]
   }))
+  const first = flow[REASONS[0][0]], off = asked - Object.values(flow).reduce((n, led) => n + led.booked, 0)  // what rounding lost
+  first.booked += off; first.waiting -= off
   const waits = Array.from({ length: 300 }, (_, i) => ({ id: `s${i}`, city: cities[i % cities.length].name, minutes: i % 6 ? Math.min(115, 14 * Math.exp((dice() + dice() + dice() - 1.5) * 1.5)) : 121 * Math.exp(dice() * 2.4) }))
   return {
     orders, contacted: orders, flow, waits, booked: { came: asked - missed, missed, open: Object.values(flow).reduce((n, led) => n + led.booked, 0) - asked }, demo_answers: 0, visits: { came: asked - missed, nobody: missed, not_received: 0, unclear: 0, no_answer: 0 },
