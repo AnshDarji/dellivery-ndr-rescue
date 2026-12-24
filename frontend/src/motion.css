@@ -32,8 +32,8 @@ main, .landing { view-transition-name: page; } .landing main { view-transition-n
 .moves .pagehead { animation: arrive .45s var(--land) both; }
 .moves .pagehead h1, .moves .hero h1 em { animation: paint .7s .2s both; }
 @keyframes paint { from { text-decoration-color: transparent; } }
-.moves main:not(.chatpage) > .box, .moves .desk > .box, .moves .chatpage > .box, .moves .citypage .box { animation: arrive .5s var(--land) .08s both; }
-.moves main > .box ~ .box, .moves .desk .case, .moves .chatpage > .box + .box { animation-delay: .16s; }
+.moves main:not(.chatpage) > .box, .moves .chatpage > .box, .moves .citypage .box { animation: arrive .5s var(--land) .08s both; }
+.moves main > .box ~ .box, .moves .chatpage > .box + .box { animation-delay: .16s; }
 .moves :is(.dofirst li, .lines li, .queue li) { animation: arrive .4s var(--land) both; }
 .moves :is(.dofirst, .lines, .queue) li:nth-child(2) { animation-delay: .05s; } .moves :is(.dofirst, .lines, .queue) li:nth-child(3) { animation-delay: .1s; }
 .moves :is(.dofirst, .lines, .queue) li:nth-child(4) { animation-delay: .15s; } .moves :is(.dofirst, .lines, .queue) li:nth-child(n+5) { animation-delay: .2s; }

@@ -107,8 +107,8 @@ export function Desk() {
     setSelected(id)
     if (id && innerWidth <= 900) setTimeout(() => document.querySelector('.case')?.scrollIntoView({ behavior: 'smooth' }), 50)
   }
-  // On a laptop the first order that needs you is already open.
-  useEffect(() => { if (!selected && view === 'desk' && rows?.length && innerWidth > 900) open(rows[0].id) }, [rows, selected, view])
+  // On a laptop the first order of the list is already open, so the right side is never empty.
+  useEffect(() => { if (!selected && rows?.length && innerWidth > 900) open(rows[0].id) }, [rows, selected])
 
   const filtered = anyPicked(picked)
   return (
@@ -118,22 +118,24 @@ export function Desk() {
           <h1>Which orders need a person?</h1>
           <Summary page>{summary.orders(view, counts, found && found.total, filtered, sort)}</Summary>
         </div>
-        <div className="views">{VIEWS.filter(([code]) => code !== 'tests' || counts.tests > 0).map(([code, label]) => <button key={code} aria-pressed={view === code} onClick={() => { setView(code); setRows(null); open(null) }}>{label}{code && <small>{counts[code]}</small>}</button>)}</div>
-        <ListTools groups={groupsOf(found)} picked={picked} pick={next => { pick(next); setRows(null) }} sort={sort} sorts={SORTS} setSort={setSorted} total={found && found.total} noun={['order', 'orders']} />
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      <div className={`desk ${selected ? 'two' : ''}`}>
-        <section className="box queue" aria-label="Orders">
+      <section className={`box desk ${selected ? 'two' : ''} ${rows?.length === 0 && !selected ? 'nothing' : ''}`} aria-label="Orders">
+        <div className="strip">
+          <div className="views">{VIEWS.filter(([code]) => code !== 'tests' || counts.tests > 0).map(([code, label]) => <button key={code} aria-pressed={view === code} onClick={() => { setView(code); setRows(null); open(null) }}>{label}{code && <small>{counts[code]}</small>}</button>)}</div>
+          <ListTools groups={groupsOf(found)} picked={picked} pick={next => { pick(next); setRows(null); setSelected(null) }} sort={sort} sorts={SORTS} setSort={setSorted} total={found && found.total} noun={['order', 'orders']} />
+        </div>
+        <div className="queue">
           {rows === null ? <p className="empty">Loading…</p> : rows.length === 0
-            ? <p className="empty">{filtered ? 'No order matches. Take one of your choices away.' : view === 'desk' ? 'Nobody is waiting for you. The agent is handling every chat.' : view === 'silent' ? 'Everybody has answered so far.' : 'No orders match.'}</p>
+            ? <p className="empty">{filtered ? 'Take one of your choices away to see more orders.' : view === 'desk' ? 'Well done, this list is empty.' : 'Nothing in this list.'}</p>
             : <ul>{rows.map(r => (
               <li key={r.id}><button aria-pressed={r.id === selected} onClick={() => open(r.id)}>
                 <Town pincode={r.pincode} waiting={needsYou(r)} /><b>{cityName(r.city)}</b><b className="amount" title="Cash on delivery">{rupees(r.cod_amount)}</b>
                 <span>{status(r)}</span><small>{r.nobody_came ? 'Says nobody came' : r.brand}</small><small className="ago"><Icon name="clock" />{ago(r.updated_at)}</small>
               </button></li>))}</ul>}
-        </section>
+        </div>
         {selected && <Case key={selected} id={selected} close={() => open(null)} changed={load} />}
-      </div>
+      </section>
     </main>
   )
 }
@@ -201,46 +203,44 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
       return new ApiError(0, '')
     } finally { await load(); changed() }
   }
-  if (!data) return <article className="box case"><p className="empty">{error || 'Loading…'}</p></article>
+  if (!data) return <article className="case"><p className="empty">{error || 'Loading…'}</p></article>
   const human = data.mode === 'human', stopped = data.state === 'opted_out'
   const canChange = data.booked && (data.state === 'done' || ['change_after_done', 'promise_broken'].includes(data.desk_reason ?? ''))
   const [title, detail] = headline(data), answered = data.booked && data.visit && data.visit !== 'closed'
   return (
-    <article className="box case" aria-label={`Order ${data.awb}`}>
-      <button className="back" onClick={close}>‹ All orders</button>
-      <p className="meta small"><span>{data.brand}, {cityName(data.city)}{stateOf(data.pincode) && stateOf(data.pincode) !== cityName(data.city) ? `, ${stateOf(data.pincode)}` : ''}</span><span>Order {data.awb}</span><span>{rupees(data.cod_amount)} cash on delivery</span><span>Phone {data.phone}</span></p>
-      {changing && data.booked ? <Change booked={data.booked} cancel={() => setChanging(false)} save={async body => { const ok = await act('correct', body); if (ok) setChanging(false); return ok }} />
-        : <>
-          {!answered && <Path data={data} />}
-          <h2>{title}</h2>
-          <p className="lead">{detail}</p>
-          {answered && <BothSides data={data} />}
-          {data.requests.length > 0 && <p className="flag calm"><Icon name="phone" /><span><b>For the rider:</b> {data.requests.map(r => REQUESTS[r]).join(', ')}.{data.booked ? ' This is in the courier’s note.' : ''}</span></p>}
-          {data.nobody_came && <p className="flag"><Icon name="bell" /><span><b>The customer says nobody came.</b> The courier wrote “{REASONS[data.reason].toLowerCase()}”.{data.booked && ' The courier system has a note about it.'}</span></p>}
-          <div className="actions">
+    <article className="case" aria-label={`Order ${data.awb}`}>
+      <header className="casehead">
+        <button className="back plain" onClick={close}><Icon name="back" />All orders</button>
+        <h2>{title}</h2>
+        {!changing && <div className="actions">
             {canChange && <button className={needsYou(data) ? 'main' : ''} onClick={() => setChanging(true)}><Icon name="edit" />Change the delivery time</button>}
             {!stopped && !human && <button className={(needsYou(data) || silent(data)) && !canChange ? 'main' : ''} onClick={takeOver}><Icon name="send" />Reply to the customer</button>}
             {(needsYou(data) || silent(data)) && <button className={data.state === 'done' && !human ? 'main' : ''} onClick={async () => { if (await act('finish')) close() }}><Icon name="once" />Mark as finished</button>}
             {data.state === 'handed_off' && ['no_reply', 'book_delivery'].includes(data.desk_reason ?? '') && !data.called && !human && <button onClick={() => act('call')}><Icon name="phone" />Let the agent call</button>}
             {human && !stopped && <button onClick={() => act('handback')}><Icon name="back" />Hand back to the agent</button>}
-          </div>
-        </>}
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="halves">
-        <div>
-          <h3>Chat</h3>
+          </div>}
+        <p className="says">{detail}</p>
+        <p className="meta small"><span>{data.brand}, {cityName(data.city)}{stateOf(data.pincode) && stateOf(data.pincode) !== cityName(data.city) ? `, ${stateOf(data.pincode)}` : ''}</span><span>Order {data.awb}</span><span>{rupees(data.cod_amount)} cash on delivery</span><span>Phone {data.phone}</span></p>
+        {error && <p className="error" role="alert">{error}</p>}
+      </header>
+      {changing && data.booked ? <div className="changing"><Change booked={data.booked} cancel={() => setChanging(false)} save={async body => { const ok = await act('correct', body); if (ok) setChanging(false); return ok }} /></div> : <>
+        <section className="talk" aria-label="Chat">
+          {answered && <BothSides data={data} />}
+          {data.requests.length > 0 && <p className="flag calm"><Icon name="phone" /><span><b>For the rider:</b> {data.requests.map(r => REQUESTS[r]).join(', ')}.{data.booked ? ' This is in the courier’s note.' : ''}</span></p>}
+          {data.nobody_came && <p className="flag"><Icon name="bell" /><span><b>The customer says nobody came.</b> The courier wrote “{REASONS[data.reason].toLowerCase()}”.{data.booked && ' The courier system has a note about it.'}</span></p>}
           <Bubbles messages={data.messages} mine="desk" />
           {human && !stopped && <Reply send={sendReply} ready={data.replies} language={LANGUAGES[data.language]} />}
-        </div>
-        <div>
+        </section>
+        <aside className="about">
+          {!answered && <Path data={data} />}
           <div className="views" role="group" aria-label="More about this order">
             {([['story', 'History'], ['courier', 'Courier'], ['summary', 'Summary']] as const).map(([code, label]) => <button key={code} aria-pressed={side === code} onClick={() => setSide(code)}>{label}</button>)}
           </div>
           {side === 'story' && <ol className="steps" tabIndex={0} aria-label="Steps">{data.steps.map((s, i) => <StepLine key={i} step={s} />)}</ol>}
           {side === 'courier' && <Courier tms={tms} data={data} />}
           {side === 'summary' && <OrderSummary data={data} tms={tms} />}
-        </div>
-      </div>
+        </aside>
+      </>}
     </article>
   )
 }
@@ -285,9 +285,8 @@ function Reply({ send, ready, language }: { send: (text: string) => Promise<ApiE
     <>
     {stopped && <div className="notsent" role="alert"><p><b>Not sent.</b> It promises money, or names an amount other than this order’s. Nobody may do that: not the agent, and not the team.</p>
       <button type="button" onClick={() => { setText(stopped.instead!); setStopped(null) }}>Say instead: “We cannot change the price”</button></div>}
-    <p className="small ready">Ready replies in {language}</p>
-    <div className="quick">{ready.map(r => <button key={r.means} type="button" onClick={() => setText(r.text)}>{r.means}</button>)}</div>
     <form className="reply" onSubmit={submit}>
+      <select value="" aria-label={`Ready replies in ${language}`} onChange={e => setText(ready[Number(e.target.value)].text)}><option value="" disabled>Ready replies in {language}</option>{ready.map((r, i) => <option key={r.means} value={i}>{r.means}</option>)}</select>
       <input value={text} onChange={e => setText(e.target.value)} placeholder="Write to the customer" aria-label="Your reply" />
       <button className="main" disabled={!text.trim()}>Send</button>
     </form>

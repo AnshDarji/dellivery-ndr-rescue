@@ -241,8 +241,6 @@ footer li a:active { color: #fff; }
 .chatbox .booked { display: flex; align-items: center; gap: 9px; padding: 12px 17px; border-radius: 16px; background: var(--gold); font-weight: 600; }
 .chatbox form, .reply { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .reply { margin-top: 14px; }
-.ready { margin: 16px 0 8px; }
-.desk .quick button { min-height: 44px; padding: 7px 14px; font-size: var(--little); font-weight: 500; }
 
 .chatbox { position: relative; }
 .speaks { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 16.5px; }
@@ -321,9 +319,8 @@ footer li a:active { color: #fff; }
 .signin h1 { font-size: 38px; }
 .views small { font: inherit; font-weight: 400; color: inherit; }
 /* Filter, sort, and what is picked. The sheet comes from the side on a laptop and from below on a phone. */
-.tools { display: grid; gap: 10px; } .pagehead .tools { display: contents; }
+.tools { display: grid; gap: 10px; }
 .toolrow { display: flex; align-items: center; gap: 10px; }
-@media (min-width: 901px) { .pagehead:has(.tools) { column-gap: 12px; } .pagehead:has(.tools) .views { gap: 5px; } .pagehead:has(.tools) .views button { padding-inline: 11px; gap: 6px; } .pagehead .toolrow > button { padding-inline: 14px; } }  /* tabs and tools in one row */
 .toolrow > button { min-height: 44px; padding: 8px 18px; }
 .howmany { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--ink); color: #fff; font-size: var(--little); font-weight: 600; line-height: 1; }
 .sortby { display: flex; align-items: center; gap: 8px; font-size: var(--little); color: var(--muted); white-space: nowrap; } .sortby select { width: auto; min-height: 44px; padding: 8px 36px 8px 16px; font-weight: 600; }
@@ -347,19 +344,23 @@ footer li a:active { color: #fff; }
 .sheet [type=checkbox] { appearance: none; width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; border-radius: 6px; background: #fff center/16px no-repeat; box-shadow: inset 0 0 0 1.5px var(--ring); cursor: pointer; }
 .sheet [type=checkbox]:checked { box-shadow: none; background-color: var(--ink); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 10.5 3.5 3.5L15 6.5'/%3E%3C/svg%3E"); }
 .sheet footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 28px 18px; background: #fff; border-top: 1px solid var(--line); color: var(--ink); }
-.desk { display: grid; gap: 18px; align-items: start; }
-.desk.two { grid-template-columns: 350px minmax(0, 1fr); }
-.desk .box { margin: 0 !important; }
-.desk .queue { padding: 10px; }
-.two .queue ul { max-height: 78vh; overflow-y: auto; }
-.queue button { display: grid; grid-template-columns: 52px 1fr auto; gap: 0 14px; width: 100%; padding: 12px; border-radius: 16px; background: none; text-align: left; line-height: 1.4; justify-content: stretch; }
+/* Orders: one frame. A strip of tools on top, the list on the left, the open order on the right. Each side scrolls by itself. */
+.desk { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); height: max(590px, calc(100dvh - 262px)); padding: 0; margin-top: 0; overflow: hidden; }
+.desk.two { grid-template-columns: 330px minmax(0, 1fr); }
+.strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+.strip .views { gap: 5px; } .strip .views button { padding-inline: 11px; gap: 6px; } .strip .tools { display: contents; } .strip .toolrow > button { padding-inline: 14px; }
+.queue { min-height: 0; overflow-y: auto; overscroll-behavior: contain; } .two .queue { border-right: 1px solid var(--line); }
+.queue li + li { border-top: 1px solid var(--line); }
+.desk.nothing { height: auto; min-height: 380px; }
+.nothing .queue { display: grid; place-items: center; }
+.queue button { display: grid; grid-template-columns: 52px 1fr auto; gap: 0 14px; width: 100%; padding: 13px 16px; border-radius: 0; background: none; text-align: left; line-height: 1.4; justify-content: stretch; }
 .queue .town { grid-row: span 3; }
 .queue .amount { justify-self: end; }
 .queue button > span { grid-column: 2 / 4; font-weight: 400; }
 .queue button > small { font-weight: 400; }
 .ago { justify-self: end; display: flex; align-items: center; gap: 5px; }
 .ago .icon { width: 15px; height: 15px; }
-.back { display: none; margin-bottom: 16px; }
+.back.plain { display: none; }
 .path { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; font-size: var(--little); font-weight: 600; }
 .path > * { position: relative; display: grid; gap: 7px; align-content: start; color: var(--muted); }
 .path > *::before { content: ""; position: absolute; inset: 12px 0 auto; border-top: 3px solid #cddcfb; }
@@ -370,15 +371,20 @@ footer li a:active { color: #fff; }
 .path .done i { background: var(--blue); }
 .path .problem { color: var(--orange); }
 .path .problem i { background: var(--hot); }
-.case h2 { margin-top: 24px; }
-.case form h2 { margin-top: 0; }
-.case > .actions { margin: 20px 0 26px; }
-.desk .halves { display: grid; grid-template-columns: 1.1fr 1fr; gap: 32px; margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--line); }
-.halves h3 { margin-bottom: 12px; min-height: 32px; }
-.desk .halves .bubbles, .desk .halves .steps { max-height: 460px; overflow-y: auto; }
-.halves .views { margin-bottom: 14px; }
-.halves .views button { padding: 8px 13px; font-size: var(--little); }
-.meta { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-bottom: 22px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.case { min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 352px; }
+.case > .empty, .casehead .error, .changing { grid-column: 1 / -1; }
+.casehead { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 20px; align-items: center; padding: 18px 24px 15px; border-bottom: 1px solid var(--line); }
+.casehead h2 { font: 500 27px/1.2 var(--serif); } .casehead p { font-size: var(--little); color: var(--muted); }
+.casehead .actions { gap: 8px; justify-content: flex-end; }
+.casehead .says { grid-column: 1 / -1; color: var(--ink); }
+.casehead .meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 4px; }
+.talk { min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px; }
+.talk .bubbles { flex: 1; min-height: 120px; } .talk > :is(.flag, .promise) { margin: 0; }
+.talk .reply { margin: 0 -24px -16px; padding: 12px 24px 14px; border-top: 1px solid var(--line); } .reply select { grid-column: 1 / -1; min-height: 40px; padding-block: 5px; }
+.about { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 20px; border-left: 1px solid var(--line); background: #f9fbff; }
+.about .path { margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.about .views { margin-bottom: 12px; } .about .views button { padding: 7px 13px; font-size: var(--little); }
+.changing { overflow-y: auto; padding: 18px 24px; } .changing h2 { font: 600 19px/1.3 var(--text); letter-spacing: 0; } .changing .lead { margin-top: 2px; font-size: var(--little); } .changing .slots { margin: 12px 0; } .changing .slots button { min-height: 50px; }
 .flag { display: flex; gap: 12px; align-items: flex-start; margin: 18px 0; padding: 13px 17px; border-radius: 16px; background: var(--hot-pale); }
 .flag .icon { color: var(--orange); margin-top: 3px; }
 .slots { display: grid; gap: 8px; align-items: center; margin: 20px 0; text-align: center; font-size: 16px; }
@@ -534,7 +540,7 @@ td small { display: block; }
   .logo { height: clamp(15px, 5.1vw, 22px); }
   .passing { top: calc(39.5% + 74px); }
   .preview { margin-top: -150px; }
-  .preview .halves, .try, .facts, .chatpage, .desk.two, .desk .halves, .groups { grid-template-columns: minmax(0, 1fr); }
+  .preview .halves, .try, .facts, .chatpage, .groups { grid-template-columns: minmax(0, 1fr); }
   .preview .queue { border: 0; border-bottom: 1px solid var(--line); }
   .preview .queue > span:nth-child(n+3), .preview .bar small { display: none; }
   .preview .case { padding: 20px 18px 24px; gap: 14px; }
@@ -544,14 +550,17 @@ td small { display: block; }
   .how h3 { margin: 4px 0 0; }
   .how li:not(:last-child)::before { left: 32px; right: auto; top: 68px; height: 18px; border: 0; border-left: 2px solid var(--blue); }
   .how li::after { display: none; }
-  .pagehead .views { gap: 4px; }
-  .pagehead .views button { padding-inline: clamp(6px, 2.3vw, 12px); font-size: clamp(13.5px, 3.75vw, 15px); gap: 4px; white-space: nowrap; }
+  .strip .views button { padding-inline: clamp(6px, 2.3vw, 12px); font-size: clamp(13.5px, 3.75vw, 15px); gap: 4px; white-space: nowrap; }
   .tour { gap: 7px; }
   .tour p { gap: 9px; padding: 11px 15px 13px; font-size: 14.5px; }
   .toolrow { width: 100%; gap: 8px; } .sortby { flex: 1; } .sortby span { position: absolute; clip-path: inset(50%); } .sortby select { width: 100%; }
   .sheet { width: 100vw; height: auto; max-height: 86dvh; margin: auto 0 0; border-radius: 26px 26px 0 0; } .sheet > div { max-height: 86dvh; }
-  .desk.two .queue { display: none; }  /* one thing at a time: the list, or the open order */
-  .back { display: inline-flex; }
+  .desk.two :is(.queue, .strip) { display: none; }  /* one thing at a time: the list, or the open order */
+  .desk, .desk.two, .case { height: auto; grid-template: auto / minmax(0, 1fr); } .strip { padding: 12px; } .strip .views { gap: 4px; }
+  .casehead .actions { order: 1; margin-top: 6px; }
+  .casehead { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 14px 18px 16px; } .talk, .about { padding: 16px 18px; } .talk .bubbles { max-height: 60vh; } .about { border: 0; border-top: 1px solid var(--line); overflow: visible; }
+  .talk .reply { margin: 0 -18px -16px; padding: 12px 18px 16px; }
+  .back.plain { display: inline-flex; justify-self: start; } main:has(.desk.two) .pagehead { display: none; } .desk.two { margin-top: 14px; }
   .case { scroll-margin-top: 10px; }
   .case .actions button { flex: 1 1 100%; }
   .river { display: none; }
