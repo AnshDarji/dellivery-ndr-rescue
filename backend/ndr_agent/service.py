@@ -460,6 +460,20 @@ class Service:
         finally:
             self._free(lease)
 
+    def choose_language(self, conversation_id: str, language: str) -> None:
+        """From the list in the chat. A person who has the chat, or a pause, keeps the agent silent, so then there is nothing to choose."""
+        with self.session() as s:
+            row = s.get(db.ConversationRow, conversation_id)
+            if not row:
+                raise NotFound("No such chat")
+        if row.mode != "agent" or self.paused(row.tenant_id, row.channel):
+            raise NotAllowed("Our team answers you here, so the language cannot be changed now.")
+        lease = self._my_turn(conversation_id)
+        try:
+            self._run(conversation_id, lease, lambda agent, c: agent.speak(c, language))
+        finally:
+            self._free(lease)
+
     def answer_call(self, conversation_id: str, answered: bool) -> None:
         def step(row, c, s):
             if not c.called:

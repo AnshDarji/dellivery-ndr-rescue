@@ -179,13 +179,13 @@ function Try() {
   return (
     <section className="box wide" id="try">
       <h2>Try it as a customer</h2>
-      <p className="lead">This is the real agent. Pick a language, start, and reply any way you like.</p>
+      <p className="lead">This is the real agent. Choose a language, start, and reply any way you like. You can change the language at any time.</p>
       <div className="try">
         <div className="inner">
           {id && live.chat ? <ChatBox live={live} chat={live.chat} /> : (
             <div className="start">
-              <fieldset><legend>Your language</legend>{choices(LANGUAGES, language, setLanguage)}</fieldset>
-              <details><summary>The delivery failed because: <b>{REASONS[reason].toLowerCase()}</b></summary><fieldset aria-label="What went wrong">{choices(REASONS, reason, setReason)}</fieldset></details>
+              <fieldset><legend>Choose your language</legend>{choices(LANGUAGES, language, setLanguage)}</fieldset>
+              <details><summary><span>The delivery failed because: {REASONS[reason].toLowerCase()}</span></summary><fieldset aria-label="What went wrong">{choices(REASONS, reason, setReason)}</fieldset></details>
               <label className="switch"><input type="checkbox" role="switch" checked={breakIt} onChange={e => setBreakIt(e.target.checked)} /><span><b>Break the courier system</b>It saves the booking, but its answer gets lost. Twice.</span></label>
               <button className="main" onClick={start} disabled={busy || id !== null} aria-busy={busy}>{busy || (id && !live.error) ? 'Creating a test order…' : <>Start the chat<Icon name="goes" /></>}</button>
               {(error || live.error) && <p className="error" role="alert">{error || live.error}</p>}

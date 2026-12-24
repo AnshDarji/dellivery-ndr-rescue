@@ -290,3 +290,41 @@ def test_a_zero_byte_never_reaches_the_database(web):
     chat = start_demo(web, "CUSTOMER_NOT_REACHABLE")
     web.post(f"/api/chat/{chat}", json={"text": "tomorrow\0 morning"})
     assert web.get(f"/api/chat/{chat}").json()["messages"][1]["text"] == "tomorrow morning"
+
+
+def test_a_customer_changes_the_language_in_the_middle_of_the_chat(web, app, fake):
+    chat = start_demo(web, "CUSTOMER_NOT_REACHABLE")
+    speak = lambda language: web.post(f"/api/chat/{chat}/language", json={"language": language}).status_code  # noqa: E731
+    last = lambda: web.get(f"/api/chat/{chat}").json()["messages"][-1]["text"]  # noqa: E731
+    order = list(fake.shipments)[-1]
+    web.post(f"/api/chat/{chat}", json={"text": "tomorrow morning"})
+    assert speak("ta") == 200 and "செவ்வாய்" in last() and "22" in last()  # the same question, with its day, in Tamil
+    before = len(web.get(f"/api/chat/{chat}").json()["messages"])
+    assert speak("ta") == 200 and len(web.get(f"/api/chat/{chat}").json()["messages"]) == before  # twice is no second question
+    assert fake.events(order) == []  # a choice of language is no yes
+    web.post(f"/api/chat/{chat}", json={"text": "yes"})
+    assert fake.events(order) == ["REATTEMPT_SCHEDULED"] and web.get(f"/api/chat/{chat}").json()["language"] == "ta"  # it stays, though they typed in English
+    assert speak("fr") == 422 and web.post("/api/chat/nobody/language", json={"language": "ta"}).status_code == 404
+
+
+def test_no_language_menu_where_the_agent_is_silent(desk):
+    chat = start_demo(desk, "CUSTOMER_NOT_REACHABLE")
+    menu = lambda: desk.get(f"/api/chat/{chat}").json()["languages"]  # noqa: E731
+    assert menu() == ["en", "hinglish", "hi", "ta"]
+    desk.post(f"/api/conversations/{chat}/takeover")
+    assert menu() == [] and desk.post(f"/api/chat/{chat}/language", json={"language": "hi"}).status_code == 409
+    desk.post(f"/api/conversations/{chat}/handback")
+    desk.post(f"/api/chat/{chat}", json={"text": "STOP"})
+    before = desk.get(f"/api/chat/{chat}").json()["messages"]
+    desk.post(f"/api/chat/{chat}/language", json={"language": "hi"})
+    assert menu() == [] and desk.get(f"/api/chat/{chat}").json()["messages"] == before  # after a STOP nothing more is said
+
+
+def test_a_new_language_never_repeats_a_time_that_is_over(web, clock):
+    clock.advance(115 * 60)  # 11:55
+    chat = start_demo(web, "CUSTOMER_NOT_REACHABLE")
+    web.post(f"/api/chat/{chat}", json={"text": "today morning"})
+    clock.advance(600)
+    web.post(f"/api/chat/{chat}/language", json={"language": "hinglish"})
+    now = web.get(f"/api/chat/{chat}").json()
+    assert not now["pending"] and now["day"] is None and "21 Dec" not in now["messages"][-1]["text"]

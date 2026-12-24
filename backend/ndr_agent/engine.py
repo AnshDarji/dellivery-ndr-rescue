@@ -75,6 +75,7 @@ class Conversation:
     requests: list[str] = field(default_factory=list)  # what the rider should know: read back in the question, sent as the note
     visit: str | None = None  # did the promised parcel come? asked, came, nobody, not_received or unclear
     last_sent_at: dt.datetime | None = None
+    language_chosen: bool = False  # from the list in the chat. It stays, whatever language they type in
     last_said: str | None = None  # the name of our last sentence
     messages: list[tuple[str, str]] = field(default_factory=list)  # ("agent" | "customer", text)
 
@@ -112,7 +113,8 @@ class Agent:
         sent_before = len(c.messages) + 1
         c.messages.append(("customer", text))
         if not self._silenced(c):
-            c.language = detect_language(text, c.language)
+            if not c.language_chosen:
+                c.language = detect_language(text, c.language)
             if c.language not in self.languages:
                 c.language = self.languages[0]
             u = understand(self._next_to_the_question(c, text), self._today(), c.pending)
@@ -157,10 +159,7 @@ class Agent:
         idle = self.clock.now() - c.last_sent_at
         if not c.reminded and (waited or idle >= self.remind_after and self.clock.now().hour in REMINDER_HOURS):
             c.reminded, before = True, len(c.messages)
-            if c.day and not self._is_bookable(c.day, c.slot):  # that time is over by now, so ask for a new one
-                if c.pending == REATTEMPT or c.expecting == "slot":
-                    c.pending, c.expecting = None, "day"
-                c.day = c.slot = None
+            self._forget_a_past_time(c)
             self._say(c, "reminder")
             self._ask(c)  # a "yes" must answer the question the customer can see
             text = "\n".join(text for _, text in c.messages[before:])
@@ -172,6 +171,29 @@ class Agent:
             if self.calls and (waited or self.clock.now().hour in REMINDER_HOURS):
                 self.call(c)
         return []
+
+    def _forget_a_past_time(self, c: Conversation) -> None:
+        """Before a question comes again: is the time in it over by now? Then we ask for a new one."""
+        if c.day and not self._is_bookable(c.day, c.slot):
+            if c.pending == REATTEMPT or c.expecting == "slot":
+                c.pending, c.expecting = None, "day"
+            c.day = c.slot = None
+
+    def speak(self, c: Conversation, language: str) -> list[str]:
+        """The customer picked a language from the list. Our open question comes again in it, so a yes still answers what they can read."""
+        if self._silenced(c) or language not in self.languages:
+            return []
+        c.language_chosen, sent = True, len(c.messages)
+        if language == c.language:
+            return []
+        c.language = language
+        self.trace("language_chosen", language=language)
+        if c.expecting == "visit":
+            self._say(c, "visit_question", day=c.day, slot=c.slot)
+        elif c.state == ACTIVE:
+            self._forget_a_past_time(c)
+            self._ask(c)
+        return [text for _, text in c.messages[sent:]]
 
     def call(self, c: Conversation) -> bool:
         """Phone the customer, once per order. An answer simply continues the conversation."""

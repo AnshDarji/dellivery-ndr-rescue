@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { OUTCOMES, REASONS, call, clock, day, why } from './api'
+import { LANGUAGES, OUTCOMES, REASONS, call, clock, day, why } from './api'
 import { Phone } from './Phone'
 import { van } from './art'
 import { Icon, Tick } from './parts'
@@ -10,22 +10,22 @@ export interface Message { id: number; from: 'customer' | 'agent' | 'ops'; text:
 export interface ChatData {
   brand: string; city: string; pincode: string | null; state: string; pending: boolean; expecting: string | null; language: string; with_person: boolean; paused: boolean
   outcome: string | null; day: string | null; slot: string | null; messages: Message[]; steps: Step[]
-  choices: string[]; wants_place: boolean; call: 'ringing' | 'answered' | 'declined' | 'missed' | null; keys: PhoneKey[]
+  languages: string[]; choices: string[]; wants_place: boolean; call: 'ringing' | 'answered' | 'declined' | 'missed' | null; keys: PhoneKey[]
 }
 export interface PhoneKey { key: string; say: string; sends: string }
 
 /** The page around the chat, in the customer's own language. What the agent says comes from the server. */
 export const WORDS: Record<string, {
-  type: string; send: string; stop: string; booked: string; locale: string; times: Record<string, string>; place: string; findingPlace: string
+  speak: string; type: string; send: string; stop: string; booked: string; locale: string; times: Record<string, string>; place: string; findingPlace: string
   calling: string; answer: string; decline: string; again: string; hangUp: string; ended: string; noVoice: string
 }> = {
-  en: { type: 'Type a message', send: 'Send', stop: 'Stop messages', booked: 'Booked', locale: 'en-IN', times: { morning: 'morning', afternoon: 'afternoon', evening: 'evening' }, place: 'Share my location', findingPlace: 'Finding your place…',
+  en: { speak: 'Language', type: 'Type a message', send: 'Send', stop: 'Stop messages', booked: 'Booked', locale: 'en-IN', times: { morning: 'morning', afternoon: 'afternoon', evening: 'evening' }, place: 'Share my location', findingPlace: 'Finding your place…',
     calling: 'is calling', answer: 'Answer', decline: 'Decline', again: 'Say it again', hangUp: 'Hang up', ended: 'Call ended', noVoice: 'This device has no voice for this language, so please read along.' },
-  hinglish: { type: 'Message likhein', send: 'Bhejein', stop: 'Message band karein', booked: 'Book ho gaya', locale: 'en-IN', times: { morning: 'subah', afternoon: 'dopahar', evening: 'shaam' }, place: 'Meri location bhejein', findingPlace: 'Jagah dhoondh rahe hain…',
+  hinglish: { speak: 'Bhasha', type: 'Message likhein', send: 'Bhejein', stop: 'Message band karein', booked: 'Book ho gaya', locale: 'en-IN', times: { morning: 'subah', afternoon: 'dopahar', evening: 'shaam' }, place: 'Meri location bhejein', findingPlace: 'Jagah dhoondh rahe hain…',
     calling: 'ka call aa raha hai', answer: 'Uthayein', decline: 'Kaat dein', again: 'Phir se sunein', hangUp: 'Call khatam karein', ended: 'Call khatam', noVoice: 'Is phone mein is bhasha ki awaaz nahi hai, please padh lein.' },
-  hi: { type: 'मैसेज लिखें', send: 'भेजें', stop: 'मैसेज बंद करें', booked: 'बुक हो गया', locale: 'hi-IN', times: { morning: 'सुबह', afternoon: 'दोपहर', evening: 'शाम' }, place: 'मेरी लोकेशन भेजें', findingPlace: 'जगह ढूँढ रहे हैं…',
+  hi: { speak: 'भाषा', type: 'मैसेज लिखें', send: 'भेजें', stop: 'मैसेज बंद करें', booked: 'बुक हो गया', locale: 'hi-IN', times: { morning: 'सुबह', afternoon: 'दोपहर', evening: 'शाम' }, place: 'मेरी लोकेशन भेजें', findingPlace: 'जगह ढूँढ रहे हैं…',
     calling: 'का कॉल आ रहा है', answer: 'उठाएँ', decline: 'काट दें', again: 'फिर से सुनें', hangUp: 'कॉल खत्म करें', ended: 'कॉल खत्म', noVoice: 'इस फ़ोन में इस भाषा की आवाज़ नहीं है, कृपया पढ़ लें।' },
-  ta: { type: 'மெசேஜ் எழுதுங்கள்', send: 'அனுப்பு', stop: 'செய்திகளை நிறுத்து', booked: 'பதிவாகியுள்ளது', locale: 'ta-IN', times: { morning: 'காலை', afternoon: 'மதியம்', evening: 'மாலை' }, place: 'என் இருப்பிடத்தை அனுப்பு', findingPlace: 'இடத்தைத் தேடுகிறோம்…',
+  ta: { speak: 'மொழி', type: 'மெசேஜ் எழுதுங்கள்', send: 'அனுப்பு', stop: 'செய்திகளை நிறுத்து', booked: 'பதிவாகியுள்ளது', locale: 'ta-IN', times: { morning: 'காலை', afternoon: 'மதியம்', evening: 'மாலை' }, place: 'என் இருப்பிடத்தை அனுப்பு', findingPlace: 'இடத்தைத் தேடுகிறோம்…',
     calling: 'அழைக்கிறது', answer: 'எடு', decline: 'துண்டி', again: 'மீண்டும் சொல்லுங்கள்', hangUp: 'அழைப்பை முடி', ended: 'அழைப்பு முடிந்தது', noVoice: 'இந்தக் கருவியில் இந்த மொழிக்கான குரல் இல்லை, தயவுசெய்து படியுங்கள்.' },
 }
 
@@ -116,6 +116,8 @@ export function ChatBox({ live, chat }: { live: ReturnType<typeof useChat>; chat
   return (
     <div className="chatbox">
       <Phone live={live} chat={chat} />
+      {chat.languages.length > 1 && <label className="speaks"><Icon name="language" />{words.speak}
+        <select value={chat.language} disabled={waiting !== null} onChange={e => void post('/language', { language: e.target.value })}>{chat.languages.map(l => <option key={l} value={l}>{LANGUAGES[l]}</option>)}</select></label>}
       <Bubbles messages={shown} mine="customer" working={waiting !== null} />
       {booked && <p className="booked"><Tick />{words.booked}: {day(chat.day!, words.locale)}, {words.times[booked]}<svg viewBox="-86 -46 128 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: van }} /></p>}
       {chat.state === 'opted_out' && <p className="small">You said STOP. We will not message you again.</p>}

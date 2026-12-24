@@ -10,7 +10,7 @@ from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from anyio import to_thread
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
@@ -59,6 +59,10 @@ class StartDemo(BaseModel):
     reason_code: str
     language: str
     answers_get_lost: bool = False
+
+
+class Choice(BaseModel):
+    language: Literal["en", "hinglish", "hi", "ta"]
 
 
 class Place(BaseModel):
@@ -194,7 +198,8 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             steps = _steps(s, conversation_id, public=True)
             call = _call(steps, service.now())
             order = s.get(db.NdrRow, (row.tenant_id, row.ndr_id))
-            return {"brand": row.data["ndr"]["brand"], "city": order.city, "pincode": order.pincode, "state": row.state, "pending": bool(row.data["pending"]),
+            quiet = row.mode != "agent" or row.state == "opted_out" or bool(service.paused(row.tenant_id, row.channel))
+            return {"languages": [] if quiet else brand_rules(order.brand)["languages"], "brand": row.data["ndr"]["brand"], "city": order.city, "pincode": order.pincode, "state": row.state, "pending": bool(row.data["pending"]),
                     "choices": answers, "call": call, "keys": phone_keys(row.language, answers) if call else [],
                     "wants_place": live and row.data["expecting"] in ("line1", "landmark"), "language": row.language, "with_person": row.mode == "human",
                     "paused": row.mode == "agent" and bool(service.paused(row.tenant_id, row.channel)),
@@ -204,6 +209,10 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
     @app.post("/api/chat/{conversation_id}", dependencies=[Depends(Limit(60, 300))])
     def chat_message(conversation_id: str, body: Text):
         return messages(service.receive(conversation_id, body.text, body.client_id))
+
+    @app.post("/api/chat/{conversation_id}/language", dependencies=[Depends(Limit(20, 300))])
+    def choose_language(conversation_id: str, body: Choice):
+        service.choose_language(conversation_id, body.language)
 
     @app.post("/api/chat/{conversation_id}/place", dependencies=[Depends(Limit(20, 300))])
     def share_place(conversation_id: str, body: Place):

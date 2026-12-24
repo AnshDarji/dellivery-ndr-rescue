@@ -1,4 +1,4 @@
-import { REASONS, REQUESTS, VISITS, clock, day, deskReason } from './api'
+import { LANGUAGES, REASONS, REQUESTS, VISITS, clock, day, deskReason } from './api'
 
 export interface Step { at: string; kind: string; data: Record<string, any> }
 
@@ -8,7 +8,7 @@ const ACTIONS: Record<string, string> = {
 export const actionName = (a: string) => ACTIONS[a.split('#')[0]] + (a.includes('#') ? ' (team change)' : '')
 // What each fixed template in messages.py is for.
 const SAID: Record<string, string> = {
-  ask_day: 'Asked which day', ask_slot: 'Asked what time of day', day_unavailable: 'Said that time is not possible', sunday: 'Said there is no Sunday delivery',
+  ask_want: 'Asked if they still want the order', ask_cod: 'Asked: pay online, or another day', ask_day: 'Asked which day', ask_slot: 'Asked what time of day', day_unavailable: 'Said that time is not possible', sunday: 'Said there is no Sunday delivery',
   confirm_reattempt: 'Asked for a yes to this day and time', confirm_address_update: 'Asked for a yes to this address',
   confirm_prepaid: 'Asked for a yes to online payment', confirm_rto: 'Asked for a yes to the return',
   done_reattempt: 'Confirmed the booking', done_address_update: 'Confirmed the new address', done_prepaid: 'Sent the payment link', done_rto: 'Confirmed the return',
@@ -43,6 +43,7 @@ export function describe({ kind, data }: Step): [string, string?] | null {
       : [`${actionName(data.action)}: ${data.status === 'confirmed' ? 'saved' : data.status}`, data.code ?? (data.status === 'confirmed' ? 'The courier system saved it. It cannot be saved twice.' : undefined)]
     case 'handed_to_desk': return ['Passed to the team', deskReason(data.reason)]
     case 'visit': return ['Did the parcel come?', `${VISITS[data.answer]}. Promised: ${day(data.day)}, ${data.slot}`]
+    case 'language_chosen': return ['The customer chose a language', LANGUAGES[data.language]]
     case 'phoned': return ['Phoned the customer', 'One call per order, by day only']
     case 'call_answered': return ['The customer picked up']
     case 'call_declined': return ['The customer declined the call']
