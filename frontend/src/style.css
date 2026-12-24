@@ -322,7 +322,8 @@ footer li a:active { color: #fff; }
 .views small { font: inherit; font-weight: 400; color: inherit; }
 /* Filter, sort, and what is picked. The sheet comes from the side on a laptop and from below on a phone. */
 .tools { display: grid; gap: 10px; } .pagehead .tools { display: contents; }
-.toolrow { display: flex; align-items: center; gap: 12px; }
+.toolrow { display: flex; align-items: center; gap: 10px; }
+@media (min-width: 901px) { .pagehead:has(.tools) { column-gap: 12px; } .pagehead:has(.tools) .views { gap: 5px; } .pagehead:has(.tools) .views button { padding-inline: 11px; gap: 6px; } .pagehead .toolrow > button { padding-inline: 14px; } }  /* tabs and tools in one row */
 .toolrow > button { min-height: 44px; padding: 8px 18px; }
 .howmany { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 12px; background: var(--ink); color: #fff; font-size: var(--little); font-weight: 600; line-height: 1; }
 .sortby { display: flex; align-items: center; gap: 8px; font-size: var(--little); color: var(--muted); white-space: nowrap; } .sortby select { width: auto; min-height: 44px; padding: 8px 36px 8px 16px; font-weight: 600; }
