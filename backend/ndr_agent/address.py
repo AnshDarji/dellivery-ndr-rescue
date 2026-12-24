@@ -19,6 +19,9 @@ class Address:
     area: str | None = None  # an address line without a house number: many villages have none
     extra: str | None = None  # "4th floor", "gate no 2": belongs next to the line we already have
 
+    same: bool = False  # "only the pincode is wrong": the house and street on the order are right
+    kept: str | None = None  # that line, taken from the order. It is not read out, so a stranger learns nothing
+
     def __bool__(self):  # `area` alone does not make a message an address
         return any((self.line1, self.landmark, self.pincode, self.bad_pincode, self.digipin, self.extra))
 
@@ -98,7 +101,21 @@ OLD_BEFORE = re.compile(r"\b(?:pehle|pahle|earlier|old|purana|galat|wrong|not)(?
 OLD_AFTER = re.compile(r"^\W*(?:(?:was|is|galat|pehle|earlier|wrong|nahi|nhi|गलत|पहले|नहीं|not)(?![\w\u0900-\u097f])(?! correct| right)|likh diya)", re.I)
 
 
+# "Only the pincode is wrong", "the rest is the same". Not "only the pincode is correct".
+_FINE = r"(?:same|correct|right|fine|ok|okay|sahi|theek|thik|wahi|wohi|सही|वही|ठीक|सेम|சரி|அதே)"
+SAME = rx(
+    rf"(?:only|just|sirf|bas|keval|सिर्फ|केवल|बस) (?:the |my |mera |मेरा )?{_PIN_NAME}(?! (?:is |hi |ही )?{_FINE})|{_PIN_NAME} (?:only|mattum|மட்டும்)(?! (?:is )?{_FINE})"
+    rf"|(?:address|pata|rest|everything|everything else|baa?ki|baa?ki sab|baa?ki address|house|पता|एड्रेस|बाकी|बाकी सब|முகவரி|மற்ற(?:து|தெல்லாம்)?) (?:is |are |to |hi |तो |ही )*(?:the )?{_FINE}(?! (?:nahi|नहीं|illa|இல்லை))|same address(?! (?:nahi|illa))")
+
+
 def parse_address(text: str) -> Address:
+    a = _parts(text)
+    if not a.line1 and SAME.search(usual(clean(text))):
+        a.same, a.area = True, None
+    return a
+
+
+def _parts(text: str) -> Address:
     text, a = clean(text), Address()
     if m := DIGIPIN.search(text):
         a.digipin, text = m[1].replace("-", "").upper(), DIGIPIN.sub("", text)

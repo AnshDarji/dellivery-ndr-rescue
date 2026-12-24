@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass, field
 
 from .address import HOME, NO_NUMBER, PLACE, QUESTION, TALKING, Address, fix_number, fix_part, only_a_number, only_numbers
-from .messages import LANGUAGES, courier_note, render
+from .messages import LANGUAGES, courier_note, house_line, render
 from .spelling import clean, rx, usual
 from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
 from .understand import (ABUSE, ADDRESS, ADDRESS_FINE, ASKS_STATUS, CAME, CHANGED_MIND, HUMAN, ONLINE, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, SOON, WHO,
@@ -271,14 +271,15 @@ class Agent:
         if u.nobody_came and not c.nobody_came:
             c.nobody_came = True
             self._say(c, "nobody_came")
-        if c.pending == ADDRESS and (u.no or only_a_number(text)) and intent in (None, ADDRESS, REATTEMPT):
-            fixed = fix_part(c.address.line1, text)
+        only_the_rest = c.address.kept and (u.address.pincode or u.address.landmark)  # "no, pincode is 211003"
+        if c.pending == ADDRESS and (u.no or only_a_number(text)) and intent in (None, ADDRESS, REATTEMPT) and not only_the_rest:
+            fixed = "" if c.address.kept else fix_part(c.address.line1, text)  # we do not repair a line they cannot see: we ask for it
             if line := fixed if fixed is not None else fix_number(c.address.line1, text):
                 c.address.line1 = line
                 return self._ask_confirmation(c, ADDRESS)
             unclear = u.address.bad_pincode and not NAMES_PIN.search(text)  # "no, it's 1204"
             if fixed == "" or unclear or not u.address and NAMES_A_PART.search(usual(clean(text))):  # one part is wrong, and we cannot tell what it should be
-                c.address.line1 = c.address.area = c.pending = None
+                c.address.line1 = c.address.area = c.address.kept = c.pending = None
                 c.expecting = "line1"
                 return self._miss(c, None, repeat_question=True)
         c.away = c.away or u.away
@@ -495,6 +496,8 @@ class Agent:
             c.address.line1 += "" if new.extra.lower() in c.address.line1.lower() else f", {new.extra}"
         else:
             c.address.line1 = new.line1 or c.address.line1
+        if new.same and not c.address.line1:
+            c.address.line1 = c.address.kept = self._house_on_the_order(c)
         c.address.area = new.area or c.address.area
         c.address.digipin = new.digipin or c.address.digipin
         asked_before = c.misses or c.address.digipin or c.address.landmark or c.address.pincode
@@ -521,6 +524,14 @@ class Agent:
             return self._hand_off(c, "not_understood")
         c.expecting = missing
         self._ask(c)
+
+    def _house_on_the_order(self, c: Conversation) -> str | None:
+        """Their house and street as the courier has them. None when there is no house number, or no answer: then we ask."""
+        try:
+            line = (self.tms.shipment(c.ndr.awb).get("address") or {}).get("line1") or ""
+        except TmsError:
+            return None
+        return line if re.search(r"\d", line) else None
 
     def _pincode_failed(self, c: Conversation, message: str, pincode: str) -> None:
         c.address.pincode, c.expecting = None, "pincode"
@@ -630,7 +641,7 @@ class Agent:
             if c.pending == REATTEMPT and c.requests:
                 return self._say(c, "confirm_reattempt_with", day=c.day, slot=c.slot, requests=c.requests)
             self._say(c, f"confirm_{c.pending}", day=c.day, slot=c.slot,
-                      line1=a.line1, landmark=a.landmark_line, pincode=a.pincode)
+                      line1=house_line(a.line1, a.kept, c.language), landmark=a.landmark_line, pincode=a.pincode)
         elif c.expecting == "slot":
             self._say(c, "ask_slot", day=c.day)
         elif c.expecting == "day":

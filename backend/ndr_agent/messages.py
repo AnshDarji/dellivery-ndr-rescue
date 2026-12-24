@@ -423,6 +423,14 @@ def format_day(day: dt.date, language: str, today: dt.date | None = None) -> str
 FORMAL_GREETING = {"en": "Dear customer, ", "hinglish": "Namaste, "}
 
 
+KEPT = {"en": "House and street as on your order", "hinglish": "Ghar aur gali order wali hi", "hi": "घर और गली ऑर्डर वाली ही", "ta": "வீடு, தெரு ஆர்டரில் உள்ளபடி"}
+
+
+def house_line(line1: str | None, kept: str | None, language: str) -> str | None:
+    """The line from the order is named and not read out. Whatever they added or changed is always read out."""
+    return line1.replace(kept, KEPT[language], 1) if line1 and kept else line1
+
+
 def render(name: str, language: str, tone: str = "warm", today: dt.date | None = None, **values) -> str:
     """`today` adds "(tomorrow)" to a date. Only for questions that are answered now, not for what is read again later."""
     for key, value in values.items():

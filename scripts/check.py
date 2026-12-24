@@ -21,6 +21,8 @@ ENGINE, UNDERSTAND, TMS = (f"backend/ndr_agent/{name}.py" for name in ("engine",
 YES, WHEN = "backend/ndr_agent/yes.py", "backend/ndr_agent/when.py"
 PLANTED_BUGS = [
     ("writes without a yes", ENGINE, "if c.pending and u.yes:", "if c.pending:"),
+    ("the stored house and street are read out", "backend/ndr_agent/messages.py", "return line1.replace(kept, KEPT[language], 1) if line1 and kept else line1", "return line1"),
+    ("a repaired house number is hidden from the customer", ENGINE, 'fixed = "" if c.address.kept else fix_part(c.address.line1, text)', "fixed = fix_part(c.address.line1, text)"),
     ("a yes with a condition counts as a yes", YES, " and all(w in YES_WORDS or w in around for w in words)", ""),
     ("a yes that names another day counts as a yes", YES, "u.intent == question and u.day in (None, day) and u.slot in (None, slot)", "u.intent == question"),
     ("words we do not know next to a yes are ignored", YES, "all(word in harmless for word in _words(besides))", "True"),
