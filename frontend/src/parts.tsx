@@ -2,8 +2,8 @@ import { LETTERS } from './logo'
 import { useEffect, useRef, useState } from 'react'
 import { floor, ground, rim } from './art'
 import { badge } from './town'
-import { Find } from './Cities'
 import { call, why } from './api'
+import { Count } from './motion'
 
 const LINES = {
   language: 'M4 5h16v11H11l-5 4v-4H4zM8.5 9h7M8.5 12.5h4', once: 'M4 8l8-4 8 4v8l-8 4-8-4zM9 12l2.2 2.2L15.5 10',
@@ -26,20 +26,6 @@ export const Logo = () => (
 export const Town = ({ pincode, waiting }: { pincode: string | null | undefined; waiting?: boolean }) =>
   <i className={`town ${waiting ? 'waiting' : ''}`} dangerouslySetInnerHTML={{ __html: badge(pincode) }} />
 export const cityName = (city: string) => city.trim().replace(/(^|\s)[a-z]/g, letter => letter.toUpperCase()) || 'City not given'
-
-/** `team` pages also get the search box, which needs a login. */
-export function Header({ team }: { team?: boolean }) {
-  const here = location.pathname
-  const link = (to: string, label: string, also = to) => <a href={to} aria-current={here.startsWith(to) || here.startsWith(also) ? 'page' : undefined}>{label}</a>
-  return (
-    <header className="nav wrap">
-      <a className="brand" href="/"><Logo /></a>
-      <nav>{link('/today', 'Today')}{here !== '/' && <>{link('/cities', 'Cities', '/city/')}{link('/console', 'Orders')}</>}{link('/results', 'Results')}{link('/proof', 'Tests')}</nav>
-      {team && <Find />}
-      {here === '/' && <a className="button main" href="#try">Try the chat</a>}
-    </header>
-  )
-}
 
 // The working pages rest on the same horizon, with nothing standing on it.
 export const Scene = () => <div className="scene" aria-hidden="true"><svg viewBox="0 -420 1440 560" dangerouslySetInnerHTML={{ __html: ground('still') + rim }} /></div>
@@ -70,7 +56,7 @@ export function Lab() {
     <figure>
       <svg viewBox="-158 -96 316 192" role="img" aria-label={s ? `${s.booked_twice} of 100 sent twice, ${s.not_booked} not booked` : 'Running the test'}
         dangerouslySetInnerHTML={{ __html: floor(s?.booked_twice ?? 0, s?.not_booked ?? 0) }} />
-      <figcaption><strong>{s ? `${s.booked_twice} sent twice` : '…'}</strong>{name}</figcaption>
+      <figcaption><strong>{s ? <Count>{`${s.booked_twice} sent twice`}</Count> : '…'}</strong>{name}</figcaption>
     </figure>
   )
   return (

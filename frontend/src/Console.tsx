@@ -1,7 +1,7 @@
-import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { ApiError, EVENTS, LANGUAGES, OUTCOMES, REASONS, REQUESTS, VISITS, ago, call, day, deskReason, rupees, time, why } from './api'
 import { Bubbles, type Message } from './Chat'
-import { Header, Icon, Scene, Tick, Town, cityName } from './parts'
+import { Icon, Tick, Town, cityName } from './parts'
 import { type Step, StepLine, actionName, describe } from './Steps'
 import { stateOf } from './town'
 
@@ -14,15 +14,6 @@ interface TeamReply { means: string; text: string }
 interface Rules { tone: string; actions: string[]; calls: boolean }
 interface Detail extends Row { replies: TeamReply[]; rules: Rules; messages: Message[]; steps: Step[]; booked: Booking | null; writes: { key: string; action: string; status: string; tries: number }[] }
 interface Tms { status: string; next_attempt: Booking | null; timeline: { at: string; event: string }[] }
-
-/** Shows the page to a signed-in team member, and the sign-in form to anyone else. */
-export function TeamOnly({ children }: { children: ReactNode }) {
-  const [signedIn, setSignedIn] = useState<boolean | null>(null)
-  const [error, setError] = useState('')
-  const check = () => { call('/counts').then(() => setSignedIn(true), e => e instanceof ApiError && e.status === 401 ? setSignedIn(false) : setError(why(e))) }
-  useEffect(check, [])
-  return <><Scene /><Header team={signedIn === true} />{signedIn === null ? <p className="empty">{error || 'Opening…'}</p> : signedIn ? <><PauseNote />{children}</> : <SignIn done={check} />}</>
-}
 
 interface PauseState { paused: boolean; until: string | null; waiting: string[] }
 const setPause = (on: boolean) => call('/pause', { on }).then(() => location.reload())
@@ -39,7 +30,7 @@ export function usePause(): PauseState | null {
 }
 
 /** On every team page while the agent is paused, so nobody forgets it. */
-function PauseNote() {
+export function PauseNote() {
   const now = usePause()
   const [error, setError] = useState('')
   if (!now?.paused) return null
@@ -59,27 +50,6 @@ export function PauseButton() {
   return (
     <p className="askpause"><span>{error || 'Stop all messages, calls and bookings?'}</span>
       <button className="main" onClick={() => setPause(true).catch(e => setError(why(e)))}>Yes, pause</button><button onClick={() => setAsking(false)}>No</button></p>
-  )
-}
-
-function SignIn({ done }: { done: () => void }) {
-  const [error, setError] = useState('')
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    try { await call('/login', Object.fromEntries(new FormData(e.currentTarget))); done() } catch (problem) { setError(why(problem)) }
-  }
-  return (
-    <main>
-      <form className="box signin" onSubmit={submit}>
-        <h1>Team sign in</h1>
-        <p>Here the team helps customers when the agent is not sure.</p>
-        <label>Name<input name="username" autoComplete="username" required autoFocus /></label>
-        <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
-        <button className="main">Sign in</button>
-        {error && <p className="error" role="alert">{error}</p>}
-        <p className="small">Just looking? <a href="/#try">Try the chat</a>, it needs no login. Judges find the login in the <a href="https://github.com/AnshDarji/dellivery-ndr-rescue#readme">project README</a>.</p>
-      </form>
-    </main>
   )
 }
 
@@ -151,7 +121,6 @@ export function Desk() {
         </section>
         {selected && <Case key={selected} id={selected} close={() => open(null)} changed={load} />}
       </div>
-      <button className="signout" onClick={() => { void call('/logout', {}).finally(() => location.assign('/')) }}>Sign out</button>
     </main>
   )
 }

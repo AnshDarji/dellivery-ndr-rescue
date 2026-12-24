@@ -1,0 +1,95 @@
+/* Everything moves like a parcel on its way: it arrives from where it was sent, and lines are drawn the way a route is drawn.
+   .moves is only set for people who did not ask their device for less motion, and data-seen when a box is on screen. See motion.tsx. */
+:root { --land: cubic-bezier(.2, .8, .2, 1); }
+
+/* From page to page the menu stays where it is, the gold line glides to the new page, and only the middle changes. */
+@view-transition { navigation: auto; }
+.nav { view-transition-name: menu; }
+.nav a i { view-transition-name: here; }
+main, .landing { view-transition-name: page; } .landing main { view-transition-name: none; }
+::view-transition-group(here) { animation-duration: 380ms; animation-timing-function: var(--land); z-index: 2; }
+::view-transition-group(menu) { z-index: 1; }
+::view-transition-group(page) { animation: none; }
+::view-transition-old(page), ::view-transition-new(page) { height: auto; object-fit: none; object-position: top; mix-blend-mode: normal; }
+::view-transition-old(page) { animation: leave 130ms ease-in both; }
+::view-transition-new(page) { animation: arrive 380ms var(--land) 60ms both; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+::view-transition-old(sky), ::view-transition-old(top), ::view-transition-old(bottom) { display: none; }  /* the same picture twice would shine through itself */
+::view-transition-new(sky), ::view-transition-new(top), ::view-transition-new(bottom) { animation: none; }
+@keyframes leave { to { opacity: 0; } }
+@keyframes arrive { from { opacity: 0; transform: translateY(18px); } }
+
+/* Buttons and pictures answer the hand. */
+button, .button { transition: background-color .15s, transform .15s var(--land), box-shadow .15s; }
+.moves :is(button, .button):active { transform: scale(.97); }
+.moves .main:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 10px 18px -12px #0b1f4b; }
+.moves .main:not(:disabled):active { transform: scale(.97); box-shadow: none; }
+.town svg { transition: transform .35s var(--land); }
+.moves :is(.lines a, .queue button, .queue > span, .found a):hover .town svg { transform: scale(1.14); }
+.moves .squares a { transition: transform .15s; }
+.moves .squares a:hover { transform: scale(1.35); }
+.moves .river path { transition: opacity .2s; }
+.moves .river:hover path { opacity: .35; }
+.moves .river path:hover { opacity: 1; }
+
+/* Opening a page. */
+.moves .pagehead { animation: arrive .45s var(--land) both; }
+.moves .pagehead h1, .moves .hero h1 em { animation: paint .7s .2s both; }
+@keyframes paint { from { text-decoration-color: transparent; } }
+.moves main:not(.chatpage) > .box, .moves .desk > .box, .moves .chatpage > .box, .moves .citypage .box { animation: arrive .5s var(--land) .08s both; }
+.moves main > .box ~ .box, .moves .desk .case, .moves .chatpage > .box + .box { animation-delay: .16s; }
+.moves :is(.dofirst li, .lines li, .queue li) { animation: arrive .4s var(--land) both; }
+.moves :is(.dofirst, .lines, .queue) li:nth-child(2) { animation-delay: .05s; } .moves :is(.dofirst, .lines, .queue) li:nth-child(3) { animation-delay: .1s; }
+.moves :is(.dofirst, .lines, .queue) li:nth-child(4) { animation-delay: .15s; } .moves :is(.dofirst, .lines, .queue) li:nth-child(n+5) { animation-delay: .2s; }
+.moves details[open] > :not(summary), .moves .found, .moves .askpause, .moves .samplenote { animation: arrive .25s var(--land); }
+.moves .signin.refused { animation: no .3s; }
+@keyframes no { 25% { transform: translateX(-7px); } 60% { transform: translateX(5px); } }
+.moves :is(.cityhead > svg, .banner svg) { animation: rise .8s var(--land) both; }
+@keyframes rise { from { translate: 0 45%; } }
+
+/* What a box holds is drawn when it comes into view. */
+.landing .wide, .landing .preview { transition: translate .7s var(--land); }
+.moves .landing :is(.wide, .preview):not([data-seen]) { translate: 0 44px; }
+.share i, .dial .fill { transform-origin: 0 50%; transition: transform .8s var(--land) .1s, stroke-dashoffset .9s var(--land) .15s; }
+.moves .box:not([data-seen]) .share i { transform: scaleX(.02); }
+.moves .box:not([data-seen]) .dial .fill { stroke-dashoffset: 100; }
+.river { clip-path: inset(0); transition: clip-path 1.2s cubic-bezier(.45, 0, .2, 1) .15s; }
+.moves .box:not([data-seen]) .river { clip-path: inset(0 100% 0 0); }
+.waits circle { transition: transform .5s var(--land), opacity .3s; transition-delay: calc(var(--i, 0) * 14ms); }
+.moves .waits:not([data-seen]) circle { transform: translateX(-60PX); opacity: 0; }
+.squares a { animation-delay: calc(var(--i, 0) * 9ms); }
+.moves .squares a { animation-name: arrive; animation-duration: .4s; animation-fill-mode: both; }
+
+/* The four drawings of "How it works" draw themselves, and then lean towards the mouse. */
+.how svg { transition: transform .25s ease-out; transform: perspective(500px) rotateY(calc(var(--x, 0) * 16deg)) rotateX(calc(var(--y, 0) * -16deg)); }
+.how :is(path, circle) { stroke-dasharray: 1; transition: stroke-dashoffset 1s ease-in-out, fill-opacity .5s .6s; }
+.moves .box:not([data-seen]) .how :is(path, circle) { stroke-dashoffset: 1; fill-opacity: 0; }
+.how li::before { transform-origin: 0 50%; transition: transform .5s ease-in-out .7s; }
+.how li::after { transition: opacity .2s 1.15s; }
+.moves .box:not([data-seen]) .how li::before { transform: scaleX(.01); }
+.moves .box:not([data-seen]) .how li::after { opacity: 0; }
+.how li:nth-child(2) :is(path, circle) { transition-delay: .3s; } .how li:nth-child(3) :is(path, circle) { transition-delay: .6s; } .how li:nth-child(4) :is(path, circle) { transition-delay: .9s; }
+.how li:nth-child(2)::before { transition-delay: 1s; } .how li:nth-child(3)::before { transition-delay: 1.3s; }
+.how li:nth-child(2)::after { transition-delay: 1.45s; } .how li:nth-child(3)::after { transition-delay: 1.75s; }
+
+/* A chat: each side's message comes from its own side. What has been reached pops. */
+.moves .bubble { animation: say .3s var(--land) both; transform-origin: 0 100%; }
+.moves .bubble.mine { transform-origin: 100% 100%; }
+@keyframes say { from { opacity: 0; transform: translateY(8px) scale(.94); } }
+.moves .path .done::before { animation: along .45s ease-out both; transform-origin: 0 50%; }
+@keyframes along { from { transform: scaleX(.02); } }
+.moves :is(.path i, .progress .done i, .progress .problem i) { animation: land .4s var(--land) both; }
+@keyframes land { from { opacity: 0; transform: scale(.5); } }
+.moves .path > :nth-child(2)::before, .moves .path > :nth-child(2) i { animation-delay: .2s; }
+.moves .path > :nth-child(3)::before, .moves .path > :nth-child(3) i { animation-delay: .4s; }
+.moves .path > :nth-child(4)::before, .moves .path > :nth-child(4) i { animation-delay: .6s; }
+.moves .quick button { animation: arrive .3s var(--land) both; }
+.moves .steps li { animation: arrive .3s var(--land) both; }
+.moves .booked { animation: say .35s var(--land) both; }
+.booked svg:last-child { width: 58px; margin: -8px 0 -8px auto; }
+.moves .booked svg:last-child { animation: drives 1.2s cubic-bezier(.2, .7, .2, 1) .1s both; }
+@keyframes drives { from { transform: translateX(-190px); } }
+
+/* The reliability test: the second vans fall onto the customers who got two. */
+.moves .lab .second { animation: fall .45s cubic-bezier(.3, 0, .5, 1.3) both; animation-delay: calc(var(--i) * 18ms); }
+@keyframes fall { from { opacity: 0; transform: translateY(-26PX); } }

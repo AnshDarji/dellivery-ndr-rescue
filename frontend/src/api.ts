@@ -61,3 +61,7 @@ export const ago = (at: string) => {
   return minutes < 1 ? 'just now' : minutes < 60 ? `${minutes} min` : minutes < 2880 ? `${Math.round(minutes / 60)} h` : `${Math.round(minutes / 1440)} days`
 }
 export const rupees = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+
+/** Asks the server, and shows the numbers of the last visit until the answer is here. Only totals are kept, and only until the tab is closed. */
+export const lastTime = <T,>(path: string): T | null => JSON.parse(sessionStorage.getItem(path) ?? 'null')
+export const callAndKeep = <T,>(path: string) => call<T>(path).then(data => { sessionStorage.setItem(path, JSON.stringify(data)); return data })

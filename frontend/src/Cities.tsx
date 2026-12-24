@@ -1,7 +1,8 @@
-import { type ReactNode, useEffect, useState } from 'react'
-import { REASONS, call, deskReason, rupees, why } from './api'
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
+import { REASONS, call, callAndKeep, deskReason, lastTime, rupees, why } from './api'
 import { type Answers, type CityStat, GOAL, type Overview, SLOTS, type Slot, ZONES, enough, misses, percent, sampleWeek, total, weakest, zoneOf } from './cities'
 import { PauseButton, usePause } from './Console'
+import { Count } from './motion'
 import { Icon, Tick, Town, cityName } from './parts'
 import { skyOf, skyline, stateOf } from './town'
 
@@ -12,11 +13,11 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** The numbers of the page: from the server, or an invented week that is made here and marked as such. */
 function useOverview(): [Overview | null, string] {
-  const [data, setData] = useState<Overview | null>(null)
+  const [data, setData] = useState<Overview | null>(sample ? null : lastTime('/overview'))
   const [error, setError] = useState('')
   useEffect(() => {
     if (sample) return setData(sampleWeek())
-    const load = () => call<Overview>('/overview').then(setData, e => setError(why(e)))
+    const load = () => callAndKeep<Overview>('/overview').then(setData, e => setError(why(e)))
     void load()
     const timer = setInterval(load, 15000)
     return () => clearInterval(timer)
@@ -54,7 +55,7 @@ function India({ cities }: { cities: CityStat[] }) {
       <div className="zones">{ZONES.map((name, z) => {
         const here = cities.filter(c => zoneOf(c) === z).sort((a, b) => Number(misses(b)) - Number(misses(a)) || (a.pincode ?? '').localeCompare(b.pincode ?? ''))
         return here.length ? <div key={name}><b>{name}</b>
-          <div className="squares">{here.map(c => <a key={c.name} href={cityLink(c.name)} className={shade(c)} title={`${cityName(c.name)}: ${trouble(c)}`} aria-label={`${cityName(c.name)}: ${trouble(c)}`} />)}</div></div> : null
+          <div className="squares">{here.map((c, i) => <a key={c.name} href={cityLink(c.name)} style={{ '--i': i } as CSSProperties} className={shade(c)} title={`${cityName(c.name)}: ${trouble(c)}`} aria-label={`${cityName(c.name)}: ${trouble(c)}`} />)}</div></div> : null
       })}</div>
       <ul className="legend"><li className="good">Reached the goal</li><li className="missed">Missed it</li><li className="few">Too few answers</li></ul>
     </section>
@@ -72,8 +73,8 @@ interface Metrics { minutes_to_resolve_median: number | null; rupees_per_rescue:
 /** Three things only: the one headline, what to do first, and whether we keep our promises. */
 export function Today() {
   const [data, error] = useOverview(), waiting = useWaiting(''), pause = usePause(), paused = !sample && pause?.paused
-  const [metrics, setMetrics] = useState<Metrics | null>(null)
-  useEffect(() => { if (!sample) call<Metrics>('/metrics').then(setMetrics, () => {}) }, [])
+  const [metrics, setMetrics] = useState<Metrics | null>(lastTime('/metrics'))
+  useEffect(() => { if (!sample) callAndKeep<Metrics>('/metrics').then(setMetrics, () => {}) }, [])
   if (!data) return <p className="empty">{error || 'Counting…'}</p>
   const { cities } = data, bad = cities.filter(misses), need = cities.reduce((n, c) => n + c.need, 0), silent = cities.reduce((n, c) => n + c.silent, 0), answers = total(cities), known = enough(answers)
   const headline = bad.length ? `${bad.length} of ${cities.length} cities need you` : need ? `${number(need)} ${need === 1 ? 'order needs' : 'orders need'} you` : paused ? 'The agent is paused' : 'Nothing needs you right now'
@@ -136,7 +137,7 @@ const Columns = ({ cities }: { cities: CityStat[] }) => (
 /** Until 5 customers have said if their parcel came, the columns show what we do know. */
 const SO_FAR = [['Failed more than once', 'second'], ['Rescued', 'rescued'], ['No answer', 'silent']] as const
 const SoFar = ({ cities }: { cities: CityStat[] }) => (
-  <div className="columns sofar"><span />{SO_FAR.map(([name, key]) => <div key={key}><span>{name}<b>{number(cities.reduce((n, c) => n + c[key], 0))}</b></span></div>)}</div>
+  <div className="columns sofar"><span />{SO_FAR.map(([name, key]) => <div key={key}><span>{name}<b><Count>{number(cities.reduce((n, c) => n + c[key], 0))}</Count></b></span></div>)}</div>
 )
 
 const Line = ({ c, early }: { c: CityStat; early: boolean }) => (
@@ -199,7 +200,7 @@ export function CityPage({ name }: { name: string }) {
     <main className="citypage">
       <div className="cityhead" style={{ background: skyOf(c.pincode) }}>
         <div className="wrap"><div><a href={`/cities${sample ? '?sample' : ''}`}>‹ All cities</a><h1>{cityName(c.name)}</h1><p>{stateOf(c.pincode) || 'Pincode not known'}</p></div>
-          <p className={bad ? 'bad' : ''}>{slot ? <><strong>{c.slots[slot][0] - c.slots[slot][1]} of {c.slots[slot][0]}</strong>{slot} parcels came{bad ? '' : ', the weakest time'}</> : <><strong>{number(c.orders)}</strong>failed {c.orders === 1 ? 'delivery' : 'deliveries'}</>}</p></div>
+          <p className={bad ? 'bad' : ''}>{slot ? <><strong>{c.slots[slot][0] - c.slots[slot][1]} of {c.slots[slot][0]}</strong>{slot} parcels came{bad ? '' : ', the weakest time'}</> : <><strong><Count>{number(c.orders)}</Count></strong>failed {c.orders === 1 ? 'delivery' : 'deliveries'}</>}</p></div>
         <svg viewBox="-520 -84 1040 98" aria-hidden="true" dangerouslySetInnerHTML={{ __html: skyline(c.pincode, 1080) }} />
       </div>
       <div className="wrap">

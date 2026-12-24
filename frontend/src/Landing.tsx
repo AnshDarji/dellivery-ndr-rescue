@@ -3,7 +3,8 @@ import { EVENTS, LANGUAGES, REASONS, call, clock, day, rupees, why } from './api
 import { ChatBox, type ChatData, Progress, useChat } from './Chat'
 import { Globe } from './Globe'
 import { Road } from './Road'
-import { Header, Icon, type IconName, Lab, Tick, Town } from './parts'
+import { leanToMouse } from './motion'
+import { Icon, type IconName, Lab, Tick, Town } from './parts'
 
 /** Tomorrow, or Monday when tomorrow is a Sunday: the same rule the agent follows. */
 function nextDelivery(): string {
@@ -20,7 +21,6 @@ const FACTS: [IconName, string, string][] = [
 export function Landing() {
   return (
     <div className="landing">
-      <Header />
       <Road />
       <main>
         <div className="drive">
@@ -47,7 +47,6 @@ export function Landing() {
           <a className="button main" href="#try">Try the chat</a>
         </section>
       </main>
-      <footer><div className="wrap"><span>NDR Rescue, a pilot for Dellivery</span><a href="/today">Team sign in</a></div></footer>
     </div>
   )
 }
@@ -87,10 +86,10 @@ function Preview() {
 }
 
 const PICTURES = {
-  fail: <><path className="fill" d="M14 30 42 18l28 12v30L42 72 14 60z" /><path d="m14 30 28 12 28-12M42 42v30M28 24l28 12v10" /><g className="cross"><circle cx="64" cy="22" r="13" /><path d="m59 17 10 10m0-10L59 27" /></g></>,
-  ask: <><path className="fill" d="M12 18h60v38H40L26 70V56H12z" /><path d="M34 31c0-10 16-10 16 0 0 7-8 6-8 12M42 49v.5" /></>,
-  yes: <><path className="fill" d="M72 18H12v38h32l14 14V56h14z" /><path d="m31 37 8 8 15-16" /></>,
-  book: <><path className="fill" d="M14 20h56v50H14z" /><path d="M14 34h56M28 13v13M56 13v13M31 51l8 8 15-15" /></>,
+  fail: <><path pathLength={1} className="fill" d="M14 30 42 18l28 12v30L42 72 14 60z" /><path pathLength={1} d="m14 30 28 12 28-12M42 42v30M28 24l28 12v10" /><g className="cross"><circle pathLength={1} cx="64" cy="22" r="13" /><path pathLength={1} d="m59 17 10 10m0-10L59 27" /></g></>,
+  ask: <><path pathLength={1} className="fill" d="M12 18h60v38H40L26 70V56H12z" /><path pathLength={1} d="M34 31c0-10 16-10 16 0 0 7-8 6-8 12M42 49v.5" /></>,
+  yes: <><path pathLength={1} className="fill" d="M72 18H12v38h32l14 14V56h14z" /><path pathLength={1} d="m31 37 8 8 15-16" /></>,
+  book: <><path pathLength={1} className="fill" d="M14 20h56v50H14z" /><path pathLength={1} d="M14 34h56M28 13v13M56 13v13M31 51l8 8 15-15" /></>,
 }
 
 function How() {
@@ -100,7 +99,7 @@ function How() {
     <section className="box wide" id="how">
       <h2>How it works</h2>
       <p className="lead">A failed delivery is called an NDR, a “non-delivery report”. If nobody acts, the parcel goes back to the shop.</p>
-      <ol className="how">
+      <ol className="how" onPointerMove={leanToMouse}>
         {step('fail', 'Delivery fails', 'The courier could not hand over the parcel.')}
         {step('ask', 'We ask the customer', 'In English, Hindi, Hinglish or Tamil.')}
         {step('yes', 'Customer says yes', 'We repeat the day and time, and wait for a yes.')}

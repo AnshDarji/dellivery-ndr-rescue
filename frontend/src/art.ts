@@ -80,7 +80,7 @@ export function floor(twice: number, missing: number): string {
   let o = block(-6, -6, -8, 212, 8, STONE)
   for (let i = 0; i < 100; i++) {
     const x = i % 10 * 20 + 3, y = Math.floor(i / 10) * 20 + 3
-    if (!none.has(i)) o += block(x, y, 0, 14, 14, BLUE) + (second.has(i) ? block(x, y, 14, 14, 14, ORANGE) : '')
+    if (!none.has(i)) o += block(x, y, 0, 14, 14, BLUE) + (second.has(i) ? `<g class="second" style="--i:${i % 23}">${block(x, y, 14, 14, 14, ORANGE)}</g>` : '')
   }
   return `<g stroke="#1c2036" stroke-width=".8" stroke-linejoin="round">${o}</g>`
 }

@@ -73,8 +73,11 @@ label { display: grid; gap: 6px; font-weight: 600; font-size: 16px; }
 .nav { display: flex; align-items: center; gap: 22px; min-height: 76px; }
 .nav .brand { display: flex; align-items: center; min-height: 44px; margin-right: auto; }
 .nav nav { display: flex; gap: 22px; }
-.nav nav a { color: var(--ink); text-decoration: none; font-weight: 500; font-size: 16px; padding: 11px 4px; border-bottom: 2px solid transparent; }
-.nav nav a[aria-current] { border-color: var(--gold); border-width: 3px; }
+.nav nav a { position: relative; color: var(--ink); text-decoration: none; font-weight: 500; font-size: 16px; padding: 11px 4px; }
+.nav a i { position: absolute; inset: auto 0 0; height: 3px; background: var(--gold); }
+.nav > :is(button, .button) { flex: none; min-height: 42px; padding: 8px 17px; background: #fff; box-shadow: inset 0 0 0 1px #0b1f4b2e; font-size: 15px; }
+.nav > :is(button, .button):hover { background: var(--pale); }
+.nav .icon { width: 18px; height: 18px; }
 .pagehead { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px 30px; padding: 20px 0 26px; }
 .views { display: flex; flex-wrap: wrap; gap: 6px; }
 .views button { min-height: 44px; padding: 8px 17px; background: #fff; box-shadow: inset 0 0 0 1px #0b1f4b2e; }
@@ -93,7 +96,7 @@ label { display: grid; gap: 6px; font-weight: 600; font-size: 16px; }
 /* --- landing page: white sky, turning globe, navy below --- */
 /* .opening holds still on screen for as long as --room lasts, which is only during the tour. */
 .landing { position: relative; background: var(--night); }
-.landing > .nav { position: absolute; inset: 0 0 auto; z-index: 3; }
+.nav.over { position: absolute; inset: 0 0 auto; z-index: 3; }
 .drive::after { content: ""; display: block; height: var(--room, 0px); }
 .opening { position: sticky; top: var(--hold, 0); padding-top: 76px; background: linear-gradient(#fff, #f7faff 160px, #e2edff 380px, #c3daff 560px, var(--night) calc(350px + 50vw)); }
 .hero { text-align: center; padding: clamp(18px, 2.4vw, 34px) 18px 0; }
@@ -171,9 +174,20 @@ label { display: grid; gap: 6px; font-weight: 600; font-size: 16px; }
 .end { text-align: center; }
 .end .lead { margin-inline: auto; }
 .end .button { margin-top: 24px; }
-footer { margin-top: 40px; padding: 20px 0; background: var(--night); color: #dfe9ff; font-size: 15px; }
-footer a { color: #ffdc82; }
-footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 26px; }
+/* --- the bottom of every page: the road goes on --- */
+#root { display: flex; flex-direction: column; min-height: 100dvh; }
+footer { margin-top: auto; background: var(--night); color: #dfe9ff; font-size: 15px; }
+.landing { padding-bottom: 34px; }
+.lane { position: relative; height: 46px; overflow: hidden; }
+.lane::before { content: ""; position: absolute; inset: auto 0 5px; height: 3px; background: repeating-linear-gradient(90deg, #ffffff70 0 16px, #0000 16px 28px); }
+.lane svg { position: absolute; left: 0; bottom: 7px; width: 82px; stroke: #081737; stroke-width: 1.6; stroke-linejoin: round; overflow: visible; }
+.lane .van { transform: rotate(var(--lean, 0deg)); }
+footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 26px; padding-block: 16px 20px; }
+footer .logo { height: 20px; fill: #fff; } footer .logo .turn { stroke: #fff; }
+footer p { margin-right: auto; }
+footer nav { display: flex; flex-wrap: wrap; gap: 0 22px; }
+footer nav :is(a, .link) { min-height: 40px; display: inline-flex; align-items: center; padding: 0; color: #ffdc82; font-weight: 500; text-decoration: none; }
+footer nav :is(a, .link):hover { color: #fff; text-decoration: underline; }
 
 .how { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 40px; }
 .how li { position: relative; padding-right: 34px; }
@@ -317,7 +331,6 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 26px; }
 .queue button > small { font-weight: 400; }
 .ago { justify-self: end; display: flex; align-items: center; gap: 5px; }
 .ago .icon { width: 15px; height: 15px; }
-.signout { margin-top: 26px; background: #fff; font-size: 15px; }
 .back { display: none; margin-bottom: 16px; }
 .path { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; font-size: 15px; font-weight: 600; }
 .path > * { position: relative; display: grid; gap: 7px; align-content: start; color: var(--muted); }
@@ -482,7 +495,7 @@ td small { display: block; }
 .only { background: var(--gold); }
 
 @media (max-width: 900px) {
-  .opening { padding-top: 68px; background: linear-gradient(#fff, #f7faff 160px, #dfebff 380px, #b9d4ff 560px, var(--night) 900px); }
+  .opening { padding-top: 116px; background: linear-gradient(#fff, #f7faff 160px, #dfebff 380px, #b9d4ff 560px, var(--night) 900px); }
   .road a { width: 60px; }
   .road a span { display: none; white-space: nowrap; inset-inline: -30px; }
   .road [aria-current] span { display: block; }
@@ -490,7 +503,6 @@ td small { display: block; }
   .road svg { top: 12px; width: 74px; margin-left: -52px; }
   .nav { gap: 14px; min-height: 68px; }
   .nav nav { gap: 13px; }
-  .nav .button { display: none; }
   .logo { height: clamp(15px, 5.1vw, 22px); }
   .passing { top: calc(39.5% + 74px); }
   .preview { margin-top: -150px; }
@@ -520,7 +532,7 @@ td small { display: block; }
   .pagehead { padding-top: 14px; }
   .nav:has(.find), .nav:has(nav a:nth-child(5)) { flex-wrap: wrap; padding-top: 10px; }
   .nav:has(.find) nav, .nav:has(nav a:nth-child(5)) nav { order: 3; width: 100%; justify-content: space-between; margin-top: -10px; }
-  .find { flex: 1 1 100%; }
+  .find { flex: 1 1 100%; order: 2; }
   .today, .citybox { grid-template-columns: minmax(0, 1fr); gap: 34px; }
   .figures { grid-template-columns: 1fr 1fr; }
   .waits svg { width: 660px; max-width: none; } .waits { overflow-x: auto; }

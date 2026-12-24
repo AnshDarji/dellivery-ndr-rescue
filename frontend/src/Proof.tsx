@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LANGUAGES, call, why } from './api'
-import { Header, Lab, Scene } from './parts'
+import { Count } from './motion'
+import { Lab } from './parts'
 
 interface Score { right: number; total: number }
 interface Report {
@@ -18,8 +19,6 @@ export function Proof() {
   const { chats, checker, crash, messages } = report
   return (
     <>
-      <Scene />
-      <Header />
       <main className="wrap">
         <div className="pagehead"><h1>Does it ever book twice? <em>No.</em></h1></div>
         <section className="box">
@@ -30,10 +29,10 @@ export function Proof() {
         <section className="box">
           <h2>Other tests</h2>
           <ul className="tests">
-            {chats && <li><strong>{chats.all.right} of {chats.all.total}</strong><span>sample chats ended with the right booking. We knew these chats while building, so they do not show how well we understand new people.</span></li>}
-            {crash && <li><strong>{crash.exactly_right} of {crash.chats}</strong><span>chats ended with the right booking while we killed our own server {crash.kills} times in {crash.seconds} seconds and one courier call in four failed. {crash.booked_twice === 0 ? 'Nobody was booked twice.' : `${crash.booked_twice} were booked twice.`} The courier system here is our copy.</span></li>}
-            {checker && <li><strong>{checker.states.toLocaleString('en-IN')}</strong><span>situations tried by a program, up to {checker.depth} steps long. {checker.violations === 0 ? 'It never broke a safety rule.' : `${checker.violations} safety rules were broken.`}</span></li>}
-            {messages && <li><strong>{messages.all.right} of {messages.all.right + messages.all.missed + messages.all.wrong}</strong><span>new messages understood on the very first try, by our rules alone. {messages.all.missed} times we would have asked again. {messages.all.wrong} we read wrongly, and nothing is saved without a yes.</span></li>}
+            {chats && <li><strong><Count>{`${chats.all.right} of ${chats.all.total}`}</Count></strong><span>sample chats ended with the right booking. We knew these chats while building, so they do not show how well we understand new people.</span></li>}
+            {crash && <li><strong><Count>{`${crash.exactly_right} of ${crash.chats}`}</Count></strong><span>chats ended with the right booking while we killed our own server {crash.kills} times in {crash.seconds} seconds and one courier call in four failed. {crash.booked_twice === 0 ? 'Nobody was booked twice.' : `${crash.booked_twice} were booked twice.`} The courier system here is our copy.</span></li>}
+            {checker && <li><strong><Count>{checker.states.toLocaleString('en-IN')}</Count></strong><span>situations tried by a program, up to {checker.depth} steps long. {checker.violations === 0 ? 'It never broke a safety rule.' : `${checker.violations} safety rules were broken.`}</span></li>}
+            {messages && <li><strong><Count>{`${messages.all.right} of ${messages.all.right + messages.all.missed + messages.all.wrong}`}</Count></strong><span>new messages understood on the very first try, by our rules alone. {messages.all.missed} times we would have asked again. {messages.all.wrong} we read wrongly, and nothing is saved without a yes.</span></li>}
           </ul>
           {messages && <details>
             <summary>See the new messages by language</summary>

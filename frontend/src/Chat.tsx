@@ -1,7 +1,8 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { OUTCOMES, REASONS, call, clock, day, why } from './api'
 import { Phone } from './Phone'
-import { Icon, Scene, Tick } from './parts'
+import { van } from './art'
+import { Icon, Tick } from './parts'
 import { type Step, StepLine, describe } from './Steps'
 import { skyOf, skyline } from './town'
 
@@ -116,7 +117,7 @@ export function ChatBox({ live, chat }: { live: ReturnType<typeof useChat>; chat
     <div className="chatbox">
       <Phone live={live} chat={chat} />
       <Bubbles messages={shown} mine="customer" working={waiting !== null} />
-      {booked && <p className="booked"><Tick />{words.booked}: {day(chat.day!, words.locale)}, {words.times[booked]}</p>}
+      {booked && <p className="booked"><Tick />{words.booked}: {day(chat.day!, words.locale)}, {words.times[booked]}<svg viewBox="-86 -46 128 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: van }} /></p>}
       {chat.state === 'opted_out' && <p className="small">You said STOP. We will not message you again.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {!waiting && (chat.choices.length > 0 || chat.wants_place) && (
@@ -172,17 +173,15 @@ export function Progress({ chat }: { chat: ChatData | null }) {
 export function Chat({ id }: { id: string }) {
   const live = useChat(id), { chat, error } = live
   if (!chat && error) return (
-    <><Scene /><main><section className="box signin">
+    <main><section className="box signin">
       <h1>We could not open this chat</h1>
       <p>{error === 'No such chat' ? 'The link may be cut off or too old. Please open it again from your message.' : error}</p>
       <a className="button main" href="/">Go to the start page</a>
-    </section></main></>
+    </section></main>
   )
-  if (!chat) return <><Scene /><p className="empty">Opening your chat…</p></>
+  if (!chat) return <p className="empty">Opening your chat…</p>
   return (
-    <>
-      <Scene />
-      <main className="chatpage">
+    <main className="chatpage">
         <section className="box" aria-label="Customer chat">
           <div className="banner" style={{ background: skyOf(chat.pincode) }}><svg viewBox="-215 -88 430 102" aria-hidden="true" dangerouslySetInnerHTML={{ __html: skyline(chat.pincode, 470) }} /></div>
           <header><a href="/" aria-label="Back to start">‹</a><div><h1>{chat.brand} delivery</h1><span>{chat.with_person ? 'You are talking to our team' : chat.paused ? 'Our team will answer you here' : 'by Dellivery'}</span></div></header>
@@ -198,7 +197,6 @@ export function Chat({ id }: { id: string }) {
             <a href={`/console/${id}`}>Open this order as the team</a>
           </details>
         </section>
-      </main>
-    </>
+    </main>
   )
 }

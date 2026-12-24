@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { LANGUAGES, REASONS, call, rupees, why } from './api'
+import { type CSSProperties, useEffect, useState } from 'react'
+import { LANGUAGES, REASONS, callAndKeep, lastTime, rupees, why } from './api'
+import { Count } from './motion'
 import { SampleNote } from './Cities'
 import { type Overview, sampleWeek } from './cities'
 
@@ -20,13 +21,13 @@ const share = (n: Numbers) => n.answered ? Math.round(100 * n.rescued / n.answer
 const sample = new URLSearchParams(location.search).has('sample')
 
 export function Results() {
-  const [n, setN] = useState<Numbers | null>(null)
-  const [o, setO] = useState<Overview | null>(null)
+  const [n, setN] = useState<Numbers | null>(sample ? null : lastTime('/metrics'))
+  const [o, setO] = useState<Overview | null>(sample ? null : lastTime('/overview'))
   const [error, setError] = useState('')
   useEffect(() => {
     if (sample) return setO(sampleWeek())
-    call<Numbers>('/metrics').then(setN, e => setError(why(e)))
-    call<Overview>('/overview').then(setO, e => setError(why(e)))
+    callAndKeep<Numbers>('/metrics').then(setN, e => setError(why(e)))
+    callAndKeep<Overview>('/overview').then(setO, e => setError(why(e)))
   }, [])
   if (!o || !n && !sample) return <p className="empty">{error || 'Counting…'}</p>
   const booked = o.booked.came + o.booked.missed + o.booked.open, chats = Object.values(o.flow).flatMap(led => Object.values(led)).reduce((a, b) => a + b, 0)
@@ -43,10 +44,10 @@ export function Results() {
       <Waits waits={o.waits} />
       {n && <section className="box results">
         <dl className="figures">
-          <div><dt>contacted, {n.contacted_within_30_min} within 30 minutes</dt><dd>{number(n.contacted)}</dd></div><div><dt>answered</dt><dd>{number(n.answered)}</dd></div>
-          <div><dt>resolved</dt><dd>{number(n.resolved)}</dd></div><div><dt>rescued, of those who answered</dt><dd>{share(n)}%</dd></div><div><dt>usual time to resolve, goal 2 hours</dt><dd>{length(n.minutes_to_resolve_median)}</dd></div>
-          <div><dt>booked twice</dt><dd>{n.double_bookings}</dd></div><div><dt>AI cost per rescue, limit ₹10</dt><dd>{n.rupees_per_rescue === null ? '–' : rupees(n.rupees_per_rescue)}</dd></div>
-          <div><dt>return cost saved, at most</dt><dd>{rupees(n.return_cost_avoided_at_most)}</dd></div>
+          <div><dt>contacted, {n.contacted_within_30_min} within 30 minutes</dt><dd><Count>{`${number(n.contacted)}`}</Count></dd></div><div><dt>answered</dt><dd><Count>{`${number(n.answered)}`}</Count></dd></div>
+          <div><dt>resolved</dt><dd><Count>{`${number(n.resolved)}`}</Count></dd></div><div><dt>rescued, of those who answered</dt><dd><Count>{`${share(n)}%`}</Count></dd></div><div><dt>usual time to resolve, goal 2 hours</dt><dd><Count>{`${length(n.minutes_to_resolve_median)}`}</Count></dd></div>
+          <div><dt>booked twice</dt><dd><Count>{`${n.double_bookings}`}</Count></dd></div><div><dt>AI cost per rescue, limit ₹10</dt><dd>{n.rupees_per_rescue === null ? '–' : rupees(n.rupees_per_rescue)}</dd></div>
+          <div><dt>return cost saved, at most</dt><dd><Count>{`${rupees(n.return_cost_avoided_at_most)}`}</Count></dd></div>
         </dl>
         <FridayReport n={n} />
         <details>
@@ -79,7 +80,7 @@ function Waits({ waits }: { waits: Overview['waits'] }) {
       <p className="lead">Every dot is one customer. {middle < 1 ? 'Half took under a minute.' : `Half took less than ${length(middle)}.`}</p>
       <svg viewBox={`0 0 1080 ${half * 2 + 44}`} role="img" aria-label={`${dots.length} resolved orders, ${slow} took longer than two hours`}>
         <path className="goal" d={`M${x(GOAL_MINUTES)} 0V${half * 2 + 8}`} /><text x={x(GOAL_MINUTES) + 9} y="14">Goal: 2 hours</text>
-        {dots.map(d => { const dot = <circle className={d.minutes > GOAL_MINUTES ? 'slow' : ''} cx={d.x} cy={half + d.y} r={r - 1}><title>{`${d.city}, ${length(d.minutes)}`}</title></circle>; return sample ? <g key={d.id}>{dot}</g> : <a key={d.id} href={`/console/${d.id}`} aria-label={`${d.city}, ${length(d.minutes)}`}>{dot}</a> })}
+        {dots.map((d, i) => { const dot = <circle className={d.minutes > GOAL_MINUTES ? 'slow' : ''} style={{ '--i': Math.min(i, 90) } as CSSProperties} cx={d.x} cy={half + d.y} r={r - 1}><title>{`${d.city}, ${length(d.minutes)}`}</title></circle>; return sample ? <g key={d.id}>{dot}</g> : <a key={d.id} href={`/console/${d.id}`} aria-label={`${d.city}, ${length(d.minutes)}`}>{dot}</a> })}
         <path className="axis" d={`M20 ${half * 2 + 12}H1060`} />{TICKS.map(([m, name]) => <text key={m} x={x(m)} y={half * 2 + 36} textAnchor="middle">{name}</text>)}
       </svg>
     </section>
