@@ -62,6 +62,7 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell in the region of
 | Bonus: pincode check with the courier system | Done, before any address is saved | Tour, step 4; `engine.py`, `_continue_address` |
 | Bonus: call to customers who do not reply | Done in the browser: it rings, speaks and takes key presses. Not connected to a phone company | `Phone.tsx`, "Skip the wait" in the live chat |
 | Extra: the customer can change the language in the middle of the chat | Done; the open question comes again in the new language | `engine.py`, `speak` |
+| Extra: filter and sort on Orders and Cities; every choice shows its number, and the link keeps what is picked | Done | `Filter.tsx`, `api.py` (`filter_choices`) |
 | Extra: one switch pauses the whole agent; STOP still works | Done | `/today`, `service.py`, `pause` |
 | Extra: the team cannot promise money either: "10% off" typed by a person is not sent | Done | Orders, "Reply to the customer"; `messages.py`, `promises_money` |
 | Extra: the Friday report Ritu asked for, ready to send | Done | `/results` |

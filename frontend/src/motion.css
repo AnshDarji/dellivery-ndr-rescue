@@ -89,3 +89,10 @@ main, .landing { view-transition-name: page; } .landing main { view-transition-n
 /* The reliability test: the second vans fall onto the customers who got two. */
 .moves .lab .second { animation: fall .45s cubic-bezier(.3, 0, .5, 1.3) both; animation-delay: calc(var(--i) * 18ms); }
 @keyframes fall { from { opacity: 0; transform: translateY(-26PX); } }
+
+/* The filter arrives from the side it lives on, and its choices land as chips. */
+.moves .sheet[open] { animation: fromside .32s var(--land); } .moves .sheet[open]::backdrop { animation: dim .25s; } .moves .chips button { animation: arrive .25s var(--land) both; }
+@keyframes fromside { from { transform: translateX(100%); } }
+@keyframes dim { from { opacity: 0; } }
+@media (max-width: 900px) { .moves .sheet[open] { animation-name: frombelow; } }
+@keyframes frombelow { from { transform: translateY(100%); } }

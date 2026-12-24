@@ -13,12 +13,12 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from anyio import to_thread
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 
 from . import db, lab, metrics
 from .config import ROOT, Settings, brand_rules
@@ -43,6 +43,27 @@ SILENT = and_(db.ConversationRow.state == "handed_off", db.ConversationRow.mode 
 NEEDS_TEAM = and_(~SILENT, or_(db.ConversationRow.state == "handed_off", db.ConversationRow.mode == "human",
                                (db.ConversationRow.state == "done") & db.ConversationRow.desk_reason.is_not(None),
                                db.ConversationRow.desk_reason.is_not_distinct_from("wish_after_stop")))
+
+
+# The Orders page: what its filter can pick, and in which orders the list can be.
+SAME_CITY = func.lower(func.trim(db.NdrRow.city))  # " patna" and "Patna" are one place
+GROUPS = {"reason": db.NdrRow.reason_code, "language": db.ConversationRow.language, "brand": db.NdrRow.brand, "city": SAME_CITY}
+AT_RISK = (db.NdrRow.cod_amount + metrics.RUPEES_PER_RETURN) * case((db.NdrRow.attempt_no > 1, 1.5), else_=1)  # as in _at_risk below
+SORTS = {
+    "urgent": (case((db.ConversationRow.desk_reason == "promise_broken", 0), else_=1), AT_RISK.desc()),
+    "newest": (db.ConversationRow.updated_at.desc(),), "oldest": (db.ConversationRow.updated_at,),
+    "value": (db.NdrRow.cod_amount.desc(),), "value_low": (db.NdrRow.cod_amount,), "city": (SAME_CITY,),
+}
+Values = Annotated[list[str], Query(max_length=100)]
+
+
+def picked(reason: Values = (), language: Values = (), brand: Values = (), city: Values = ()) -> dict[str, list[str]]:
+    """What the desk picked in each group of the filter. Several in one group mean "or", the groups together mean "and"."""
+    cities = ["" if c == metrics.NO_CITY else " ".join(c.split()).lower() for c in city if c]
+    return {"reason": [v for v in reason if v], "language": [v for v in language if v], "brand": [v for v in brand if v], "city": cities}
+
+
+Pick = Annotated[dict, Depends(picked)]
 
 
 class StartEval(BaseModel):
@@ -283,9 +304,9 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         service.pause(body.on)
         return pause_now()
 
-    @app.get("/api/conversations", dependencies=[Depends(desk)])
-    def conversations(state: str = "", reason: str = "", language: str = "", brand: str = "", city: str = "", search: str = ""):
-        query = select(db.ConversationRow, db.NdrRow).join(
+    def orders(state: str, pick: dict, *columns, search: str = "", leave_out: str = ""):
+        """The orders of one list that match what the desk picked. `leave_out` ignores one group of the filter."""
+        query = select(*columns).select_from(db.ConversationRow).join(
             db.NdrRow, (db.NdrRow.tenant_id == db.ConversationRow.tenant_id) & (db.NdrRow.ndr_id == db.ConversationRow.ndr_id))
         if state == "tests":
             query = query.where(db.ConversationRow.channel == "eval")
@@ -295,19 +316,29 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             query = query.where(NEEDS_TEAM if state == "desk" else SILENT)
         elif state in ("active", "done"):
             query = query.where(db.ConversationRow.state == state, ~NEEDS_TEAM)
-        for column, value in ((db.NdrRow.reason_code, reason), (db.ConversationRow.language, language), (db.NdrRow.brand, brand)):
-            if value:
-                query = query.where(column == value)
-        if city:
-            query = query.where(func.lower(func.trim(db.NdrRow.city)) == ("" if city == metrics.NO_CITY else " ".join(city.split()).lower()))
+        for group, column in GROUPS.items():
+            if group != leave_out and pick[group]:
+                query = query.where(column.in_(pick[group]))
         if search:
             words = search.strip()
             query = query.where(or_(*(column.icontains(words, autoescape=True) for column in (db.NdrRow.awb, db.NdrRow.city, db.NdrRow.brand, db.NdrRow.pincode))))
+        return query
+
+    @app.get("/api/conversations", dependencies=[Depends(desk)])
+    def conversations(pick: Pick, state: str = "", search: str = "", sort: Literal["", *SORTS] = ""):
+        order = SORTS[sort or ("urgent" if state in ("desk", "silent") else "newest")]
         with service.session() as s:
-            newest = query.order_by(db.ConversationRow.updated_at.desc())
-            rows = s.execute(newest if state in ("desk", "silent") else newest.limit(300)).all()  # these two are cut only after sorting
-        result = [_summary(c, n, service.now()) for c, n in rows]
-        return sorted(result, key=lambda r: (r["desk_reason"] != "promise_broken", -r["at_risk"]))[:300] if state in ("desk", "silent") else result
+            rows = s.execute(orders(state, pick, db.ConversationRow, db.NdrRow, search=search).order_by(*order, db.ConversationRow.updated_at.desc()).limit(300)).all()
+        return [_summary(c, n, service.now()) for c, n in rows]
+
+    @app.get("/api/choices", dependencies=[Depends(desk)])
+    def filter_choices(pick: Pick, state: str = ""):
+        """Every choice of the filter with the number of orders it would show, next to what is picked in the other groups."""
+        with service.session() as s:
+            found = {group: {value: n for value, n in s.execute(orders(state, pick, column, func.count(), leave_out=group)
+                                                               .group_by(column).order_by(func.count().desc(), column))} for group, column in GROUPS.items()}
+            total = s.scalar(orders(state, pick, func.count()))
+        return {"total": total, **found, "city": {name.title() or metrics.NO_CITY: n for name, n in found["city"].items()}}
 
     @app.get("/api/counts", dependencies=[Depends(desk)])
     def counts():

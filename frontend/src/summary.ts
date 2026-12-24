@@ -83,14 +83,15 @@ export function reasons(all: Record<string, number>): string {
   return `Most often: ${(REASONS[rows[0][0]] ?? rows[0][0]).toLowerCase()}, ${number(rows[0][1])} of ${number(sum)}.`
 }
 
+const ON_TOP: Record<string, string> = { urgent: 'The most urgent is on top.', newest: 'The newest is on top.', oldest: 'Who waits longest is on top.', value: 'The highest value is on top.', value_low: 'The lowest value is on top.', city: 'Sorted by city.' }
 /** Orders: one line for the list that is open. */
-export function orders(view: string, counts: Record<string, number>, shown: number | null, filtered: boolean): string {
+export function orders(view: string, counts: Record<string, number>, shown: number | null, filtered: boolean, sort = 'urgent'): string {
   const n = counts[view]
-  if (filtered) return shown === null ? 'Looking for them…' : shown >= 300 ? '300 orders or more match what you picked.' : shown ? `${count(shown, 'order matches', 'orders match')} what you picked.` : 'No order matches what you picked.'
-  if (view === '') return 'The newest chats, up to 300.'
+  if (filtered) return shown === null ? 'Looking for them…' : shown ? `${count(shown, 'order matches', 'orders match')} what you picked. ${ON_TOP[sort]}` : 'No order matches what you picked.'
+  if (view === '') return shown === null ? 'Counting…' : `${count(shown, 'order')} with a chat. ${shown > 300 ? 'You see the first 300. ' : ''}${ON_TOP[sort]}`
   if (n === undefined) return 'Counting…'
   switch (view) {
-    case 'desk': return n ? `${count(n, 'order needs', 'orders need')} you${counts.rupees_waiting ? `, worth ${rupees(counts.rupees_waiting)}` : ''}. The most urgent is on top.` : 'Nobody is waiting for you. The agent is handling every chat.'
+    case 'desk': return n ? `${count(n, 'order needs', 'orders need')} you${counts.rupees_waiting ? `, worth ${rupees(counts.rupees_waiting)}` : ''}. ${ON_TOP[sort]}` : 'Nobody is waiting for you. The agent is handling every chat.'
     case 'silent': return n ? `${count(n, 'customer')} did not answer our message and one reminder. Phone them when there is time.` : 'Everybody has answered so far.'
     case 'active': return n ? `The agent is talking to ${count(n, 'customer')}. You do not have to do anything.` : 'No chat is open right now.'
     case 'done': return `${count(n, 'order is', 'orders are')} finished. Nothing is left to do.`

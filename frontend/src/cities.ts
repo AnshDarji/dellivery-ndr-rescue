@@ -27,6 +27,29 @@ export function total(cities: CityStat[], slot?: Slot): Answers {
   return sum
 }
 
+export const CITY_SORTS: [string, string][] = [['', 'Needs a look first'], ['failed', 'Most failed deliveries'], ['weak', 'Weakest first'], ['rescued', 'Most rescued'], ['name', 'Name, A to Z']]
+const GOING: [string, string, (c: CityStat) => boolean][] = [['need', 'Orders need you', c => c.need > 0], ['missed', 'Missed the goal', misses], ['reached', 'Reached the goal', c => weakest(c) !== null && !misses(c)], ['few', 'Too few answers', c => weakest(c) === null]]
+const homeOf = (c: CityStat) => stateOf(c.pincode) || 'Pincode not known'
+type Pick = Record<string, string[]>
+/** The cities that match what was picked. `leaveOut` ignores one group, to count what else that group could show. */
+export function matching(cities: CityStat[], pick: Pick, leaveOut = ''): CityStat[] {
+  const going = leaveOut === 'going' ? [] : pick.going ?? [], state = leaveOut === 'state' ? [] : pick.state ?? []
+  return cities.filter(c => (!going.length || GOING.some(([key, , is]) => going.includes(key) && is(c))) && (!state.length || state.includes(homeOf(c))))
+}
+/** What the filter offers, each choice with the number of cities it would show. */
+export function cityChoices(cities: CityStat[], pick: Pick) {
+  const a = matching(cities, pick, 'going'), b = matching(cities, pick, 'state'), states = new Map([...new Set(cities.map(homeOf))].sort().map(name => [name, 0]))
+  for (const c of b) states.set(homeOf(c), states.get(homeOf(c))! + 1)
+  return [{ key: 'going', title: 'What is going on', choices: GOING.map(([value, label, is]) => ({ value, label, n: a.filter(is).length })) },
+    { key: 'state', title: 'State', choices: [...states].map(([value, n]) => ({ value, label: value, n })).sort((x, y) => y.n - x.n) }]
+}
+/** Cities we cannot judge yet come last when the list is sorted by how many parcels came. */
+export function sortCities(cities: CityStat[], sort: string): CityStat[] {
+  const share = (c: CityStat) => { const slot = weakest(c); return slot === null ? 101 : percent(c.slots[slot]) }
+  const by: Record<string, (a: CityStat, b: CityStat) => number> = { failed: (a, b) => b.orders - a.orders, weak: (a, b) => share(a) - share(b), rescued: (a, b) => b.rescued - a.rescued, name: (a, b) => a.name.localeCompare(b.name) }
+  return by[sort] ? [...cities].sort(by[sort]) : cities
+}
+
 /** The first digit of a pincode is one of eight postal zones, so any number of cities falls into eight groups. */
 export const ZONES = ['Delhi, Punjab', 'UP, Uttarakhand', 'Rajasthan, Gujarat', 'Maharashtra, MP', 'Karnataka, Andhra', 'Tamil Nadu, Kerala', 'Bengal, Assam', 'Bihar, Jharkhand', 'Pincode not known']
 /** 0 to 7, or 8 when there is no pincode we know. */

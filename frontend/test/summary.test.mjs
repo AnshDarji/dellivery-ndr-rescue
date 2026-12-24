@@ -43,7 +43,10 @@ test('orders: one line for each list, and for a filter', () => {
   assert.equal(say.orders('desk', { ...counts, desk: 0 }, 0, false), 'Nobody is waiting for you. The agent is handling every chat.')
   assert.match(say.orders('silent', counts, 42, false), /^42 customers did not answer/)
   assert.equal(say.orders('active', counts, 0, false), 'No chat is open right now.')
-  assert.equal(say.orders('desk', counts, 1, true), '1 order matches what you picked.')
+  assert.equal(say.orders('desk', counts, 1, true), '1 order matches what you picked. The most urgent is on top.')
+  assert.equal(say.orders('desk', counts, 5, false, 'value'), '5 orders need you, worth ₹2,995. The highest value is on top.')
+  assert.equal(say.orders('', counts, 512, false, 'newest'), '512 orders with a chat. You see the first 300. The newest is on top.')
+  assert.equal(say.orders('desk', counts, 0, true), 'No order matches what you picked.')
   assert.equal(say.orders('desk', {}, null, false), 'Counting…')
 })
 

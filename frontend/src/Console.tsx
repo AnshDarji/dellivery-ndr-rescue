@@ -1,6 +1,7 @@
-import { type FormEvent, useCallback, useEffect, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, EVENTS, LANGUAGES, OUTCOMES, REASONS, REQUESTS, VISITS, ago, call, day, deskReason, rupees, time, why } from './api'
 import { Bubbles, type Message } from './Chat'
+import { type Choice, type Group, ListTools, anyPicked, fromAddress, toAddress } from './Filter'
 import { Icon, Summary, Tick, Town, cityName } from './parts'
 import * as summary from './summary'
 import { type Step, StepLine, actionName, describe } from './Steps'
@@ -65,55 +66,66 @@ const status = (r: Row) => r.mode === 'human' ? 'You are handling this'
   : r.state === 'done' && r.desk_reason === 'book_delivery' ? 'Delivery still to be booked'
   : r.desk_reason ? deskReason(r.desk_reason) : r.state === 'active' ? 'Waiting for the customer' : OUTCOMES[r.outcome ?? 'open'] ?? r.outcome ?? ''
 
+const SORTS: [string, string][] = [['urgent', 'Most urgent'], ['newest', 'Newest first'], ['oldest', 'Longest waiting'], ['value', 'Highest value'], ['value_low', 'Lowest value'], ['city', 'City, A to Z']]
+type Counted = Record<'reason' | 'language' | 'brand' | 'city', Record<string, number>> & { total: number }
+/** What the filter offers. Reasons and languages are always all there, brands and cities as they come. */
+function groupsOf(found: Counted | null): Group[] {
+  const list = (n: Record<string, number> = {}, names: Record<string, string> = {}, label = (v: string) => v): Choice[] =>
+    [...new Set([...Object.keys(n), ...Object.keys(names)])].map(value => ({ value, label: names[value] ?? label(value), n: n[value] ?? 0 }))
+  return [{ key: 'reason', title: 'Why it failed', choices: list(found?.reason, REASONS) }, { key: 'language', title: 'Language', choices: list(found?.language, LANGUAGES) },
+    { key: 'brand', title: 'Brand', choices: list(found?.brand) }, { key: 'city', title: 'City', choices: list(found?.city, {}, cityName) }]
+}
+
 export function Desk() {
   const [selected, setSelected] = useState<string | null>(location.pathname.split('/')[2] ?? null)
-  const [view, setView] = useState<string>(selected ? '' : new URLSearchParams(location.search).get('view') ?? 'desk')
-  const [filters, setFilters] = useState({ reason: '', language: '', city: new URLSearchParams(location.search).get('city') ?? '' })
+  const [view, setView] = useState<string>(new URLSearchParams(location.search).get('view') ?? (selected ? '' : 'desk'))
+  const [picked, pick] = useState(() => fromAddress(['reason', 'language', 'brand', 'city']))
+  const [sorted, setSorted] = useState(new URLSearchParams(location.search).get('sort') ?? '')  // empty: the usual order of the list that is open
+  const sort = SORTS.some(([code]) => code === sorted) ? sorted : ['desk', 'silent'].includes(view) ? 'urgent' : 'newest'
+  const [found, setFound] = useState<Counted | null>(null)
   const [rows, setRows] = useState<Row[] | null>(null)
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [error, setError] = useState('')
+  const latest = useRef('')
 
   const load = useCallback(() => {
     call<Record<string, number>>('/counts').then(setCounts, () => {})
-    call<Row[]>(`/conversations?${new URLSearchParams({ state: view, ...filters })}`).then(r => { setRows(r); setError('') }, e => setError(why(e)))
-  }, [view, filters])
+    const query = new URLSearchParams([['state', view], ...Object.entries(picked).flatMap(([key, values]) => values.map(v => [key, v]))]), asked = `${query}`
+    latest.current = asked + sort
+    const still = () => latest.current === asked + sort  // a slow answer to an earlier choice is thrown away
+    call<Counted>(`/choices?${asked}`).then(f => { if (still()) setFound(f) }, () => {})
+    call<Row[]>(`/conversations?${asked}&sort=${sort}`).then(r => { if (still()) { setRows(r); setError('') } }, e => setError(why(e)))
+  }, [view, picked, sort])
   useEffect(() => {
     load()
     const timer = setInterval(load, 5000)
     return () => clearInterval(timer)
   }, [load])
+  useEffect(() => toAddress(selected ? `/console/${selected}` : '/console', picked, { view: view === 'desk' && !selected ? '' : view, sort: sorted }), [selected, picked, view, sorted])
 
   function open(id: string | null) {
     setSelected(id)
-    history.replaceState(null, '', id ? `/console/${id}` : '/console')
     if (id && innerWidth <= 900) setTimeout(() => document.querySelector('.case')?.scrollIntoView({ behavior: 'smooth' }), 50)
   }
   // On a laptop the first order that needs you is already open.
   useEffect(() => { if (!selected && view === 'desk' && rows?.length && innerWidth > 900) open(rows[0].id) }, [rows, selected, view])
 
-  const choose = (name: 'reason' | 'language', label: string, options: Record<string, string>) => (
-    <select aria-label={label} value={filters[name]} onChange={e => setFilters({ ...filters, [name]: e.target.value })}>
-      <option value="">{label}</option>{Object.entries(options).map(([code, text]) => <option key={code} value={code}>{text}</option>)}
-    </select>
-  )
-  const filtered = Boolean(filters.city || filters.reason || filters.language)
+  const filtered = anyPicked(picked)
   return (
     <main className="wrap">
       <div className="pagehead">
         <div>
           <h1>Which orders need a person?</h1>
-          <Summary page>{summary.orders(view, counts, rows && rows.length, filtered)}</Summary>
+          <Summary page>{summary.orders(view, counts, found && found.total, filtered, sort)}</Summary>
         </div>
         <div className="views">{VIEWS.filter(([code]) => code !== 'tests' || counts.tests > 0).map(([code, label]) => <button key={code} aria-pressed={view === code} onClick={() => { setView(code); setRows(null); open(null) }}>{label}{code && <small>{counts[code]}</small>}</button>)}</div>
-        <div className="filters">
-          {filters.city && <button className="only" onClick={() => setFilters({ ...filters, city: '' })}>Only {cityName(filters.city)} ✕</button>}{choose('reason', 'Any reason', REASONS)}{choose('language', 'Any language', LANGUAGES)}
-        </div>
+        <ListTools groups={groupsOf(found)} picked={picked} pick={next => { pick(next); setRows(null) }} sort={sort} sorts={SORTS} setSort={setSorted} total={found && found.total} noun={['order', 'orders']} />
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <div className={`desk ${selected ? 'two' : ''}`}>
         <section className="box queue" aria-label="Orders">
           {rows === null ? <p className="empty">Loading…</p> : rows.length === 0
-            ? <p className="empty">{filtered ? 'No orders match.' : view === 'desk' ? 'Nobody is waiting for you. The agent is handling every chat.' : view === 'silent' ? 'Everybody has answered so far.' : 'No orders match.'}</p>
+            ? <p className="empty">{filtered ? 'No order matches. Take one of your choices away.' : view === 'desk' ? 'Nobody is waiting for you. The agent is handling every chat.' : view === 'silent' ? 'Everybody has answered so far.' : 'No orders match.'}</p>
             : <ul>{rows.map(r => (
               <li key={r.id}><button aria-pressed={r.id === selected} onClick={() => open(r.id)}>
                 <Town pincode={r.pincode} waiting={needsYou(r)} /><b>{cityName(r.city)}</b><b className="amount" title="Cash on delivery">{rupees(r.cod_amount)}</b>

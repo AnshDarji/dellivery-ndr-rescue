@@ -328,3 +328,50 @@ def test_a_new_language_never_repeats_a_time_that_is_over(web, clock):
     web.post(f"/api/chat/{chat}/language", json={"language": "hinglish"})
     now = web.get(f"/api/chat/{chat}").json()
     assert not now["pending"] and now["day"] is None and "21 Dec" not in now["messages"][-1]["text"]
+
+
+@pytest.fixture
+def three_orders(desk, app):
+    """Three demo chats that need the team: another reason, language, brand, city and value each."""
+    chats = [start_demo(desk, reason, language) for reason, language in (("ADDRESS_ISSUE", "hi"), ("COD_NOT_READY", "en"), ("COD_NOT_READY", "ta"))]
+    with app.state.service.session() as s:
+        for chat, (brand, city, amount) in zip(chats, (("Snitch", "Patna", 900), ("Wakefit", "Pune", 300), ("Wakefit", "agra", 5000)), strict=True):
+            row = s.get(db.ConversationRow, chat)
+            order = s.get(db.NdrRow, (row.tenant_id, row.ndr_id))
+            order.brand, order.city, order.cod_amount = brand, city, amount
+        s.commit()
+    for chat in chats:
+        desk.post(f"/api/chat/{chat}", json={"text": "HELP"})
+        app.state.service.clock.advance(60)
+    return chats
+
+
+def test_orders_can_be_sorted(desk, three_orders):
+    patna, pune, agra = three_orders
+    ids = lambda sort: [r["id"] for r in desk.get("/api/conversations", params={"state": "desk", "sort": sort}).json()]  # noqa: E731
+    assert ids("newest") == [agra, pune, patna] and ids("oldest") == [patna, pune, agra]
+    assert ids("value") == [agra, patna, pune] and ids("value_low") == [pune, patna, agra]
+    assert ids("city") == [agra, patna, pune]  # "agra" with a small letter comes first all the same
+    assert ids("urgent") == ids("") == [agra, patna, pune]
+    assert desk.get("/api/conversations", params={"sort": "'; drop table"}).status_code == 422
+
+
+def test_a_broken_promise_is_urgent_before_any_amount(desk, app, three_orders):
+    with app.state.service.session() as s:
+        s.get(db.ConversationRow, three_orders[1]).desk_reason = "promise_broken"
+        s.commit()
+    assert desk.get("/api/conversations", params={"state": "desk"}).json()[0]["id"] == three_orders[1]
+
+
+def test_filters_can_be_combined_and_every_choice_says_how_many_it_would_show(desk, three_orders):
+    patna, pune, agra = three_orders
+    ids = lambda **q: {r["id"] for r in desk.get("/api/conversations", params={"state": "desk", **q}).json()}  # noqa: E731
+    assert ids(reason="COD_NOT_READY") == {pune, agra} and ids(language=["hi", "ta"]) == {patna, agra}
+    assert ids(reason="COD_NOT_READY", language=["hi", "ta"]) == {agra} and ids(brand="Snitch", city=["Patna", "Agra"]) == {patna}
+    choices = lambda **q: desk.get("/api/choices", params={"state": "desk", **q}).json()  # noqa: E731
+    everything = choices()
+    assert everything["total"] == 3 and everything["reason"] == {"COD_NOT_READY": 2, "ADDRESS_ISSUE": 1} and everything["brand"] == {"Wakefit": 2, "Snitch": 1}
+    some = choices(language=["hi", "ta"])
+    assert some["total"] == 2 and some["reason"] == {"ADDRESS_ISSUE": 1, "COD_NOT_READY": 1}  # counted with the languages picked
+    assert some["language"] == {"hi": 1, "en": 1, "ta": 1}  # its own group still shows what else there is
+    assert sum(some["city"].values()) == 2

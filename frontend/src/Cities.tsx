@@ -1,8 +1,9 @@
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
 import { REASONS, call, callAndKeep, deskReason, lastTime, rupees, why } from './api'
-import { type Answers, type CityStat, GOAL, type Overview, SLOTS, type Slot, ZONES, enough, misses, percent, sampleWeek, total, weakest, zoneOf } from './cities'
+import { type Answers, CITY_SORTS, type CityStat, GOAL, type Overview, SLOTS, type Slot, ZONES, cityChoices, enough, matching, misses, percent, sampleWeek, sortCities, total, weakest, zoneOf } from './cities'
 import { PauseButton, usePause } from './Console'
 import { Count } from './motion'
+import { ListTools, anyPicked, fromAddress, toAddress } from './Filter'
 import { Icon, Summary, Tick, Town, cityName } from './parts'
 import * as summary from './summary'
 import { skyOf, skyline, stateOf } from './town'
@@ -162,8 +163,10 @@ function Group({ title, note, cities, fold, early = false }: { title: string; no
 
 export function CitiesPage() {
   const [data, error] = useOverview()
+  const [picked, pick] = useState(() => fromAddress(['going', 'state'])), [sort, setSort] = useState(new URLSearchParams(location.search).get('sort') ?? '')
+  useEffect(() => toAddress('/cities', picked, { sort }), [picked, sort])
   if (!data) return <p className="empty">{error || 'Counting…'}</p>
-  const { cities } = data, many = cities.length > 40
+  const { cities } = data, chosen = sortCities(matching(cities, picked), sort), own = anyPicked(picked) || sort !== '', many = cities.length > 40
   const bad = cities.filter(misses), rest = cities.filter(c => !misses(c)), judged = rest.filter(c => weakest(c) !== null), few = rest.filter(c => weakest(c) === null)
   const answered = total(data.cities)[0], early = !enough(total(data.cities))
   return (
@@ -173,11 +176,14 @@ export function CitiesPage() {
       {many && <India cities={cities} />}
       <section className="box citylist">
         <h2>{early ? 'What do we know about each city?' : 'Where and when do they not come?'}</h2>
-        <Summary>{summary.list(cities)}</Summary>
-        {early ? <SoFar cities={cities} /> : <Columns cities={cities} />}
-        <Group title={`${bad.length} ${bad.length === 1 ? 'city' : 'cities'} to look at`} note={`Under ${GOAL}% at one time of the day`} cities={bad} fold={false} />
-        <Group title={`${judged.length} ${judged.length === 1 ? 'city' : 'cities'} reached the goal`} note="At every time of the day with 5 or more answers" cities={judged} fold={many} />
-        <Group title={bad.length + judged.length ? `${few.length} with too few answers` : `${few.length} ${few.length === 1 ? 'city' : 'cities'}`} note={early ? 'Morning, afternoon and evening are compared from 5 answers' : 'We show a percentage from 5 answers'} cities={few} fold={many} early={early} />
+        <Summary>{chosen.length ? summary.list(chosen) : 'No city matches what you picked.'}</Summary>
+        <ListTools groups={cityChoices(cities, picked)} picked={picked} pick={pick} sort={sort} sorts={CITY_SORTS.filter(([code]) => code !== 'weak' || !early)} setSort={setSort} total={chosen.length} noun={['city', 'cities']} />
+        {early ? <SoFar cities={chosen} /> : <Columns cities={chosen} />}
+        {own ? <Group title={`${chosen.length} ${chosen.length === 1 ? 'city' : 'cities'}`} note={early ? 'Morning, afternoon and evening are compared from 5 answers' : `The goal is ${GOAL}% at every time of the day`} cities={chosen} fold={false} early={early} /> : <>
+          <Group title={`${bad.length} ${bad.length === 1 ? 'city' : 'cities'} to look at`} note={`Under ${GOAL}% at one time of the day`} cities={bad} fold={false} />
+          <Group title={`${judged.length} ${judged.length === 1 ? 'city' : 'cities'} reached the goal`} note="At every time of the day with 5 or more answers" cities={judged} fold={many} />
+          <Group title={bad.length + judged.length ? `${few.length} with too few answers` : `${few.length} ${few.length === 1 ? 'city' : 'cities'}`} note={early ? 'Morning, afternoon and evening are compared from 5 answers' : 'We show a percentage from 5 answers'} cities={few} fold={many} early={early} />
+        </>}
       </section>
       <p className="under">{answered > 0 && data.demo_answers > 0 && `${data.demo_answers} ${data.demo_answers === 1 ? 'answer comes' : 'answers come'} from demo chats.`}<SeeSample /></p>
     </main>
