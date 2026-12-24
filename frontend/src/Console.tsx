@@ -240,7 +240,7 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
             {canChange && <button className={needsYou(data) ? 'main' : ''} onClick={() => setChanging(true)}><Icon name="edit" />Change the delivery time</button>}
             {!stopped && !human && <button className={(needsYou(data) || silent(data)) && !canChange ? 'main' : ''} onClick={takeOver}><Icon name="send" />Reply to the customer</button>}
             {(needsYou(data) || silent(data)) && <button className={data.state === 'done' && !human ? 'main' : ''} onClick={async () => { if (await act('finish')) close() }}><Icon name="once" />Mark as finished</button>}
-            {data.desk_reason === 'no_reply' && !data.called && !human && <button onClick={() => act('call')}><Icon name="phone" />Let the agent call</button>}
+            {data.state === 'handed_off' && ['no_reply', 'book_delivery'].includes(data.desk_reason ?? '') && !data.called && !human && <button onClick={() => act('call')}><Icon name="phone" />Let the agent call</button>}
             {human && !stopped && <button onClick={() => act('handback')}>Hand back to the agent</button>}
           </div>
         </>}

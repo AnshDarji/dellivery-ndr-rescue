@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 
 from .address import PLACE, Address, parse_address
 from .spelling import LETTER, clean, rx, usual
-from .when import When, read_when
+from .when import When, read_when, without_times
 from .yes import ADDRESS, FRIENDLY, PREPAID, REATTEMPT, RTO, YES_FILLER, YES_WORDS, is_yes
 
 OPT_OUT, ABUSE, PRICE, HUMAN, WHO = "opt_out", "abuse", "price", "human", "who"
@@ -38,6 +38,8 @@ class Understanding:
     days: int = 0  # how many different days were named
     any_time: bool = False  # "any time is fine"
     too_far: bool = False  # "next week": later than we can book
+    another_time: bool = False  # "next week", "some other day", "morning or evening": not one time that we can book
+    besides: str = ""  # what they wrote apart from a day, a time and requests for the rider. Stays in memory
     greets: bool = False  # nothing but a hello
     asks: list[str] = field(default_factory=list)  # fair questions, by the name of the sentence that answers them
     not_ready: bool = False  # "wait", "let me ask my wife"
@@ -463,6 +465,8 @@ def _read_time(u: Understanding, n: Notes, today: dt.date) -> None:
     u.day, u.slot, u.not_then, u.days, u.by_name = when.day, when.slot, when.refused, when.days, when.by_name
     u.any_time = bool(ANY_TIME.search(n.said))
     u.too_far = not u.day and bool(TOO_FAR.search(n.said))
+    u.besides = without_times(n.said, today)
+    u.another_time = when.unsettled or u.too_far or bool(ANOTHER_DAY.search(n.said))
     left = NOT_NOW.sub(" ", NOT_GOT.sub(" ", NOBODY_CAME.sub(" ", read_when(n.text, today).rest)))  # without the days they turned down: "not needed today"
     n.left = re.sub(r"\s+", " ", left)
 
@@ -588,16 +592,17 @@ def is_twisted(text: str, u: Understanding) -> bool:
 
 
 def with_second_opinion(u: Understanding, ai: Understanding | None, text: str = "", unclear: bool = False) -> Understanding:
-    """The AI says what is wanted, the rules add dates and requests. A STOP, a yes and money are never the AI's to decide.
+    """The AI says what is wanted, the rules add dates and requests. A yes and money are never the AI's to decide, and a STOP only if they wrote a "no" or "enough".
 
     `unclear`: the rules found nothing, so a similar example of ours is welcome too when the AI gives no answer.
     """
     if ai is None or ai.by != "llm" and not unclear or u.yes or u.intent in (OPT_OUT, PRICE):
         return u
-    if ai.intent in (OPT_OUT, RTO) and u.intent and not u.refuses:
+    if not u.refuses and (ai.intent == OPT_OUT or ai.intent == RTO and u.intent):
         return u  # silence and a return need a word from the customer that says so
     digits = u.day and re.search(r"\d", text)  # digits are hidden from the AI, so it cannot know the date
-    day, slot = u.day if digits else ai.day or u.day, ai.slot or u.slot
+    same_weekday = u.day and ai.by_name and ai.day.weekday() == u.day.weekday()  # it cannot say which week either: "next Monday"
+    day, slot = u.day if digits or same_weekday else ai.day or u.day, ai.slot or u.slot
     return replace(u, intent=ai.intent, rto_reason=ai.rto_reason, day=day, slot=slot, by=ai.by, by_name=(u if day == u.day else ai).by_name,
                    nobody_came=ai.nobody_came or u.nobody_came, too_far=u.too_far and not day, not_then=u.not_then - {day, slot},
                    yes=False, no=u.no and ai.intent == u.intent)  # only the customer's own words can be a yes

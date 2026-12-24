@@ -1,5 +1,5 @@
 {
- "made_on": "2026-12-23",
+ "made_on": "2026-12-24",
  "chats": {
   "all": {
    "right": 300,
@@ -104,8 +104,8 @@
  "reader": "our rules and our own examples, without the AI",
  "checker": {
   "depth": 3,
-  "states": 14376,
-  "steps_tried": 46908,
+  "states": 16102,
+  "steps_tried": 51732,
   "violations": 0
  },
  "crash": {

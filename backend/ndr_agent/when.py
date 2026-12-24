@@ -14,7 +14,7 @@ from .spelling import LETTER, rx
 SLOTS = {
     "morning": rx("(?:before|by) (?:noon|12)|12 (?:baje )?se pehle|before lunch|lunch (?:se|ke) pehle|लंच से पहले|mornings?|subah|savere|sawere|first half|सुबह|सवेरे", "காலை|ka+lai|kaathala"),
     "afternoon": rx("afternoons?|(?<!before )(?<!by )noon|after lunch|(?<!before )(?<!after )lunch(?! (?:se|ke) pehle)|लंच(?! से पहले)|second half|dopahar|दोपहर", "மதிய|மத்திய|மத்யா|ma(?:dh|th|d)h?i?ya+n?[ao]?m"),
-    "evening": rx("after (?:my )?(?:office|work|college|school|duty)|(?:office|duty|college) (?:ke|se) baad|(?:ऑफिस|दफ्तर) (?:के|से) बाद|evenings?|eve|tonight|night|shaam|raat|rat(?= ko)|शाम|रात", "(?:ஆபீஸ்|ஆபிஸ்|வேலை) முடி|office mudi|மாலை|இரவு|சாய[ங்ந]+[கத]|ராத்திரி|நைட்|ma+lai|sa+y[ao]?n?(?:gal|dh?[ai]r|th[ai]r)|ra+thiri"),
+    "evening": rx("after (?:my )?(?:office|work|college|school|duty)|(?:office|duty|college) (?:ke|se) baad|(?:ऑफिस|दफ्तर) (?:के|से) बाद|evenings?|eve|tonight|night|shaam|raat|rat(?= ko)|शाम|रात", "(?:ஆபீஸ்|ஆபிஸ்|வேலை) முடி|office mudi|sa+[iy]+an(?:g|th|dh)\\w*|சாயங்கால|சாயந்தர|மாலை|இரவு|சாய[ங்ந]+[கத]|ராத்திரி|நைட்|ma+lai|sa+y[ao]?n?(?:gal|dh?[ai]r|th[ai]r)|ra+thiri"),
 }
 _NOW_IF = "bhej|bhejo|bhej do|bhejna|bhejiye|aao|aa jao|aaiye|le aao|de do|deliver"
 RELATIVE_DAYS = [  # longest first: "day after tomorrow" contains "tomorrow"
@@ -34,14 +34,17 @@ WEEKDAYS = [  # with the short and spoken forms; "sat baje" is seven o'clock, an
 ]
 NEXT_WEEKDAY = re.compile(r"(?:next|next week|coming|agle|agli|adutha|अगले|அடுத்த)(?: week)? $", re.I)  # on a Monday, "next Monday" is not today
 _NEXT_WEEK = r"next week|(?:agle|agli) (?:hafte|haftey|week)|अगले (?:हफ्ते|सप्ताह)|adutha (?:va+ra?m?|week)|அடுத்த வார[^ ]*"  # these name the week, so "Wednesday" is not this one
-IN_NEXT_WEEK = re.compile(rf"(?:{_NEXT_WEEK})(?:,| on| ke| ki| के| की| ka)? $", re.I)
-OF_NEXT_WEEK = re.compile(rf"{LETTER}*,? (?:of )?(?:{_NEXT_WEEK})", re.I)
+IN_NEXT_WEEK = re.compile(rf"(?:{_NEXT_WEEK})(?: on| ke| ki| के| की| ka)? $", re.I)
+_WEEKDAY = "|".join(f"(?:{day.pattern})" for day in WEEKDAYS)
+WEEK_COMMA_DAY = re.compile(rf"([^,.;!?]*?(?:{_NEXT_WEEK})) *[,–—-]? *(?:on )?(?={_WEEKDAY})", re.I)  # "next week, on Wednesday" is one thing
+DAY_COMMA_WEEK = re.compile(rf"((?:{_WEEKDAY}){LETTER}*(?: {LETTER}+)?) *, *(?=(?:{_NEXT_WEEK}) *(?:please|pls|ok)?(?:[,.;!?]|$))", re.I)
 MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
 _NAMES = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(?:uary|ruary|ch|il|e|y|ust|t|tember|ober|ember)?"
 _SPOKEN = {"दिसंबर": "dec", "जनवरी": "jan", "டிசம்பர்": "dec", "ஜனவரி": "jan", "disambar": "dec"}
 _MONTH = f"(?:{_NAMES}|({'|'.join(_SPOKEN)}))"
 _NOT_A_HOUSE = r"(?<!no )(?<!no\. )(?<!no\.)(?<!number )(?<!flat )(?<!house )(?<!plot )(?<!door )(?<!makan )(?<!sector )(?<!नंबर )(?<!मकान )(?<![\d/.-])"
 _TIMES = "morning|afternoon|evening|night|subah|dopahar|shaam|kaalai|madhiyam|maalai|सुबह|दोपहर|शाम|காலை|மதிய|மாலை"
+OF_NEXT_WEEK = re.compile(rf"{LETTER}*(?: (?:{_TIMES}))? (?:of )?(?:{_NEXT_WEEK})", re.I)  # "Wednesday morning next week"
 DATE = re.compile(rf"(?<!\d)(\d{{1,2}})(?:st|nd|rd|th)? ?(?:of )?{_MONTH}(?!{LETTER})", re.I)  # "24 dec", "24th of december"
 DATE_AFTER = re.compile(rf"(?<!{LETTER}){_MONTH} (\d{{1,2}})(?:st|nd|rd|th)?(?![\d:])", re.I)  # "dec 24"
 SLASHED = re.compile(r"(?<![\d/-])(\d{1,2})[/-](\d{1,2})(?:[/-](?:20)?2\d)?(?![\d/-])")  # "23/12"; also a house number, so only a near date counts
@@ -115,6 +118,7 @@ class When:
     days: int = 0  # how many different days were named, except past ones
     other_words: int = 0  # "Friday please" has one
     wish: bool = False  # said with a word such as "come" or "ok"
+    unsettled: bool = False  # "Tuesday or Wednesday", "morning or evening": named, but none chosen
     limit: bool = False  # "before Thursday": no day yet, but they do want it
     by_name: bool = False  # the day was said as a weekday
     back: bool = False  # "I am back on Sunday": not there before
@@ -132,10 +136,15 @@ class Named:
     by_name: bool = False  # "Monday" alone; next to "28th" the date decides which Monday
 
 
+def _one_thing(m: re.Match) -> str:
+    """But not "I am busy next week, Wednesday is fine"."""
+    return m[0] if any(said.lastgroup in ("no", "busy") for said in BEFORE.finditer(m[1])) else m[1] + " "
+
+
 def read_when(text: str, today: dt.date) -> When:
-    text = THESE_DAYS.sub(" ", THAN.sub(" ", text))
+    text = THESE_DAYS.sub(" ", THAN.sub(" ", WEEK_COMMA_DAY.sub(_one_thing, DAY_COMMA_WEEK.sub(r"\1 ", text))))
     when, wanted, named, facts, busy, rest = When(), [], [], [], set(), []
-    all_days, last = set(), None
+    all_days, all_slots, last = set(), set(), None
     pieces = PARTS.split(text)
     for joined_by, part in zip(["", *pieces[1::2]], pieces[::2], strict=True):
         if BARE_NO.fullmatch(part) and named and named[-1] is last:  # "Tomorrow? No."
@@ -154,7 +163,7 @@ def read_when(text: str, today: dt.date) -> When:
             days, slots = set().union(*(g.days for g in chain)), set().union(*(g.slots for g in chain))
             if verdict == "past":
                 continue
-            all_days |= days
+            all_days, all_slots = all_days | days, all_slots | slots
             when.limit |= not (days or slots)
             last = Named(chain[0].start, chain[-1].end, days, slots, by_name=any(g.by_name for g in chain))
             if verdict in ("no", "busy"):
@@ -174,6 +183,7 @@ def read_when(text: str, today: dt.date) -> When:
     when.day, when.slot = (_the_one([[getattr(g, kind) for g in found] for found in choices], when.refused) for kind in ("days", "slots"))
     when.by_name = any(g.by_name and when.day in g.days for g in [*wanted, *named, *facts])
     when.back = any(day > today for g in facts for day in g.days)
+    when.unsettled = bool(all_days and not when.day or all_slots and not when.slot)
     if when.slot and not when.day and all_days == all_days & busy and len(all_days) == 1:  # "office tomorrow, so come in the evening"
         when.day = all_days.pop()
         when.refused.discard(when.day)
@@ -260,6 +270,11 @@ def _days_in(text: str, today: dt.date, last: Named | None = None) -> list[Named
             if AFTER_THAT.search(m[0]) and earlier[-1] in found:
                 found.remove(earlier[-1])
     return found
+
+
+def without_times(text: str, today: dt.date) -> str:
+    named = _days_in(text, today) + _slots_in(text)
+    return "".join(" " if any(one.start <= i < one.end for one in named) else letter for i, letter in enumerate(text))
 
 
 def _word_end(text: str, end: int) -> int:

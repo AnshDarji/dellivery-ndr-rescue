@@ -11,7 +11,7 @@ import datetime as dt
 import re
 from dataclasses import dataclass, field
 
-from .address import NO_NUMBER, PLACE, QUESTION, TALKING, Address, fix_number, only_a_number
+from .address import HOME, NO_NUMBER, PLACE, QUESTION, TALKING, Address, fix_number, fix_part, only_a_number, only_numbers
 from .messages import LANGUAGES, courier_note, render
 from .spelling import clean, rx, usual
 from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
@@ -27,6 +27,10 @@ WINDOW_DAYS = 3  # the TMS accepts today up to today + 3
 # The TMS does not define slot hours. We refuse a slot for today only once it is clearly over (IST).
 SLOT_OVER = {"morning": 12, "afternoon": 17, "evening": 21}
 REMINDER_HOURS = range(9, 20)  # IST
+SILENCE = ("no_reply", "book_delivery")  # handed over only because the customer went silent, so an answer wakes the agent up
+FOUR_DIGITS = re.compile(r"\W*\d{4,5}[a-z]?\W*", re.I)
+NAMES_PIN = re.compile("pin|पिन|பின்", re.I)
+NAMES_A_PART = re.compile(rf"{HOME.pattern}|{PLACE.pattern}", re.I)
 SAYS_STOP = re.compile(r"\bstop\b|unsubscribe|band kar|बंद कर|रोक|நிறுத்", re.I)  # plain on purpose: used only when the reader itself has failed
 BARE_NUMBER = re.compile(r"\W*(\d{1,2})\W*(?:ok|okay|pls|please|only)?\W*", re.I)
 
@@ -71,6 +75,7 @@ class Conversation:
     requests: list[str] = field(default_factory=list)  # what the rider should know: read back in the question, sent as the note
     visit: str | None = None  # did the promised parcel come? asked, came, nobody, not_received or unclear
     last_sent_at: dt.datetime | None = None
+    last_said: str | None = None  # the name of our last sentence
     messages: list[tuple[str, str]] = field(default_factory=list)  # ("agent" | "customer", text)
 
 
@@ -152,6 +157,10 @@ class Agent:
         idle = self.clock.now() - c.last_sent_at
         if not c.reminded and (waited or idle >= self.remind_after and self.clock.now().hour in REMINDER_HOURS):
             c.reminded, before = True, len(c.messages)
+            if c.day and not self._is_bookable(c.day, c.slot):  # that time is over by now, so ask for a new one
+                if c.pending == REATTEMPT or c.expecting == "slot":
+                    c.pending, c.expecting = None, "day"
+                c.day = c.slot = None
             self._say(c, "reminder")
             self._ask(c)  # a "yes" must answer the question the customer can see
             text = "\n".join(text for _, text in c.messages[before:])
@@ -205,7 +214,7 @@ class Agent:
             c.wish_after_stop = u.also_wants
             return self._opt_out(c)
         if c.state == HANDED_OFF:
-            if c.desk_reason not in ("no_reply", "book_delivery"):
+            if c.desk_reason not in SILENCE:
                 return None
             c.state, c.desk_reason = ACTIVE, "book_delivery" if c.address_saved else None  # only silence got us here
         if c.state == DONE:
@@ -231,8 +240,7 @@ class Agent:
                 c.day, c.slot = u.day or c.day, u.slot or c.slot
             return self._commit(c)
         if intent is None and u.not_ready:  # our question stays open. Asking it again at once would push them
-            said = next((said for who, said in reversed(c.messages) if who == "agent"), "")
-            return None if said in TAKE_YOUR_TIME else self._say(c, "take_your_time")
+            return None if c.last_said == "take_your_time" else self._say(c, "take_your_time")
         if intent is None and u.yes and c.expecting in ("want", "pay"):
             intent = REATTEMPT if c.expecting == "want" else PREPAID
         if intent is None and c.expecting == "want" and is_no(text):
@@ -241,9 +249,16 @@ class Agent:
         if u.nobody_came and not c.nobody_came:
             c.nobody_came = True
             self._say(c, "nobody_came")
-        if c.pending == ADDRESS and (u.no or only_a_number(text)) and intent in (None, ADDRESS, REATTEMPT) and (line := fix_number(c.address.line1, text)):
-            c.address.line1 = line
-            return self._ask_confirmation(c, ADDRESS)
+        if c.pending == ADDRESS and (u.no or only_a_number(text)) and intent in (None, ADDRESS, REATTEMPT):
+            fixed = fix_part(c.address.line1, text)
+            if line := fixed if fixed is not None else fix_number(c.address.line1, text):
+                c.address.line1 = line
+                return self._ask_confirmation(c, ADDRESS)
+            unclear = u.address.bad_pincode and not NAMES_PIN.search(text)  # "no, it's 1204"
+            if fixed == "" or unclear or not u.address and NAMES_A_PART.search(usual(clean(text))):  # one part is wrong, and we cannot tell what it should be
+                c.address.line1 = c.address.area = c.pending = None
+                c.expecting = "line1"
+                return self._miss(c, None, repeat_question=True)
         c.away = c.away or u.away
         return self._act_on(c, text, u, intent)
 
@@ -314,7 +329,7 @@ class Agent:
             return self._hand_off(c, "change_after_done")
         if u.day:  # "tomorrow evening, and my address is now ...": remember it for the booking that follows
             c.day, c.slot = u.day, u.slot or c.slot
-        if c.pending == ADDRESS and u.no and u.address.line1 and len(text.split()) <= 6:
+        if c.pending == ADDRESS and u.no and u.address.line1 and only_numbers(u.address.line1):
             u.address.line1 = c.address.line1 = None  # "no, the flat is 5" is not a whole address line: ask for it
         return self._continue_address(c, u.address)
 
@@ -405,6 +420,8 @@ class Agent:
             return f"{m[1]} {'ko' if c.expecting == 'day' else 'baje'}"
         if c.expecting in ("day", "slot") and SOON.fullmatch(usual(clean(text))):
             return "any time"
+        if c.expecting == "line1" and FOUR_DIGITS.fullmatch(text):  # to "your house number?" this is no pincode
+            return f"house no {text}"
         return text
 
     # --- re-attempt ---
@@ -623,6 +640,7 @@ class Agent:
 
     def _say(self, c: Conversation, name: str, **values) -> None:
         self.trace("said", template=name)
+        c.last_said = name
         today = self._today() if name in ("ask_slot", "confirm_reattempt", "confirm_reattempt_with") else None  # "(tomorrow)" next to the date
         c.messages.append(("agent", render(name, c.language, self.tone, today, brand=c.ndr.brand, amount=c.ndr.cod_amount, **values)))
         c.last_sent_at = self.clock.now()
@@ -633,7 +651,6 @@ def _is_village(text: str, u: Understanding) -> bool:
     return bool(u.address.area and u.intent is None and PLACE.search(clean(text)) and not QUESTION.search(clean(text)))
 
 
-TAKE_YOUR_TIME = {render("take_your_time", language) for language in LANGUAGES}
 WISHES = rx(r"good (?:night|day|morning|evening|afternoon)|(?:happy|merry) (?:new year|christmas|xmas|holidays|diwali|pongal)|(?:have a )?(?:nice|good|great) (?:day|evening|one)|god bless(?: you)?|take care|see you|शुभ (?:रात्रि|दिन)", "இனிய ")
 THANKS = YES_WORDS | YES_FILLER | set("bro yaar da pa dear boss madam mam uncle aunty didi beta thambi team welcome bye tata nice super awesome cool same to accha acha achha भाई अच्छा ப்ரோ அண்ணா அண்ணே அக்கா தம்பி சார் மேடம்".split())
 

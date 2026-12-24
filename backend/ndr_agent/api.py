@@ -23,6 +23,7 @@ from sqlalchemy import and_, func, or_, select
 from . import db, lab, metrics
 from .config import ROOT, Settings, brand_rules
 from .digipin import digipin
+from .engine import SILENCE
 from .messages import choices, phone_keys, team_replies
 from .privacy import HideNumbers
 from .service import NotAllowed, NotFound, PromiseStopped, Service
@@ -187,7 +188,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             row = s.get(db.ConversationRow, conversation_id)
             if not row:
                 raise NotFound("No such chat")
-            live = row.state == "active" or row.state == "handed_off" and row.desk_reason == "no_reply"
+            live = row.state == "active" or row.state == "handed_off" and row.desk_reason in SILENCE
             live = live or row.state == "done" and row.data["expecting"] == "visit"
             answers = choices(row.language, bool(row.data["pending"]), row.data["expecting"]) if live and row.mode == "agent" else []
             steps = _steps(s, conversation_id, public=True)

@@ -26,13 +26,13 @@ from sqlalchemy.exc import IntegrityError
 from . import db
 from .clock import SystemClock
 from .config import Settings, brand_rules
-from .engine import ACTIVE, DONE, HANDED_OFF, OPTED_OUT, REMINDER_HOURS, Address, Agent, Conversation, Ndr
+from .engine import ACTIVE, DONE, HANDED_OFF, OPTED_OUT, REMINDER_HOURS, SILENCE, Address, Agent, Conversation, Ndr
 from .fake_tms import FakeTms
 from .messages import courier_note, promises_money, render
 from .privacy import fingerprint
 from .reader import Reader
 from .similar import Similar
-from .tms import RateLimiter, TmsClient, TmsError
+from .tms import RateLimiter, TmsClient, TmsConflict, TmsError
 from .address import holds_address
 from .understand import REATTEMPT, RTO, is_opt_out
 
@@ -370,7 +370,7 @@ class Service:
         now = self.now()
         row.data, row.state, row.outcome = to_json(c), c.state, c.outcome
         row.desk_reason, row.language, row.updated_at = c.desk_reason, c.language, now
-        if row.resolved_at is None and c.state in (DONE, OPTED_OUT):
+        if row.resolved_at is None and (c.state in (DONE, OPTED_OUT) or c.address_saved):
             row.resolved_at = now
         row.next_check = self._next_check(c, row.channel)
         for kind, data in trace:
@@ -473,7 +473,7 @@ class Service:
         def step(row, c, s):
             if self.now().hour not in REMINDER_HOURS:
                 raise NotAllowed("We only call between 9 in the morning and 8 in the evening.")
-            if c.desk_reason != "no_reply" or c.called:
+            if c.state != HANDED_OFF or c.desk_reason not in SILENCE or c.called:
                 raise NotAllowed("This customer cannot be called. Only one call per order, and only without a reply.")
             c.called = True
             return "phoned", {}
@@ -533,21 +533,31 @@ class Service:
             # Finished, or handed over because the customer wants to change this very booking.
             if c.outcome != REATTEMPT or not (c.state == DONE or c.state == HANDED_OFF and c.desk_reason in ("change_after_done", "promise_broken")) or c.visit == "came":
                 raise NotAllowed("There is no booking to correct.")
-            n = s.scalar(select(func.count()).select_from(db.EventRow).join(db.ConversationRow).where(  # in any chat about this order
-                db.ConversationRow.tenant_id == row.tenant_id, db.ConversationRow.ndr_id == row.ndr_id, db.EventRow.kind == "booking_corrected")) + 1
+            this_order = (db.ConversationRow.tenant_id == row.tenant_id, db.ConversationRow.ndr_id == row.ndr_id)  # in any chat about it
+            done = s.scalar(select(func.count()).select_from(db.EventRow).join(db.ConversationRow).where(*this_order, db.EventRow.kind == "booking_corrected"))
+            tried = s.scalar(select(func.count()).select_from(db.WriteRow).join(db.ConversationRow, db.ConversationRow.id == db.WriteRow.conversation_id).where(
+                *this_order, db.WriteRow.action.startswith("reattempt#ops-")))
+            order = s.get(db.NdrRow, (row.tenant_id, row.ndr_id))
             s.commit()  # gives the connection back while we wait for the courier system
             trace = []
             client = self.tms(row.tenant_id).with_log(lambda **w: self._log_write(row.id, trace, **w))
             old = {"old_day": c.day.isoformat(), "old_slot": c.slot}
-            try:
-                client.reattempt(c.ndr.ndr_id, c.ndr.awb, date.isoformat(), slot, correction=n,
-                                 note=courier_note(c.requests, c.nobody_came))
-            except TmsError as e:
-                raise NotAllowed(f"The TMS did not confirm this ({e.code}). The old booking may still stand.") from e
+            for n in range(done + 1, max(done, tried) + 2):
+                error = None
+                try:
+                    client.reattempt(c.ndr.ndr_id, c.ndr.awb, date.isoformat(), slot, correction=n,
+                                     note=courier_note(c.requests, c.nobody_came))
+                except TmsError as e:
+                    error = e
+                if not isinstance(error, TmsConflict):  # a conflict: our server died after this number was used, so take the next one
+                    break
+            if error:
+                raise NotAllowed(f"The TMS did not confirm this ({error.code}). The old booking may still stand.") from error
             c.day, c.slot, c.state, c.desk_reason = date, slot, DONE, None
             c.visit = c.expecting = None  # a new promise, so we ask again after it
-            s.add(db.MessageRow(conversation_id=row.id, sender="agent", at=self.now(),
-                                text=render("done_reattempt", c.language, day=date, slot=slot)))
+            if not self._opted_out(order):  # a STOP may have come while we waited for the courier system
+                s.add(db.MessageRow(conversation_id=row.id, sender="agent", at=self.now(),
+                                    text=render("done_reattempt", c.language, day=date, slot=slot)))
             return "booking_corrected", {**old, "day": date.isoformat(), "slot": slot, "why": reason[:200]}
         self._desk_step(conversation_id, step, speaks=True)
 

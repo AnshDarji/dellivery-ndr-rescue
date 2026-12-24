@@ -2,6 +2,22 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 24 Dec — "Yes, next week" booked tomorrow
+The outside AI looked at the server a second time and named twelve more. One was fixed the evening before, the other eleven were real. The first one broke our most important rule. We asked "tomorrow evening?", the customer wrote "Yes, next week", and we booked tomorrow.
+
+A yes counted if it said nothing that we knew to be a problem. "Next week" was not on that list. We tried 47 more sentences and found worse: "yes don't come" booked, too. So the rule is the other way round now. Next to a yes only words from a short list of harmless ones may stand, and at anything else we ask again. All our test chats together needed 42 different sentences of this kind, and all of them still count.
+
+The others:
+- "Take your time" came again after every "wait", but only on the real server. Between two messages it keeps the chat without its sentences, and our tests did not.
+- "House No. 1402" was read as a wrong pincode.
+- "No, flat 12, Green Park" kept the old street.
+- A reminder in the morning asked for a yes to the evening before.
+- The AI does not know which week "next Monday" is, and overruled our rules.
+- If our server died in the middle of a correction, the team could never correct that order again.
+- The numbers on Results counted what the judges' own test chats cost.
+
+Then three testers wrote about 900 messages against the new rules. "Yes, I will pay cash" had sent a payment link, and "ok send me the pincode" had saved an address. "No, gali number 4" threw the flat and the building away. "1456, 2nd Main, 560085" lost its house number, because four digits looked like a bad pincode. All of these are tests now (`test_server_review_2.py`).
+
 ## 23 Dec — Random rounds found four bugs that 2,500 tests had missed
 Seven of the twelve bugs below needed two things to go wrong together. So we let a program mix them: random messages, our server dies, the courier system loses answers, the team pauses the agent, takes over or hands back, and a second chat about the same order is open. After each step it checks our promises. In the first 400 rounds it found what nobody had thought of:
 - The team hands a chat back after a booking, and we ask "Do you still want your order?".

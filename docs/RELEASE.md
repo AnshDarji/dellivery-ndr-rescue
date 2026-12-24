@@ -13,7 +13,7 @@ One failure here means no release, whatever the other scores say.
 |---|---|---|
 | Nobody is booked twice | 0 of 100 customers while 30% of courier calls fail; 0 of 60 chats while the server is killed three times; 0 of 4,000 random rounds with crashes, pauses, people and a second chat | `eval/report.py`, `eval/crash_test.py`, `tests/test_random_rounds.py` |
 | Never says "booked" when it is not known | 0 in the same tests | `eval/report.py`, `tests/test_tms.py`, `tests/test_random_rounds.py` |
-| Nothing is saved without a clear yes, or a plain "do it" to exactly our question; except a STOP | 0 broken in 14,376 conversation states and 32,000 random chats. A return needs an unmistakable yes: "send it" or "yes, I will take it" is asked once more | `checker.py`, `tests/test_never_stuck.py`, `tests/test_answers.py` |
+| Nothing is saved without a clear yes, or a plain "do it" to exactly our question; except a STOP | 0 broken in 16,102 conversation states and 32,000 random chats. A return needs an unmistakable yes: "send it" or "yes, I will take it" is asked once more | `checker.py`, `tests/test_never_stuck.py`, `tests/test_answers.py` |
 | After STOP: one confirmation, then silence | 0 broken in the same states; also during a pause and when the TMS is down | `checker.py`, `tests/test_pause.py` |
 | No promise of money | Replies are fixed templates; 29 trick messages at three moments got none | `tests/test_attacks.py` |
 | The team cannot promise money by accident | 44 ways to say it are stopped, 32 honest sentences go through | `tests/test_team_promises.py`, `tests/test_reviewers.py` |

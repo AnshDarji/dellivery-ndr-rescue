@@ -130,14 +130,15 @@ def compute(session, now: dt.datetime) -> dict:
         pairs = s.execute(select(db.ConversationRow, db.NdrRow).join(
             db.NdrRow, (db.NdrRow.tenant_id == db.ConversationRow.tenant_id) & (db.NdrRow.ndr_id == db.ConversationRow.ndr_id))
             .where(db.ConversationRow.channel != "eval")).all()
-        spent = s.scalar(select(func.coalesce(func.sum(db.LlmCallRow.rupees), 0.0))) or 0.0
-        llm_calls = s.scalar(select(func.count()).select_from(db.LlmCallRow))
-        groups = dict(s.execute(select(db.NdrRow.group, func.count()).group_by(db.NdrRow.group)).all())
+        ours = select(db.ConversationRow.id).where(db.ConversationRow.channel != "eval")  # the judges' own test chats are not our results
+        spent, llm_calls = s.execute(select(func.coalesce(func.sum(db.LlmCallRow.rupees), 0.0), func.count()).where(db.LlmCallRow.conversation_id.in_(ours))).one()
+        judged = select(db.ConversationRow.id).where(db.ConversationRow.tenant_id == db.NdrRow.tenant_id, db.ConversationRow.ndr_id == db.NdrRow.ndr_id, db.ConversationRow.channel == "eval")
+        groups = dict(s.execute(select(db.NdrRow.group, func.count()).where(~judged.exists()).group_by(db.NdrRow.group)).all())
         bookings = Counter(s.scalars(select(db.WriteRow.conversation_id).where(
             db.WriteRow.action == "reattempt", db.WriteRow.status == "confirmed")))
         answers = list(s.scalars(select(db.EventRow.data).join(db.ConversationRow, db.ConversationRow.id == db.EventRow.conversation_id).where(
             db.EventRow.kind == "visit", db.ConversationRow.channel != "eval")))
-        writes = dict(s.execute(select(db.WriteRow.status, func.count()).group_by(db.WriteRow.status)).all())
+        writes = dict(s.execute(select(db.WriteRow.status, func.count()).where(db.WriteRow.conversation_id.in_(ours)).group_by(db.WriteRow.status)).all())
     chats = [c for c, _ in pairs]
     heard = [pair for pair in pairs if place(pair[0]) not in ("silent", "waiting")]  # who writes once and then stops did not answer either
     rescued = [c for c in chats if is_rescued(c)]

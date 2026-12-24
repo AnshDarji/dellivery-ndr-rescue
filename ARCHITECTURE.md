@@ -31,7 +31,7 @@ flowchart LR
 ## The life of one message
 1. The message is saved as "not handled".
 2. A worker takes a **lease** on the conversation, so two never work on it at once.
-3. Rules read it, in layers. If they cannot, or if the customer changes their mind, names several days or writes a lot, the AI reads a **masked** copy and picks a meaning from a fixed list. For such a message the AI says what is wanted, the rules add dates and requests for the rider. A STOP, a yes, money and an address are never the AI's to decide. If one company refuses, the other is asked. A spare key takes over when a main key is deleted or expires, but never to get past a daily limit: the companies count per account. Without a key, or when the AI fails, `similar.py` looks for the most alike of about 500 examples on our own server.
+3. Rules read it, in layers. If they cannot, or if the customer changes their mind, names several days or writes a lot, the AI reads a **masked** copy and picks a meaning from a fixed list. For such a message the AI says what is wanted, the rules add dates and requests for the rider. A yes, money and an address are never the AI's to decide, and it can only read a STOP out of a message with a "no" or "enough" in it. If one company refuses, the other is asked. A spare key takes over when a main key is deleted or expires, but never to get past a daily limit: the companies count per account. Without a key, or when the AI fails, `similar.py` looks for the most alike of about 500 examples on our own server.
 4. The engine decides. Before any write it asks a question that states exactly what will be saved.
 5. After a clear yes, the TMS client writes with a fixed **idempotency key**.
 6. The new state, the replies, the steps and "handled" are saved in **one transaction**.
@@ -62,7 +62,7 @@ Most mistakes came from finding a word and not asking what it belongs to: "stop 
 A wrong yes books a delivery nobody wanted, so this is plain code, never the AI.
 - A clear yes-word and nothing else that matters: "haan ji", "perfect", "👍". What does not matter depends on the question: "ok, send it" agrees to a delivery.
 - Or "do it" to exactly our question: "bhej do" to a delivery, "cancel it" to a return.
-- Or a yes that repeats exactly what we asked: "Yes, please send it back." Another day, time or address, a "but" or a question mark, and it is not a yes: we ask again.
+- Or a yes that repeats exactly what we asked: "Yes, please send it back." Next to it only words from a short list of harmless ones may stand. Any other word, another day, time or address, or a question mark, and we ask again. So a sentence we do not understand can never book: "yes, don't come", "yes, next week".
 - **A return cannot be undone, so there only plain words may stand next to the yes.** After "yes, I will take it" or "yes, the parcel please" we ask again.
 - "Yes, and come tomorrow evening" agrees to an address. The day is what we ask about next.
 
