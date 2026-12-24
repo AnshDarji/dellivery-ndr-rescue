@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type CSSProperties, useEffect, useState } from 'react'
 import { EVENTS, LANGUAGES, REASONS, call, clock, day, rupees, why } from './api'
 import { ChatBox, type ChatData, Progress, useChat } from './Chat'
 import { Globe } from './Globe'
@@ -19,6 +19,11 @@ const FACTS: [IconName, string, string][] = [
 ]
 
 export function Landing() {
+  // A link such as /#try from another page: the browser looked for that part before it was drawn, so we go there now.
+  useEffect(() => {
+    const part = document.getElementById(location.hash.slice(1))
+    if (part) scrollTo({ top: part.offsetTop - parseFloat(getComputedStyle(part).scrollMarginTop), behavior: 'instant' })
+  }, [])
   return (
     <div className="landing">
       <Road />
@@ -28,7 +33,7 @@ export function Landing() {
             <section className="hero">
               <h1>Failed delivery? <em>Fixed in one chat.</em></h1>
               <p>We message the customer, ask for a new day, and book it when they say yes.</p>
-              <div className="actions"><a className="button main" href="#try">Try the chat</a><a className="plain" href="#how">See how it works →</a></div>
+              <div className="actions"><a className="button main" href="#try">Try the chat<Icon name="goes" /></a><a className="button" href="#how">See how it works</a></div>
             </section>
             <Globe booked={nextDelivery()} />
             <Preview />
@@ -44,7 +49,7 @@ export function Landing() {
         </section>
         <section className="box wide end" id="end">
           <Savings />
-          <a className="button main" href="#try">Try the chat</a>
+          <a className="button main" href="#try">Try the chat<Icon name="goes" /></a>
         </section>
       </main>
     </div>
@@ -59,7 +64,7 @@ function Savings() {
     <>
       <h2>{fewer.toLocaleString('en-IN')} fewer returns a month save {rupees(fewer * 150)} to {rupees(fewer * 200)}</h2>
       <label className="savings">For a brand with {orders.toLocaleString('en-IN')} cash orders a month
-        <input type="range" min={1000} max={100000} step={1000} value={orders} onChange={e => setOrders(Number(e.target.value))} /></label>
+        <input type="range" min={1000} max={100000} step={1000} value={orders} style={{ '--fill': `${(orders - 1000) / 990}%` } as CSSProperties} onChange={e => setOrders(Number(e.target.value))} /></label>
       <p className="small">This is Dellivery’s goal, not our result: returns down from 31% to 24%, at ₹150 to ₹200 each.</p>
     </>
   )
@@ -142,13 +147,13 @@ function CourierRecord({ id, steps }: { id: string; steps: ChatData['steps'] }) 
 function Silence({ live, chat }: { live: ReturnType<typeof useChat>; chat: ChatData }) {
   if (chat.state === 'done' && chat.outcome === 'reattempt' && !chat.steps.some(s => s.data.template === 'visit_question')) return (
     <p className="silence"><span><b>And after the delivery?</b>Once the promised time is over, we ask if the parcel came.</span>
-      <button disabled={live.waiting !== null} onClick={() => live.post('/skip-the-wait', {})}>Jump ahead</button></p>
+      <button disabled={live.waiting !== null} onClick={() => live.post('/skip-the-wait', {})} aria-busy={live.waiting !== null}>Jump ahead</button></p>
   )
   if (chat.state !== 'active') return null
   const reminded = chat.steps.some(s => s.kind === 'said' && s.data.template === 'reminder')
   return (
     <p className="silence"><span><b>What if nobody replies?</b>{reminded ? 'One more hour of silence brings a phone call.' : 'After 30 minutes we send one reminder.'}</span>
-      <button disabled={live.waiting !== null} onClick={() => live.post('/skip-the-wait', {})}>Skip the wait</button></p>
+      <button disabled={live.waiting !== null} onClick={() => live.post('/skip-the-wait', {})} aria-busy={live.waiting !== null}>Skip the wait</button></p>
   )
 }
 
@@ -182,7 +187,7 @@ function Try() {
               <fieldset><legend>Your language</legend>{choices(LANGUAGES, language, setLanguage)}</fieldset>
               <details><summary>The delivery failed because: <b>{REASONS[reason].toLowerCase()}</b></summary><fieldset aria-label="What went wrong">{choices(REASONS, reason, setReason)}</fieldset></details>
               <label className="switch"><input type="checkbox" role="switch" checked={breakIt} onChange={e => setBreakIt(e.target.checked)} /><span><b>Break the courier system</b>It saves the booking, but its answer gets lost. Twice.</span></label>
-              <button className="main" onClick={start} disabled={busy || id !== null}>{busy || (id && !live.error) ? 'Creating a test order…' : 'Start the chat'}</button>
+              <button className="main" onClick={start} disabled={busy || id !== null} aria-busy={busy}>{busy || (id && !live.error) ? 'Creating a test order…' : <>Start the chat<Icon name="goes" /></>}</button>
               {(error || live.error) && <p className="error" role="alert">{error || live.error}</p>}
               <p className="small">This makes a test order. Please do not type real personal details.</p>
             </div>)}

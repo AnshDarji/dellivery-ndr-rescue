@@ -21,7 +21,8 @@ export function Road() {
       before = scrollY
       const from = (id: string) => document.getElementById(id)!.getBoundingClientRect()
       const start = from('globe').bottom + scrollY - 170
-      setShown(scrollY > start)
+      // At the bottom the truck has arrived, and the footer has a road of its own.
+      setShown(scrollY > start && document.querySelector('footer')!.getBoundingClientRect().top > innerHeight * .75)
       // The last part may be too short to reach the top, so the end of the page counts too.
       const end = document.documentElement.scrollHeight - innerHeight - 2
       const at = [start, ...STOPS.map(([id]) => Math.min(end, from(id).top + scrollY - TOP))]

@@ -127,10 +127,10 @@ export function ChatBox({ live, chat }: { live: ReturnType<typeof useChat>; chat
         </div>)}
       <form onSubmit={e => { e.preventDefault(); void submit(text) }}>
         <input value={text} onChange={e => setText(e.target.value)} placeholder={words.type} aria-label="Your message" maxLength={2000} />
-        <button className="main" disabled={!text.trim() || waiting !== null}>{words.send}</button>
+        <button className="main" disabled={!text.trim() || waiting !== null} aria-busy={waiting !== null}>{words.send}</button>
       </form>
       {/* Small and apart on purpose: one tap ends the chat for good. */}
-      {chat.state !== 'opted_out' && <button className="link stop" onClick={() => submit('STOP')}>{words.stop} (STOP)</button>}
+      {chat.state !== 'opted_out' && <button className="link careful stop" onClick={() => submit('STOP')}>{words.stop} (STOP)</button>}
     </div>
   )
 }

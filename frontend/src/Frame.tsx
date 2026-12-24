@@ -29,7 +29,7 @@ export function Frame({ team = false, scene = true, children }: { team?: boolean
       {scene && <Scene />}
       <Header search={inside === true} over={!scene} door={door} />
       {!team ? children : inside === null ? <p className="empty">{error || 'Opening…'}</p> : inside ? <><PauseNote />{children}</> : <Login done={check} />}
-      <Footer door={inside ? <button className="link" onClick={logOut}>Log out</button> : <a href="/today">Log in</a>} />
+      <Footer inside={inside === true} logOut={logOut} />
     </>
   )
 }
@@ -46,19 +46,31 @@ function Header({ search, over, door }: { search: boolean; over: boolean; door: 
       <nav aria-label="Pages">{link('/today', 'Today')}{link('/cities', 'Cities', '/city/')}{link('/console', 'Orders')}{link('/results', 'Results')}{link('/proof', 'Tests')}</nav>
       {search && <Find />}
       {door}
+      {!search && <a className="button main try-it" href="/#try">Try the chat<Icon name="goes" /></a>}
     </header>
   )
 }
 
-function Footer({ door }: { door: ReactNode }) {
+const SITEMAP: [string, [string, string][]][] = [
+  ['See it', [['How it works', '/#how'], ['Try the chat', '/#try'], ['Tests', '/proof']]],
+  ['For the team', [['Today', '/today'], ['Cities', '/cities'], ['Orders', '/console'], ['Results', '/results']]],
+  ['The project', [['Code on GitHub', CODE], ['How it is built', `${CODE}/blob/main/ARCHITECTURE.md`], ['What broke, and the fix', `${CODE}/blob/main/docs/build-log.md`], ['Ready or not', `${CODE}/blob/main/docs/RELEASE.md`]]],
+]
+
+function Footer({ inside, logOut }: { inside: boolean; logOut: () => void }) {
   const road = useRef<HTMLDivElement>(null)
   useEffect(() => drive(road.current!), [])
   return (
     <footer>
       <div className="lane" ref={road} aria-hidden="true"><svg viewBox="-86 -46 128 48" dangerouslySetInnerHTML={{ __html: van }} /></div>
       <div className="wrap">
-        <a href="/"><Logo /></a><p>Failed delivery, fixed in one chat. A pilot for Dellivery, with test orders.</p>
-        <nav aria-label="More"><a href="/#try">Try the chat</a><a href="/proof">Tests</a><a href={CODE}>Code</a>{door}</nav>
+        <div className="sitemap">
+          <div><a href="/" aria-label="Start page"><Logo /></a><p>We message the customer after a failed delivery, agree on a new day, and book it once.</p>
+            {inside ? <button onClick={logOut}><Icon name="person" />Log out</button> : <a className="button" href="/today"><Icon name="person" />Log in</a>}</div>
+          {SITEMAP.map(([title, links]) => <nav key={title} aria-label={title}><h2>{title}</h2><ul>{links.map(([name, to]) => <li key={name}><a href={to}>{name}</a></li>)}</ul></nav>)}
+        </div>
+        <div className="closing"><span>A pilot for Dellivery. Test orders only, no real customers.</span>
+          <button onClick={() => scrollTo({ top: 0, behavior: stillness() ? 'instant' : 'smooth' })}>Back to top<Icon name="up" /></button></div>
       </div>
     </footer>
   )
@@ -91,10 +103,13 @@ function drive(road: HTMLElement) {
 
 function Login({ done }: { done: () => void }) {
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
+    setBusy(true)
     try { await call('/login', Object.fromEntries(new FormData(e.currentTarget))); done() } catch (problem) { setError(why(problem)) }
+    setBusy(false)
   }
   return (
     <main>
@@ -103,7 +118,7 @@ function Login({ done }: { done: () => void }) {
         <p>Here the team helps customers when the agent is not sure.</p>
         <label>Name<input name="username" autoComplete="username" required autoFocus /></label>
         <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
-        <button className="main">Log in</button>
+        <button className="main" disabled={busy} aria-busy={busy}>{busy ? 'Checking…' : 'Log in'}</button>
         {error && <p className="error" role="alert">{error}</p>}
         <p className="small">Just looking? <a href="/#try">Try the chat</a>, it needs no login. Judges find the login in the <a href={`${CODE}#readme`}>project README</a>.</p>
       </form>

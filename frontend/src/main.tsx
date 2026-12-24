@@ -15,6 +15,7 @@ import { Proof } from './Proof'
 import { Results } from './Results'
 import { watchBoxes } from './motion'
 import './style.css'
+import './controls.css'
 import './motion.css'
 
 const [page, id] = location.pathname.split('/').filter(Boolean)

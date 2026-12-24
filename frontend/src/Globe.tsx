@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { R, SLOT, STOPS, ground, mark, rim, standing, van } from './art'
+import { Icon } from './parts'
 import { stillness, truck } from './truck'
 
 const PICTURE = ground('turning') + STOPS.map(s => standing(s, 0, true)).join('') + rim + `<g transform="translate(720 1)" class="driving">${van}</g>
@@ -109,7 +110,7 @@ export function Globe({ booked }: { booked: string }) {
         dangerouslySetInnerHTML={{ __html: PICTURE }} />
       <div className="passing" aria-hidden="true"><q lang={STOPS[near.stop].lang}>{STOPS[near.stop].says}</q>{near.done && <b><i>✓</i> Booked: {booked}, morning</b>}</div>
       <div className="tour">
-        {visited === null ? <button onClick={() => tourist.current.start()}>▶ Drive across India</button> : <>
+        {visited === null ? <button onClick={() => tourist.current.start()}><Icon name="play" />Drive across India</button> : <>
           <p role="status" style={{ '--part': visited / STOPS.length } as CSSProperties}><b>{visited === STOPS.length ? `All ${visited} cities booked` : `${visited} of ${STOPS.length} cities booked`}</b><span>{visited === STOPS.length ? 'Keep scrolling' : 'Scroll to drive'}</span></p>
           <button onClick={() => tourist.current.skip()}>Skip</button></>}
       </div>

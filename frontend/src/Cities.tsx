@@ -89,7 +89,7 @@ export function Today() {
           <h2>Do these first</h2>
           {list.length ? <ol className="dofirst">{list.slice(0, 4).map(([key, title, detail, href], i) => <li key={key}><div><b>{title}</b><small>{detail}</small></div><a className={`button ${i ? '' : 'main'}`} href={href} aria-label={`Open ${title}`}>Open</a></li>)}</ol>
             : <p className="lead">{paused ? 'New messages wait for you, or for the end of the pause.' : 'The agent is handling every chat.'}</p>}
-          {list.length > 4 && <a className="more-link" href={sample ? '/cities?sample' : '/console'}>See all {list.length}</a>}
+          {list.length > 4 && <a className="more-link" href={sample ? '/cities?sample' : '/console'}>See all {list.length}<Icon name="goes" /></a>}
           {silent > 0 && <p className="small silent">{number(silent)} {silent === 1 ? 'customer' : 'customers'} did not answer our reminder. <a href="/console?view=silent">Phone them when there is time</a></p>}
         </div>
         <div className="kept-side">
@@ -199,7 +199,7 @@ export function CityPage({ name }: { name: string }) {
   return (
     <main className="citypage">
       <div className="cityhead" style={{ background: skyOf(c.pincode) }}>
-        <div className="wrap"><div><a href={`/cities${sample ? '?sample' : ''}`}>‹ All cities</a><h1>{cityName(c.name)}</h1><p>{stateOf(c.pincode) || 'Pincode not known'}</p></div>
+        <div className="wrap"><div><a className="link" href={`/cities${sample ? "?sample" : ""}`}><Icon name="back" />All cities</a><h1>{cityName(c.name)}</h1><p>{stateOf(c.pincode) || 'Pincode not known'}</p></div>
           <p className={bad ? 'bad' : ''}>{slot ? <><strong>{c.slots[slot][0] - c.slots[slot][1]} of {c.slots[slot][0]}</strong>{slot} parcels came{bad ? '' : ', the weakest time'}</> : <><strong><Count>{number(c.orders)}</Count></strong>failed {c.orders === 1 ? 'delivery' : 'deliveries'}</>}</p></div>
         <svg viewBox="-520 -84 1040 98" aria-hidden="true" dangerouslySetInnerHTML={{ __html: skyline(c.pincode, 1080) }} />
       </div>

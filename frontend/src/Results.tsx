@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useState } from 'react'
 import { LANGUAGES, REASONS, callAndKeep, lastTime, rupees, why } from './api'
 import { Count } from './motion'
+import { Tick } from './parts'
 import { SampleNote } from './Cities'
 import { type Overview, sampleWeek } from './cities'
 
@@ -108,7 +109,7 @@ function FridayReport({ n }: { n: Numbers }) {
   return (
     <details className="friday"><summary>The Friday report</summary>
       <pre tabIndex={0}>{text}</pre>
-      <div className="actions"><button className="main" onClick={() => { void navigator.clipboard.writeText(text).then(() => setCopied(true)) }}>{copied ? 'Copied' : 'Copy the report'}</button>
+      <div className="actions"><button className="main" onClick={() => { void navigator.clipboard.writeText(text).then(() => setCopied(true)) }}>{copied && <Tick />}{copied ? 'Copied' : 'Copy the report'}</button>
         <a className="button" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Send on WhatsApp</a></div>
     </details>
   )

@@ -46,10 +46,10 @@ export function PauseNote() {
 export function PauseButton() {
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState('')
-  if (!asking) return <button onClick={() => setAsking(true)}>Pause the agent</button>
+  if (!asking) return <button className="careful" onClick={() => setAsking(true)}><Icon name="pause" />Pause the agent</button>
   return (
     <p className="askpause"><span>{error || 'Stop all messages, calls and bookings?'}</span>
-      <button className="main" onClick={() => setPause(true).catch(e => setError(why(e)))}>Yes, pause</button><button onClick={() => setAsking(false)}>No</button></p>
+      <button className="careful" onClick={() => setPause(true).catch(e => setError(why(e)))}>Yes, pause</button><button onClick={() => setAsking(false)}>No</button></p>
   )
 }
 
@@ -209,7 +209,7 @@ function Case({ id, close, changed }: { id: string; close: () => void; changed: 
             {!stopped && !human && <button className={(needsYou(data) || silent(data)) && !canChange ? 'main' : ''} onClick={takeOver}><Icon name="send" />Reply to the customer</button>}
             {(needsYou(data) || silent(data)) && <button className={data.state === 'done' && !human ? 'main' : ''} onClick={async () => { if (await act('finish')) close() }}><Icon name="once" />Mark as finished</button>}
             {data.state === 'handed_off' && ['no_reply', 'book_delivery'].includes(data.desk_reason ?? '') && !data.called && !human && <button onClick={() => act('call')}><Icon name="phone" />Let the agent call</button>}
-            {human && !stopped && <button onClick={() => act('handback')}>Hand back to the agent</button>}
+            {human && !stopped && <button onClick={() => act('handback')}><Icon name="back" />Hand back to the agent</button>}
           </div>
         </>}
       {error && <p className="error" role="alert">{error}</p>}
@@ -352,7 +352,7 @@ function Summary({ data, tms }: { data: Detail; tms: Tms | null }) {
     <>
       <p className="small"><b>Rules of {data.brand}:</b> {brandRules(data.rules)}</p>
       <pre tabIndex={0}>{note}</pre>
-      <button onClick={() => { void navigator.clipboard.writeText(note).then(() => setCopied(true)) }}>{copied ? 'Copied' : 'Copy summary'}</button>
+      <button onClick={() => { void navigator.clipboard.writeText(note).then(() => setCopied(true)) }}>{copied && <Tick />}{copied ? 'Copied' : 'Copy summary'}</button>
     </>
   )
 }

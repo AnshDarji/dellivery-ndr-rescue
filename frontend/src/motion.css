@@ -19,11 +19,7 @@ main, .landing { view-transition-name: page; } .landing main { view-transition-n
 @keyframes leave { to { opacity: 0; } }
 @keyframes arrive { from { opacity: 0; transform: translateY(18px); } }
 
-/* Buttons and pictures answer the hand. */
-button, .button { transition: background-color .15s, transform .15s var(--land), box-shadow .15s; }
-.moves :is(button, .button):active { transform: scale(.97); }
-.moves .main:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 10px 18px -12px #0b1f4b; }
-.moves .main:not(:disabled):active { transform: scale(.97); box-shadow: none; }
+/* Pictures answer the hand, too. Buttons are in controls.css. */
 .town svg { transition: transform .35s var(--land); }
 .moves :is(.lines a, .queue button, .queue > span, .found a):hover .town svg { transform: scale(1.14); }
 .moves .squares a { transition: transform .15s; }
