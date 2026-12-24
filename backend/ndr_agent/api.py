@@ -310,7 +310,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             db.NdrRow, (db.NdrRow.tenant_id == db.ConversationRow.tenant_id) & (db.NdrRow.ndr_id == db.ConversationRow.ndr_id))
         if state == "tests":
             query = query.where(db.ConversationRow.channel == "eval")
-        elif not search:  # chats through the judges' hooks have their own list, but a search finds them
+        elif state or not search:  # chats through the judges' hooks have their own list, but a search through everything finds them
             query = query.where(db.ConversationRow.channel != "eval")
         if state in ("desk", "silent"):
             query = query.where(NEEDS_TEAM if state == "desk" else SILENT)
@@ -329,29 +329,32 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         order = SORTS[sort or ("urgent" if state in ("desk", "silent") else "newest")]
         with service.session() as s:
             rows = s.execute(orders(state, pick, db.ConversationRow, db.NdrRow, search=search).order_by(*order, db.ConversationRow.updated_at.desc()).limit(300)).all()
-        return [_summary(c, n, service.now()) for c, n in rows]
+            newest = select(func.max(db.MessageRow.id)).where(db.MessageRow.sender == "customer", db.MessageRow.conversation_id.in_([c.id for c, _ in rows])).group_by(db.MessageRow.conversation_id)
+            said = {m.conversation_id: m.text for m in s.scalars(select(db.MessageRow).where(db.MessageRow.id.in_(newest)))}
+        return [{**_summary(c, n, service.now()), "said": said.get(c.id, "")[:160]} for c, n in rows]
 
     @app.get("/api/choices", dependencies=[Depends(desk)])
-    def filter_choices(pick: Pick, state: str = ""):
+    def filter_choices(pick: Pick, state: str = "", search: str = ""):
         """Every choice of the filter with the number of orders it would show, next to what is picked in the other groups."""
         with service.session() as s:
-            found = {group: {value: n for value, n in s.execute(orders(state, pick, column, func.count(), leave_out=group)
+            found = {group: {value: n for value, n in s.execute(orders(state, pick, column, func.count(), search=search, leave_out=group)
                                                                .group_by(column).order_by(func.count().desc(), column))} for group, column in GROUPS.items()}
-            total = s.scalar(orders(state, pick, func.count()))
+            total = s.scalar(orders(state, pick, func.count(), search=search))
         return {"total": total, **found, "city": {name.title() or metrics.NO_CITY: n for name, n in found["city"].items()}}
 
     @app.get("/api/counts", dependencies=[Depends(desk)])
     def counts():
         """How many chats each console view holds, and the order value waiting for the desk."""
         with service.session() as s:
-            rows = s.execute(select(db.ConversationRow.state, NEEDS_TEAM, SILENT, db.NdrRow.cod_amount).join(
+            rows = s.execute(select(db.ConversationRow.state, NEEDS_TEAM, SILENT, db.NdrRow.cod_amount, db.NdrRow.attempted_at).join(
                 db.NdrRow, (db.NdrRow.tenant_id == db.ConversationRow.tenant_id) & (db.NdrRow.ndr_id == db.ConversationRow.ndr_id))
                 .where(db.ConversationRow.channel != "eval")).all()
             tests = s.scalar(select(func.count()).select_from(db.ConversationRow).where(db.ConversationRow.channel == "eval"))
-        waiting = [amount for _, needs_team, _, amount in rows if needs_team]
-        others = [state for state, needs_team, _, _ in rows if not needs_team]
-        return {"desk": len(waiting), "silent": sum(silent for _, _, silent, _ in rows), "active": others.count("active"), "done": others.count("done"),
-                "tests": tests, "rupees_waiting": sum(waiting)}
+        waiting = [(amount, at) for _, needs_team, _, amount, at in rows if needs_team]
+        others = [state for state, needs_team, *_ in rows if not needs_team]
+        late = [at for _, at in waiting if service.now() - at > GOAL_TO_RESOLVE]
+        return {"desk": len(waiting), "silent": sum(silent for _, _, silent, *_ in rows), "active": others.count("active"), "done": others.count("done"),
+                "tests": tests, "rupees_waiting": sum(amount for amount, _ in waiting), "late": len(late), "oldest": min((at for _, at in waiting), default=None)}
 
     @app.get("/api/conversations/{conversation_id}", dependencies=[Depends(desk)])
     def conversation(conversation_id: str):
@@ -466,6 +469,7 @@ def _messages(s, conversation_id: str) -> list[dict]:
     return [{"id": m.id, "from": m.sender, "text": m.text, "at": m.at} for m in rows]
 
 
+GOAL_TO_RESOLVE = dt.timedelta(hours=2)  # from the failed delivery; the client's own goal
 RINGS_FOR = dt.timedelta(minutes=30)  # a web page can only ring while it is open, so give it time
 
 

@@ -91,12 +91,27 @@ export function orders(view: string, counts: Record<string, number>, shown: numb
   if (view === '') return shown === null ? 'Counting…' : `${count(shown, 'order')} with a chat. ${shown > 300 ? 'You see the first 300. ' : ''}${ON_TOP[sort]}`
   if (n === undefined) return 'Counting…'
   switch (view) {
-    case 'desk': return n ? `${count(n, 'order needs', 'orders need')} you${counts.rupees_waiting ? `, worth ${rupees(counts.rupees_waiting)}` : ''}. ${ON_TOP[sort]}` : 'Nobody is waiting for you. The agent is handling every chat.'
+    case 'desk': return n ? `${count(n, 'order needs', 'orders need')} you${counts.rupees_waiting ? `, worth ${rupees(counts.rupees_waiting)}` : ''}. ${counts.late ? `${number(counts.late)} ${counts.late === 1 ? 'is' : 'are'} over the 2-hour goal.` : 'All are within the 2-hour goal.'}` : 'Nobody is waiting for you. The agent is handling every chat.'
     case 'silent': return n ? `${count(n, 'customer')} did not answer our message and one reminder. Phone them when there is time.` : 'Everybody has answered so far.'
     case 'active': return n ? `The agent is talking to ${count(n, 'customer')}. You do not have to do anything.` : 'No chat is open right now.'
     case 'done': return `${count(n, 'order is', 'orders are')} finished. Nothing is left to do.`
     default: return `${count(n, 'chat')} from tests. They are not your work.`
   }
+}
+
+/** "25 min left", "1 h 5 min left", "21 h over" */
+export function untilGoal(minutes: number): string {
+  const m = Math.abs(minutes), long = m >= 2880 ? `${Math.floor(m / 1440)} days` : m >= 600 ? `${Math.floor(m / 60)} h` : m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`
+  return `${long} ${minutes < 0 ? 'over' : 'left'}`
+}
+/** The four numbers above the orders: name, number, what it means, and whether it is bad news. */
+export function keyNumbers(counts: Record<string, number | string | null> | null, n: Numbers | null, now: number): [string, string, string, boolean][] {
+  const c = (key: string) => Number(counts?.[key] ?? 0), oldest = counts?.oldest ? Math.round((now - Date.parse(String(counts.oldest))) / 60000) : 0, all = c('desk') + c('silent') + c('active') + c('done')
+  if (!counts) return ['Need you', 'Over the 2-hour goal', 'Value waiting', 'Usual time to fix'].map(name => [name, '…', ' ', false])
+  return [['Need you', number(c('desk')), `Of ${count(all, 'order')}`, false],
+    ['Over the 2-hour goal', number(c('late')), c('desk') ? `The oldest failed ${untilGoal(oldest).replace(' left', '')} ago` : 'Nobody is waiting', c('late') > 0],
+    ['Value waiting', rupees(c('rupees_waiting')), 'Cash on delivery', false],
+    ['Usual time to fix', minutes(n?.minutes_to_resolve_median ?? null), 'Goal: under 2 hours', (n?.minutes_to_resolve_median ?? 0) >= GOAL_MINUTES]]
 }
 
 /** Results: the whole page. */

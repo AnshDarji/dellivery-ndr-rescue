@@ -21,7 +21,7 @@ main, .landing { view-transition-name: page; } .landing main { view-transition-n
 
 /* Pictures answer the hand, too. Buttons are in controls.css. */
 .town svg { transition: transform .35s var(--land); }
-.moves :is(.lines a, .queue button, .queue > span, .found a):hover .town svg { transform: scale(1.14); }
+.moves :is(.lines a, .orders tr, .queue > span, .found a):hover .town svg { transform: scale(1.14); }
 .moves .squares a { transition: transform .15s; }
 .moves .squares a:hover { transform: scale(1.35); }
 .moves .river path { transition: opacity .2s; }
@@ -34,9 +34,9 @@ main, .landing { view-transition-name: page; } .landing main { view-transition-n
 @keyframes paint { from { text-decoration-color: transparent; } }
 .moves main:not(.chatpage) > .box, .moves .chatpage > .box, .moves .citypage .box { animation: arrive .5s var(--land) .08s both; }
 .moves main > .box ~ .box, .moves .chatpage > .box + .box { animation-delay: .16s; }
-.moves :is(.dofirst li, .lines li, .queue li) { animation: arrive .4s var(--land) both; }
-.moves :is(.dofirst, .lines, .queue) li:nth-child(2) { animation-delay: .05s; } .moves :is(.dofirst, .lines, .queue) li:nth-child(3) { animation-delay: .1s; }
-.moves :is(.dofirst, .lines, .queue) li:nth-child(4) { animation-delay: .15s; } .moves :is(.dofirst, .lines, .queue) li:nth-child(n+5) { animation-delay: .2s; }
+.moves :is(.dofirst li, .lines li, .orders tbody tr) { animation: arrive .4s var(--land) both; }
+.moves :is(.dofirst li, .lines li, .orders tbody tr):nth-child(2) { animation-delay: .05s; } .moves :is(.dofirst li, .lines li, .orders tbody tr):nth-child(3) { animation-delay: .1s; }
+.moves :is(.dofirst li, .lines li, .orders tbody tr):nth-child(4) { animation-delay: .15s; } .moves :is(.dofirst li, .lines li, .orders tbody tr):nth-child(n+5) { animation-delay: .2s; }
 .moves details[open] > :not(summary), .moves .found, .moves .askpause, .moves .samplenote { animation: arrive .25s var(--land); }
 .moves .signin.refused { animation: no .3s; }
 @keyframes no { 25% { transform: translateX(-7px); } 60% { transform: translateX(5px); } }

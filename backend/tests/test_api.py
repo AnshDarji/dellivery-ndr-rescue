@@ -84,7 +84,7 @@ def test_conversation_view_explains_each_step_without_personal_data(desk):
     assert [e["event"] for e in desk.get(f"/api/conversations/{chat}/tms").json()["timeline"]] == ["DELIVERY_FAILED", "REATTEMPT_SCHEDULED"]
     public = desk.get(f"/api/chat/{chat}").json()
     assert (public["outcome"], public["slot"]) == ("reattempt", "morning") and len(public["steps"]) == len(kinds)
-    assert desk.get("/api/counts").json() == {"desk": 0, "silent": 0, "active": 0, "done": 1, "tests": 0, "rupees_waiting": 0}
+    assert desk.get("/api/counts").json() == {"desk": 0, "silent": 0, "active": 0, "done": 1, "tests": 0, "rupees_waiting": 0, "late": 0, "oldest": None}
     numbers = desk.get("/api/metrics").json()
     assert (numbers["contacted"], numbers["rescued"], numbers["double_bookings"]) == (1, 1, 0)
     assert numbers["where"] == {"rescued": 1, "returned": 0, "waiting": 0, "stopped": 0, "desk": 0, "silent": 0, "other": 0}
@@ -375,3 +375,22 @@ def test_filters_can_be_combined_and_every_choice_says_how_many_it_would_show(de
     assert some["total"] == 2 and some["reason"] == {"ADDRESS_ISSUE": 1, "COD_NOT_READY": 1}  # counted with the languages picked
     assert some["language"] == {"hi": 1, "en": 1, "ta": 1}  # its own group still shows what else there is
     assert sum(some["city"].values()) == 2
+
+
+def test_the_list_shows_what_they_wrote_last_and_who_is_over_the_goal(desk, app, three_orders):
+    patna, pune, agra = three_orders
+    desk.post(f"/api/chat/{pune}", json={"text": "kab aaoge " + "x" * 300})
+    rows = {r["id"]: r for r in desk.get("/api/conversations", params={"state": "desk"}).json()}
+    assert rows[patna]["said"] == "HELP" and rows[pune]["said"].startswith("kab aaoge") and len(rows[pune]["said"]) == 160
+    silent = start_demo(desk, "ADDRESS_ISSUE")
+    assert next(r for r in desk.get("/api/conversations").json() if r["id"] == silent)["said"] == ""
+    counts = desk.get("/api/counts").json()
+    assert counts["late"] == 0 and counts["oldest"] and counts["rupees_waiting"] == 6200
+    app.state.service.clock.advance(3 * 3600)
+    assert desk.get("/api/counts").json()["late"] == 3
+
+
+def test_search_stays_inside_the_open_list(desk, three_orders):
+    find = lambda **q: [r["id"] for r in desk.get("/api/conversations", params=q).json()]  # noqa: E731
+    assert find(state="desk", search="patna") == [three_orders[0]] and find(state="done", search="patna") == []
+    assert desk.get("/api/choices", params={"state": "desk", "search": "wakefit"}).json()["total"] == 2

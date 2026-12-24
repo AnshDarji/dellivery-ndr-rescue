@@ -50,16 +50,12 @@ a:not(.button, .lines a, .preview):focus-visible, summary:focus-visible { border
 footer :focus-visible, .landing > .road :focus-visible { outline-color: var(--gold); }
 
 /* A whole row that opens something: it lights up, and an arrow shows that it leads on. */
-.lines a, .queue button { transition: background-color var(--quick), box-shadow var(--quick); }
+.lines a { transition: background-color var(--quick), box-shadow var(--quick); }
 .lines li { border-top: 1px solid var(--line); }
 .lines a { position: relative; border: 0; margin-inline: -12px; padding-inline: 12px 34px; border-radius: 14px; }
 .lines a::after { content: ""; position: absolute; right: 16px; top: 50%; width: 9px; height: 9px; border: solid var(--blue); border-width: 2.5px 2.5px 0 0; transform: translate(-6px, -50%) rotate(45deg); opacity: .35; transition: transform var(--quick), opacity var(--quick); }
-.lines a:hover { background: #eef3ff; } .lines a:active, .queue button:active, .nav nav a:active { background: #dbe6ff; }
+.lines a:hover { background: #eef3ff; } .lines a:active, .nav nav a:active { background: #dbe6ff; }
 .lines a:hover::after { transform: translate(0, -50%) rotate(45deg); opacity: 1; }
-.queue button, .queue button:hover { box-shadow: none; color: var(--ink); font-weight: 400; }
-.queue button:hover { background: #eef3ff; }
-.queue button:active { transform: none; }
-.queue button[aria-pressed="true"] { background: var(--gold-pale); box-shadow: inset 4px 0 0 var(--gold); color: var(--ink); }
 
 /* Opens and closes in place. */
 summary { display: flex; align-items: center; gap: 10px; width: fit-content; padding: 10px 0; list-style: none; color: var(--ink); font-weight: 600; cursor: pointer; }

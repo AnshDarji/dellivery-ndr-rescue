@@ -39,15 +39,23 @@ test('cities: the map, the list and one city', () => {
 
 test('orders: one line for each list, and for a filter', () => {
   const counts = { desk: 5, silent: 42, active: 0, done: 14, tests: 201, rupees_waiting: 2995 }
-  assert.equal(say.orders('desk', counts, 5, false), '5 orders need you, worth ₹2,995. The most urgent is on top.')
+  assert.equal(say.orders('desk', counts, 5, false), '5 orders need you, worth ₹2,995. All are within the 2-hour goal.')
   assert.equal(say.orders('desk', { ...counts, desk: 0 }, 0, false), 'Nobody is waiting for you. The agent is handling every chat.')
   assert.match(say.orders('silent', counts, 42, false), /^42 customers did not answer/)
   assert.equal(say.orders('active', counts, 0, false), 'No chat is open right now.')
   assert.equal(say.orders('desk', counts, 1, true), '1 order matches what you picked. The most urgent is on top.')
-  assert.equal(say.orders('desk', counts, 5, false, 'value'), '5 orders need you, worth ₹2,995. The highest value is on top.')
+  assert.equal(say.orders('desk', counts, 5, false, 'value'), '5 orders need you, worth ₹2,995. All are within the 2-hour goal.')
+  assert.equal(say.orders('desk', { ...counts, late: 2 }, 5, false), '5 orders need you, worth ₹2,995. 2 are over the 2-hour goal.')
   assert.equal(say.orders('', counts, 512, false, 'newest'), '512 orders with a chat. You see the first 300. The newest is on top.')
   assert.equal(say.orders('desk', counts, 0, true), 'No order matches what you picked.')
   assert.equal(say.orders('desk', {}, null, false), 'Counting…')
+})
+
+test('the four numbers above the orders, and the time left', () => {
+  const now = Date.parse('2026-12-24T12:00:00Z'), counts = { desk: 5, silent: 42, active: 3, done: 14, late: 2, rupees_waiting: 1995, oldest: '2026-12-24T09:20:00Z' }
+  assert.deepEqual(say.keyNumbers(counts, numbers, now), [['Need you', '5', 'Of 64 orders', false], ['Over the 2-hour goal', '2', 'The oldest failed 2 h 40 min ago', true], ['Value waiting', '₹1,995', 'Cash on delivery', false], ['Usual time to fix', '< 1 min', 'Goal: under 2 hours', false]])
+  assert.equal(say.keyNumbers({ desk: 0, late: 0, oldest: null }, null, now)[1][2], 'Nobody is waiting')
+  assert.deepEqual([120, 25, 65, -40, -1300, -4000].map(say.untilGoal), ['2 h left', '25 min left', '1 h 5 min left', '40 min over', '21 h over', '2 days over'])
 })
 
 test('results: rescued, the flow, the speed and the goals', () => {
