@@ -140,3 +140,11 @@ def test_a_database_error_never_prints_the_message(tmp_path):
     record = logging.LogRecord("x", logging.ERROR, "f", 1, "boom", (), (ValueError, ValueError("Priya Sharma 98765 43210"), None))
     HideNumbers().filter(record)
     assert "Priya" not in logging.Formatter().format(record)
+
+
+def test_small_things_from_the_audit():
+    import datetime as dt
+
+    from ndr_agent.when import read_when
+    assert parse_address("नया पता: मकान 22, लाजपत नगर, गुरुद्वारे के पास, पिनकोड 110024").line1 == "मकान 22, लाजपत नगर"
+    assert read_when("நாளை பிற்பகல்", dt.date(2026, 12, 21)).slot == "afternoon"

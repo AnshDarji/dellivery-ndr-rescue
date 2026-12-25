@@ -152,6 +152,7 @@ def _parts(text: str) -> Address:
     rest = TALK_AFTER.sub("", rest.rstrip(" .,!।-"))
     while (shorter := OPENING.sub("", TALK_BEFORE.sub("", _LEAD.sub("", rest)))) != rest:  # "House no is missing. Full address: ..."
         rest = shorter
+    rest = rest.lstrip(" :=-")  # "नया पता: मकान 22" leaves its colon behind
     rest = _IT_IS.sub("", re.sub(r"\bopp\. ?", "opposite ", rest, flags=re.I))
     line, landmark_next = [], False
     for part in (p.strip(" .।-!") for p in re.split(SENTENCE, IN_ONE_BREATH.sub(r"\1, \2", rest))):

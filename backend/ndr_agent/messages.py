@@ -133,7 +133,7 @@ _T = {
     "confirm_reattempt": (
         "Should we deliver on {day}, in the {slot}? Reply YES to confirm.",
         "{day} ko {slot} mein deliver karein? Confirm karne ke liye HAAN likhein.",
-        "{day} की {slot} को डिलीवर करें? पक्का करने के लिए हाँ लिखें।",
+        "क्या हम {day} {slot} डिलीवरी कर दें? पक्का करने के लिए हाँ लिखें।",
         "{day} அன்று {slot} டெலிவரி செய்யலாமா? உறுதிப்படுத்த ஆம் என அனுப்புங்கள்."),
     "confirm_reattempt_with": (
         "Should we deliver on {day}, in the {slot}? We will tell the rider: {requests}. Reply YES to confirm.",
@@ -144,12 +144,12 @@ _T = {
         "Done. Your delivery is booked for {day}, in the {slot}.",
         "Ho gaya. Aapki delivery {day} ko {slot} ke liye book hai.",
         "जी, बुक हो गया। आपकी डिलीवरी {day} की {slot} के लिए बुक है।",
-        "சரி, உறுதி செய்யப்பட்டது. உங்கள் டெலிவரி {day}, {slot} நேரத்திற்குப் பதிவாகியுள்ளது."),
+        "சரி, உறுதி செய்யப்பட்டது. உங்கள் டெலிவரி {day} அன்று {slot} பதிவு செய்யப்பட்டுள்ளது."),
     "booked_for": (
         "Your delivery is booked for {day}, in the {slot}.",
         "Aapki delivery {day} ko {slot} ke liye book hai.",
         "आपकी डिलीवरी {day} की {slot} के लिए बुक है।",
-        "உங்கள் டெலிவரி {day}, {slot} நேரத்திற்குப் பதிவாகியுள்ளது."),
+        "உங்கள் டெலிவரி {day} அன்று {slot} பதிவு செய்யப்பட்டுள்ளது."),
     "visit_question": (
         "Your {brand} parcel was planned for {day}, in the {slot}. Did you get it?",
         "Aapka {brand} parcel {day} ko {slot} mein aana tha. Kya aapko mil gaya?",
@@ -189,7 +189,7 @@ _T = {
         "We can't deliver to pincode {pincode}. Please check it and send it again.",
         "Pincode {pincode} par delivery nahi ho sakti. Please check karke dobara bhejiye.",
         "पिनकोड {pincode} पर डिलीवरी नहीं हो सकती। कृपया जाँचकर दोबारा भेजिए।",
-        "பின்கோடு {pincode} க்கு டெலிவரி செய்ய முடியாது. சரிபார்த்து மீண்டும் அனுப்புங்கள்."),
+        "பின்கோடு {pincode}-க்கு டெலிவரி செய்ய முடியாது. சரிபார்த்து மீண்டும் அனுப்புங்கள்."),
     "confirm_address_update": (
         "Is this address correct? {line1}, near {landmark}, {pincode}. Reply YES to confirm.",
         "Kya yeh address sahi hai? {line1}, {landmark} ke paas, {pincode}. Confirm karne ke liye HAAN likhein.",

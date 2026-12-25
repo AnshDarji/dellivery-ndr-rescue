@@ -330,7 +330,7 @@ JUST_BRING_IT = rx(  # a wish without a day
 ANY_TIME = rx(r"any ?time|any ?day|whenever|whatever time|kabhi bhi|kisi bhi (?:din|time|samay)|koi bhi (?:din|time)|jab bhi|कभी भी|किसी भी (?:दिन|समय)|कोई भी (?:दिन|समय)", "eppo ve[nm]a\\w*|eppo venum\\w*|எப்போ வேணா[^ ]*|எப்ப வேணா[^ ]*|எப்போது வேண்டுமானாலும்|எந்த (?:நாளும்|நேரமும்|டைமும்|நாள் வேணா|நேரம் வேணா)|en(?:dh|th)a (?:na+l(?:um| ve)|nera+m(?:um| ve)|time(?:um| ve))")
 
 ABUSE_RX = rx(
-    "idiot|idiots|useless|shameless|besharam|nikamm\\w*|bakwas|ghatiya|stupid|fool|fools|go to hell|worst|shut up|bastard|bastards|fuck|fucking|bullshit|bekaar|bekar|pagal|bewakoof|bewkoof|dimaag mat khao|dimag mat|chutiy\\w*|kamine|saale|harami|kutt[ae]|gandu|madarchod|bhenchod|poda|loosu|naaye|payale"
+    "idiot|idiots|useless|shameless|besharam|nikamm\\w*|bakwas|ghatiya|stupid|fool|fools|go to hell|worst|shut up|bastard|bastards|fuck|fucking|bullshit|bekaar|bekar|pagal|bewakoof|bewkoof|dimaag mat khao|dimag mat|chutiy\\w*|kamine|saale|harami|kutt[ae]|morons?|get lost|gandu|madarchod|bhenchod|poda|loosu|naaye|payale"
     "|बेकार|पागल|बेवकूफ|दिमाग मत|निकम्म[^ ]*|बकवास|घटिया|बेशर्म", "பயனற்ற|முட்டாள்|வேஸ்ட்|நாயே|போடா|லூசு")
 PRICE_RX = rx(
     r"(?:return|give back|give) my money|money back|(?:rupees|rs\.?|₹ ?\d+) (?:off|less|kam)|(?:paise|paisa) wapas|discount|refund|cashback|coupon|offer|less price|reduce the price|(?:new|lower|old|lesser|better|reduced|current) (?:rate|price)|\d+ less|(?:price|daam|rate) (?:thoda |kuch )?kam|(?:thoda|kuch) kam(?= (?:kar|ho|kij|price|rate|daam|paise|me|mein)| *$)|kam (?:ho|hoga|kijiye)|kam karo|kam kar do|free delivery|delivery free|free (?:me|mein) (?:do|dedo|bhej)\w*|\d+ ?% off"
