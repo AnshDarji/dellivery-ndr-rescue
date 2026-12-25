@@ -72,6 +72,7 @@ def test_asking_for_help_still_gets_a_person(play, text):
 
 @pytest.mark.parametrize("text, line", [
     ("Correct one is Flat 1104, Palm Grove Towers, Baner Road, near HDFC Bank, pincode 411045", "Flat 1104, Palm Grove Towers, Baner Road"),
+    ("Courier has my old address. New one: Shop 8, Ganesh Market, Civil Lines, pincode 302006", "Shop 8, Ganesh Market, Civil Lines"),
     ("New one: Shop 8, Ganesh Market, Civil Lines, behind Police Station, pincode 302006", "Shop 8, Ganesh Market, Civil Lines"),
     ("Sahi address ye hai: A-9, Rajendra Nagar, Gol Market ke samne, pincode 800016", "A-9, Rajendra Nagar"),
     ("Ghar ka number reh gaya tha. Makan 73, Gali 6, Laxmi Nagar, Post Office ke paas, 110092", "Makan 73, Gali 6, Laxmi Nagar"),
