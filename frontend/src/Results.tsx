@@ -39,14 +39,14 @@ export function Results() {
         <dl className="figures">
           <div><dt>contacted, {n.contacted_within_30_min} within 30 minutes</dt><dd><Count>{`${number(n.contacted)}`}</Count></dd></div><div><dt>answered</dt><dd><Count>{`${number(n.answered)}`}</Count></dd></div>
           <div><dt>resolved</dt><dd><Count>{`${number(n.resolved)}`}</Count></dd></div><div><dt>rescued, of those who answered</dt><dd><Count>{`${share(n)}%`}</Count></dd></div><div><dt>usual time to resolve, goal 2 hours</dt><dd><Count>{`${minutes(n.minutes_to_resolve_median)}`}</Count></dd></div>
-          <div><dt>booked twice</dt><dd><Count>{`${n.double_bookings}`}</Count></dd></div><div><dt>AI cost per rescue, limit ₹10</dt><dd>{n.rupees_per_rescue === null ? '–' : rupees(n.rupees_per_rescue)}</dd></div>
+          <div><dt>booked twice</dt><dd><Count>{`${n.double_bookings}`}</Count></dd></div><div><dt>AI cost per rescue. With messages and calls about ₹1.21, ₹15 if few answer (limit ₹10)</dt><dd>{n.rupees_per_rescue === null ? '–' : rupees(n.rupees_per_rescue)}</dd></div>
           <div><dt>return cost saved, at most</dt><dd><Count>{`${rupees(n.return_cost_avoided_at_most)}`}</Count></dd></div>
         </dl>
         <FridayReport n={n} />
         <details>
           <summary>By reason and language</summary>
           <div className="groups">{bars('For which reason does it work best?', n.by_reason, REASONS)}{bars('In which language does it work best?', n.by_language, LANGUAGES)}</div>
-          <p className="small">Rescued means the customer agreed to a new delivery, a fixed address or online payment, and did not tell us later that the parcel never came. {n.groups.holdout ?? 0} orders stayed with the team, one in five, so we can compare the two.</p>
+          <p className="small">Rescued means the customer agreed to a new delivery, a fixed address or online payment, and did not tell us later that the parcel never came. {n.groups.holdout ?? 0} orders stayed with the team, one in five of the courier's list, so we can compare the two.</p>
         </details>
       </section>}
       <p className="under">{!sample && <a href="?sample">See it with 312 cities</a>}</p>
@@ -89,7 +89,7 @@ function FridayReport({ n }: { n: Numbers }) {
     `${n.contacted_within_30_min} of ${n.contacted} customers messaged within 30 minutes.`,
     n.minutes_to_resolve_median === null ? '' : `Usual time to fix an order: ${minutes(n.minutes_to_resolve_median)}. Goal: under 2 hours.`,
     `Return cost saved, at most: ${rupees(n.return_cost_avoided_at_most)}.`,
-    n.rupees_per_rescue === null ? '' : `AI cost per rescued order: ${rupees(n.rupees_per_rescue)}. Limit: ₹10.`,
+    n.rupees_per_rescue === null ? '' : `AI cost per rescued order: ${rupees(n.rupees_per_rescue)}. With WhatsApp and phone calls a rescue costs about ₹1.21 (estimate from our 300 samples), or ₹15 if only 35% answer. Limit: ₹10.`,
     `Booked twice: ${n.double_bookings}.`,
     n.visits.came + n.visits.nobody + n.visits.not_received ? `We asked after the delivery: ${n.visits.came} came, ${n.visits.nobody + n.visits.not_received} did not.` : '',
     n.nobody_came ? `${n.nobody_came} ${n.nobody_came === 1 ? 'customer says' : 'customers say'} nobody came. Please ask the courier.` : '',

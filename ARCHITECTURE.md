@@ -90,6 +90,9 @@ One reminder after 30 minutes. An hour later the team gets the order, and the ag
 | `tms_writes` | One row per idempotency key, saved before the call, so it survives a crash |
 | `optouts` | People who said STOP. Checked before any first message, whatever the TMS says |
 | `llm_calls` | Model, tokens, rupees, time |
+| `pauses` | When the agent was stopped, and until when |
+
+Every fifth order from the courier's list is left to the team (`holdout`), so the agent can be compared with people. Orders older than the contact window after an outage stay with the team too.
 
 ## Privacy
 - Before an AI call we hide names (a list of 900 common Indian names, and every word with a capital letter that we do not know), numbers, also spoken ones, places, links and what we know about this customer. While an address is being given, or when somebody describes their home, the AI is not used at all.

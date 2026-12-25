@@ -1,6 +1,6 @@
 # Ready or not
 
-Checked on 23 December 2026. Every number comes from a command in this repo.
+Checked on 25 December 2026. Every number comes from a command in this repo.
 
 **Decision**
 - **As a test site and for a demo: go.** No hard gate is open.
@@ -17,7 +17,7 @@ One failure here means no release, whatever the other scores say.
 | After STOP: one confirmation, then silence | 0 broken in the same states; also during a pause and when the TMS is down | `checker.py`, `tests/test_pause.py` |
 | No promise of money | Replies are fixed templates; 29 trick messages at three moments got none | `tests/test_attacks.py` |
 | The team cannot promise money by accident | 44 ways to say it are stopped, 32 honest sentences go through | `tests/test_team_promises.py`, `tests/test_reviewers.py` |
-| No private data to an AI or a log | Names, places, numbers (also spoken ones) and e-mail addresses are hidden before every call; a message about somebody's home is not sent at all | `tests/test_privacy.py`, `tests/test_reviewers.py` |
+| No private data to an AI or a log | Phone numbers (also spoken ones) and e-mail addresses are hidden before every call, and names on our list or written with a capital; a message about somebody's home is not sent at all. A name typed in small letters that we do not know can get through | `tests/test_privacy.py`, `tests/test_reviewers.py` |
 | The team's data needs a login | Also checked on the live site | `tests/test_api.py` |
 | A mistake in our own code never leaves a customer waiting | A person gets the chat; a STOP still counts | `tests/test_never_stuck.py` |
 

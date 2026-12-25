@@ -2,6 +2,10 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 25 Dec — An audit with customers we had never seen
+
+Two sets of new chats, written before reading our code, got 274 of 305 right. The misses were everyday things: "Yes I'm sure" and "जी बिलकुल" were not a yes, "thanks for your help" ended the chat, "Sahi address ye hai:" went into the street line, and "afternoon instead of morning" booked the morning. None saved anything without a yes. Each now has a test in `backend/tests/test_audit_fixes.py`. The audit also found that handing a chat back dropped the customer's last message, and that a database error could print a message into the log.
+
 ## 24 Dec — What the AI really adds
 We asked the real AI about 218 test messages that had no answer on file. The most honest set, 120 messages nobody had seen: our old code alone read 92, and with the AI 101. On today's code the seven sets together give 1,058 of 1,071, but we know those sets, so that only shows that the causes are fixed.
 

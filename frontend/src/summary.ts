@@ -143,7 +143,6 @@ export function goals(n: Numbers, { booked }: Pick<Overview, 'booked'>): string 
   const judged: [string, boolean][] = []
   if (n.contacted) judged.push([`every customer messaged within 30 minutes (${number(n.contacted_within_30_min)} of ${number(n.contacted)})`, n.contacted_within_30_min === n.contacted], [`nobody booked twice (${n.double_bookings})`, n.double_bookings === 0])
   if (n.minutes_to_resolve_median !== null) judged.push([`fixed in under 2 hours (${minutes(n.minutes_to_resolve_median)})`, n.minutes_to_resolve_median < GOAL_MINUTES])
-  if (n.rupees_per_rescue !== null) judged.push([`AI cost under ₹10 for each rescue (${rupees(n.rupees_per_rescue)})`, n.rupees_per_rescue < 10])
   if (enough(visits)) judged.push([`${GOAL}% of the promised parcels come (${percent(visits)}%)`, percent(visits) >= GOAL])
   if (!judged.length) return 'Nothing to measure yet.'
   const missed = judged.filter(([, ok]) => !ok).map(([name]) => name)

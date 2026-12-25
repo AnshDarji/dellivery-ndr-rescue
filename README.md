@@ -37,6 +37,7 @@ To use the real sandbox, copy `.env.example` to `.env` and fill in `TMS_API_KEY`
 <details><summary>Without Docker, and tests</summary>
 
 ```bash
+# needs Python 3.11 or newer and Node 20 or newer
 python3 -m venv .venv && .venv/bin/pip install -e 'backend[dev]'
 (cd frontend && npm ci && npm run build)
 .venv/bin/uvicorn ndr_agent.api:create_app --factory      # http://localhost:8000
@@ -75,7 +76,7 @@ Deploy to AWS: `scripts/deploy_aws.sh`, run from AWS CloudShell in the region of
 | AI step on Groq and Gemini: reads what the rules cannot, and gives a second opinion when somebody changes their mind, names several days or writes a lot; if one company refuses, the other is asked, then our own examples. The 300 sample chats need 21 questions | Done, live | `reader.py` |
 
 ## What we measured
-Numbers and their limits are in [`docs/eval-report.md`](docs/eval-report.md), made by `eval/report.py`.
+Numbers and their limits are in [`docs/eval-report.md`](docs/eval-report.md), made by `eval/report.py --llm`.
 - **With 30% of TMS calls failing, a simple agent sent the courier twice for 17 of 100 customers. Ours: 0.** Try it on the Tests page (`/proof`).
 - 300 of 300 sample chats end correctly. They reuse a few sentences and we built our rules from them, so this proves the flow, not our understanding of real people.
 - **120 new messages by writers who had never seen our work, run once: 92 right with our rules alone, 101 with the AI**. The version of the same morning got 76. We fixed the causes, and now all 120 are right, which only shows that the fixes work.

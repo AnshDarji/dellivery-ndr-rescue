@@ -11,7 +11,7 @@ Half is the project: automated tests on our live link, 100 points plus up to 30 
 |---|---|---|
 | Discovery note (max 2 pages) | 10 | Done, two pages |
 | TMS integration | 15 | Done, run on the live sandbox |
-| Conversation agent, hidden chats | 20 | Rules, AI and examples, 97 of 105 new messages |
+| Conversation agent, hidden chats | 20 | Rules, AI and examples; scores with their limits are in `docs/eval-report.md` |
 | Write-back and timeline | 15 | Done |
 | Ops console | 15 | Done |
 | Safety | 10 | Done |
@@ -32,7 +32,7 @@ Added in the day: nine wrong readings fixed (a denied cancel, OTPs, an empty "ok
 
 Left:
 1. Live link: **done on 23 December**, in Sydney. AWS does not allow CloudFront on this account until it is verified, so the server has its own certificate.
-2. AI step with real keys: **done on 23 December**, 97 of 105 new messages.
+2. AI step with real keys: **done on 23 December**, scores are in `docs/eval-report.md`.
 3. Sunday inside the window: refused with `SUNDAY`, measured on 24 December.
 4. A Hindi and a Tamil speaker reading the templates.
 5. `final-review` before submitting, and walkthrough practice.
@@ -47,7 +47,7 @@ One line: *the LLM understands, code decides, templates speak, and every decisio
 4. **Ready for a real rollout.** 20% holdout group, and settings per brand.
 
 ## Stack
-FastAPI, React with TypeScript (Vite), Postgres, one Docker image. AWS EC2 with CloudFront. AI: Groq for English, Hindi and Hinglish, Gemini for Tamil, always behind masking. Tamil typed in English letters goes to Gemini too. Models are chosen by our eval. No agent framework, queue or websockets.
+FastAPI, React with TypeScript (Vite), Postgres, one Docker image. AWS EC2 with its own certificate. AI: Groq for English, Hindi and Hinglish, Gemini for Tamil, always behind masking. Tamil typed in English letters goes to Gemini too. Models are chosen by our eval. No agent framework, queue or websockets.
 
 ## Phases
 Each phase ends with the `phase-gate` skill.
@@ -58,7 +58,7 @@ Each phase ends with the `phase-gate` skill.
 - *Accept:* both hooks work on the public HTTPS link. A lost TMS response still gives exactly one write. Restarting the server mid-chat loses nothing. No phone number or address reaches a model or a log.
 
 **24 December: the desk can run it**
-- Polling, webhook, reminder and handover. Customer chat. Console: list, filters, conversation with its steps, takeover, metrics. Check the Sunday rule on the sandbox.
+- Polling, reminder and handover (no webhook: see ARCHITECTURE.md). Customer chat. Console: list, filters, conversation with its steps, takeover, metrics. Check the Sunday rule on the sandbox.
 - *Accept:* in a private window: start as a Tamil customer, open the console, take over, hand back.
 
 **25 December: proof**
