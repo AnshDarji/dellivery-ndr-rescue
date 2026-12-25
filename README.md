@@ -33,7 +33,7 @@ Each chat is the live agent on a new test order. Bonus items are marked with ★
 5. **Break a promise.** Book again with "tomorrow morning, call me before coming", then press "Jump ahead" and answer "Nobody came". Press "See it as the team": both sides are next to each other, and the rider's note holds the request.
 6. **See why.** "See every decision" shows what it understood and which rule decided.
 7. **Break the rule yourself.** On an order, press "Reply to the customer" (that also takes the chat over) and offer 10% off. It is not sent, and you get a sentence you may send, in the customer's language.
-8. **Be the desk.** "Today" has the most urgent order on top. "Results" has the Friday report. On an order, "Summary" shows the rules of its brand, for example that Lenskart Lite has phone calls switched off. "See it with 312 cities" shows the same pages with invented numbers.
+8. **Be the desk.** "Today" has the most urgent order on top: the broken promise from step 5. "Results" has the Friday report. On an order, "Summary" shows the rules of its brand, for example that Lenskart Lite has phone calls switched off. "See it with 312 cities" shows the same pages with invented numbers.
 
 ## Run it in one command
 ```bash
