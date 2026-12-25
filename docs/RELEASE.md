@@ -38,6 +38,7 @@ One failure here means no release, whatever the other scores say.
 |---|---|---|
 | About one in seven new messages was read wrongly on the first try, also with the AI | Medium | Nothing is saved: every booking and return needs a yes to a question that names it. The worst two were wishes for silence that we did not hear; both are heard now |
 | Many customers on one courier key wait | Medium | The courier allows 30 calls a minute. 18 customers at once on the live site: no errors, half answered within 1.3 seconds, the slowest after 59 |
+| Somebody books in the courier's own system just before the customer says yes | Low | We look once before we book, and then a person decides. In a busy minute we skip this look so that nobody waits, and our booking replaces theirs. It cannot happen through our own pages |
 | The free AI plans allow 100 (Groq) and 500 (Gemini) questions a day | Medium | The other company is asked, then our own examples. 300 sample chats need 21 questions. A paid key costs about 3 paise per question |
 | One server, no copy of the database | High for real use | If it stops, the site is down until it is back |
 | An update restarts the server | Low | The site is away for a minute or two |
