@@ -17,7 +17,7 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Request, Res
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 from sqlalchemy import and_, case, func, or_, select
 
 from . import db, lab, metrics
@@ -72,7 +72,8 @@ class StartEval(BaseModel):
 
 
 class Text(BaseModel):
-    text: Annotated[str, AfterValidator(lambda text: text.replace("\0", ""))] = Field(max_length=2000)  # Postgres refuses a zero byte
+    # Postgres refuses a zero byte, and half an emoji cannot be saved. The service keeps the first 2,000 characters.
+    text: Annotated[str, BeforeValidator(lambda text: text.replace("\0", "").encode("utf-8", "ignore").decode() if isinstance(text, str) else text)] = Field(max_length=20000)
     client_id: str | None = Field(None, max_length=64)
 
 
@@ -270,7 +271,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
 
     def desk(session: str = Cookie("")) -> None:
         expires, _, given = session.partition(".")
-        if not hmac.compare_digest(given, signature(expires)) or int(expires) < time.time():
+        if not hmac.compare_digest(given.encode(), signature(expires).encode()) or int(expires) < time.time():
             raise HTTPException(401, "Please sign in")
 
     @app.post("/api/login", dependencies=[Depends(Limit(10, 300))])

@@ -72,7 +72,7 @@ PLANTED_BUGS = [
     ("a booking begun before a crash stays unknown to the team", "backend/ndr_agent/service.py", " or self._was_writing(conversation_id)", ""),
     ("an order saved during a pause is never written to", "backend/ndr_agent/service.py", "or not new and self._has_chat(row)", "or not new"),
     ("always replies in English", ENGINE, "c.language = detect_language(text, c.language)", "c.language = 'en'"),
-    ("saves the wrong city", ENGINE, '"city": ndr.city', '"city": "Delhi"'),
+    ("saves the wrong city", ENGINE, '"city": city_for(a.pincode, ndr.city)', '"city": "Delhi"'),
     ("reads a day the customer ruled out as a request", WHEN, "when.refused |= busy", "pass"),
     ("books at the wrong address", ENGINE, 'or c.expecting == "line1" and not c.misses)', ")"),
     ("a spare key is used to get past the daily limit", "backend/ndr_agent/reader.py", 'return response.status_code in (400, 401, 403) and "api key" in response.text.lower()', "return response.status_code >= 400"),

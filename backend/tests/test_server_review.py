@@ -278,9 +278,8 @@ def test_15_an_empty_ok_to_a_question_is_asked_again(service, fake):  # noqa: F8
 def test_16_a_booking_that_became_a_return_since_goes_to_a_person(service, fake):  # noqa: F811
     first, second, third = begin(service), begin(service), begin(service)
     for cid, wish in ((first, "tomorrow morning"), (second, "I want to return it"), (third, "tomorrow morning")):
-        service.receive(cid, wish)
-        reply = service.receive(cid, "yes")[-1]
-    assert row(service, third).desk_reason == "already_done_differently" and "booked for" not in reply
+        replies = service.receive(cid, wish) + service.receive(cid, "yes")  # the third is told at once, and then we are silent
+    assert row(service, third).desk_reason == "already_done_differently" and not any("booked for" in reply for reply in replies)
     assert fake.events("AWB9") == ["REATTEMPT_SCHEDULED", "RTO_CONFIRMED"]
 
 

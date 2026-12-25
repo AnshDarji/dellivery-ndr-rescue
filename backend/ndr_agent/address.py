@@ -112,6 +112,17 @@ SAME = rx(
     rf"|(?:address|pata|rest|everything|everything else|baa?ki|baa?ki sab|baa?ki address|house|पता|एड्रेस|बाकी|बाकी सब|முகவரி|மற்ற(?:து|தெல்லாம்)?) (?:is |are |to |hi |तो |ही )*(?:the )?{_FINE}(?! (?:nahi|नहीं|illa|இல்லை))|same address(?! (?:nahi|illa))")
 
 
+# The first three digits of a pincode name the city, for the places we serve most.
+CITY_OF = {"110": "Delhi", "122": "Gurugram", "201": "Noida", "226": "Lucknow", "302": "Jaipur", "400": "Mumbai", "411": "Pune", "500": "Hyderabad",
+           "560": "Bengaluru", "600": "Chennai", "641": "Coimbatore", "800": "Patna"}
+
+
+def city_for(pincode: str, city: str) -> str:
+    """"I moved to Delhi": the new pincode decides the city. When it is in none of these, the order's city stays."""
+    new = CITY_OF.get((pincode or "")[:3])
+    return new if new and new.lower() != " ".join(city.split()).lower() else city
+
+
 def parse_address(text: str) -> Address:
     a = _parts(text)
     if not a.line1 and SAME.search(usual(clean(text))):

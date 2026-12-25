@@ -11,8 +11,8 @@ import datetime as dt
 import re
 from dataclasses import dataclass, field
 
-from .address import HOME, NO_NUMBER, PLACE, QUESTION, TALKING, Address, fix_number, fix_part, only_a_number, only_numbers
-from .messages import LANGUAGES, courier_note, house_line, render
+from .address import HOME, NO_NUMBER, PLACE, QUESTION, TALKING, Address, city_for, fix_number, fix_part, only_a_number, only_numbers
+from .messages import LANGUAGES, courier_note, has_template, house_line, render
 from .spelling import clean, rx, usual
 from .tms import TmsClient, TmsConflict, TmsError, TmsOptedOut, TmsRejected, TmsUnavailable
 from .understand import (ABUSE, ADDRESS, ADDRESS_FINE, ASKS_STATUS, CAME, CHANGED_MIND, HUMAN, ONLINE, OPT_OUT, PREPAID, PRICE, REATTEMPT, RTO, SOON, WHO,
@@ -106,7 +106,7 @@ class Agent:
             return c
         c.expecting = {"ADDRESS_ISSUE": "line1", "FUTURE_DELIVERY_REQUESTED": "day",
                        "COD_NOT_READY": "pay"}.get(ndr.reason_code, "want")
-        self._say(c, f"open_{ndr.reason_code}")
+        self._say(c, f"open_{ndr.reason_code}" if has_template(f"open_{ndr.reason_code}") else "open_CUSTOMER_NOT_REACHABLE")
         return c
 
     def on_message(self, c: Conversation, text: str) -> list[str]:
@@ -548,6 +548,13 @@ class Agent:
             return self._hand_off(c, "not_understood")
         if action not in self.allowed_actions:
             return self._hand_off(c, f"brand_does_not_allow:{action}")
+        stands = self._already_there(c, action)
+        if stands == "stopped":
+            c.state, c.outcome, c.desk_reason = OPTED_OUT, OPT_OUT, None
+            self.opted_out.add(c.ndr.contact or c.ndr.awb)
+            return None
+        if stands == "different":
+            return self._hand_off(c, "already_done_differently", "outcome_unclear")
         c.pending, c.expecting = action, None
         self._ask(c)
 
@@ -567,7 +574,7 @@ class Agent:
             elif action == ADDRESS:
                 a = c.address
                 result = self.tms.update_address(ndr.ndr_id, ndr.awb, {
-                    "line1": a.line1, "landmark": a.landmark_line, "city": ndr.city, "pincode": a.pincode})
+                    "line1": a.line1, "landmark": a.landmark_line, "city": city_for(a.pincode, ndr.city), "pincode": a.pincode})
             elif action == PREPAID:
                 result = self.tms.switch_to_prepaid(ndr.ndr_id, ndr.awb)
             else:
@@ -596,6 +603,27 @@ class Agent:
         if action == ADDRESS:
             c.state, c.address_saved = ACTIVE, True
             self._continue_reattempt(c)
+
+    def _already_there(self, c: Conversation, action: str) -> str:
+        """Before we ask for a yes to a booking or a return, look at the courier's record: the desk or another chat may have acted.
+
+        "different": something else stands there. "stopped": they opted out. "": go on, also when what stands there is what we
+        are about to ask for. If we cannot look, we ask anyway, and the write's own checks still apply.
+        """
+        if action not in (REATTEMPT, RTO):
+            return ""
+        try:
+            shipment = self.tms.shipment(c.ndr.awb)
+        except TmsError:
+            return ""
+        if shipment.get("opted_out"):
+            return "stopped"
+        status, booked = shipment.get("status"), str(shipment.get("next_attempt"))
+        if status == "RTO_CONFIRMED" and action != RTO:
+            return "different"
+        if status == "REATTEMPT_SCHEDULED" and action == REATTEMPT and not (c.day.isoformat() in booked and c.slot in booked):
+            return "different"
+        return ""
 
     def _opt_out(self, c: Conversation) -> None:
         c.state, c.outcome, c.pending = OPTED_OUT, OPT_OUT, None
@@ -641,7 +669,8 @@ class Agent:
             if c.pending == REATTEMPT and c.requests:
                 return self._say(c, "confirm_reattempt_with", day=c.day, slot=c.slot, requests=c.requests)
             self._say(c, f"confirm_{c.pending}", day=c.day, slot=c.slot,
-                      line1=house_line(a.line1, a.kept, c.language), landmark=a.landmark_line, pincode=a.pincode)
+                      line1=house_line(a.line1, a.kept, c.language), landmark=a.landmark_line,
+                      pincode=a.pincode if not a.pincode or city_for(a.pincode, c.ndr.city) == c.ndr.city else f"{city_for(a.pincode, c.ndr.city)} {a.pincode}")
         elif c.expecting == "slot":
             self._say(c, "ask_slot", day=c.day)
         elif c.expecting == "day":

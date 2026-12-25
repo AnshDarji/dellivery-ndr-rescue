@@ -424,7 +424,13 @@ class Service:
         client = self.tms(self.home_tenant).with_log(lambda **w: None)
         client.reserve = POLLING_RESERVE
         client.max_wait, client.MAX_ATTEMPTS = 900, 20  # nobody is waiting; giving up would mean starting over
-        return sum(self.intake(item) for item in client.list_ndrs())
+        contacted = 0
+        for item in client.list_ndrs():
+            try:
+                contacted += self.intake(item)
+            except Exception as e:  # one odd order in the feed must not stop all the others
+                log.error("Order %s from the feed failed: %s", str(item.get("ndr_id"))[:12], type(e).__name__)
+        return contacted
 
     def intake(self, item: dict) -> bool:
         """Store one NDR and message the customer if it is new and recent.

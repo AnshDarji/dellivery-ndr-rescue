@@ -394,3 +394,11 @@ def test_search_stays_inside_the_open_list(desk, three_orders):
     find = lambda **q: [r["id"] for r in desk.get("/api/conversations", params=q).json()]  # noqa: E731
     assert find(state="desk", search="patna") == [three_orders[0]] and find(state="done", search="patna") == []
     assert desk.get("/api/choices", params={"state": "desk", "search": "wakefit"}).json()["total"] == 2
+
+
+def test_odd_input_is_answered_and_not_a_server_error(web):
+    chat = start_demo(web, "CUSTOMER_NOT_REACHABLE")
+    say = lambda body: web.post(f"/api/chat/{chat}", content=body, headers={"Content-Type": "application/json"}).status_code  # noqa: E731
+    assert say(('{"text":"' + "please come " * 400 + '"}').encode()) == 200
+    assert say(b'{"text":"hello \\ud83d"}') == 200
+    assert web.get("/api/conversations", headers={"Cookie": b"session=1.\xe9"}).status_code == 401

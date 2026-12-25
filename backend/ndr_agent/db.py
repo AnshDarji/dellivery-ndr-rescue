@@ -146,7 +146,7 @@ def _add_missing_columns(engine) -> None:
 
 def connect(url: str):
     options = {"connect_args": {"timeout": 30}} if url.startswith("sqlite") else {"pool_pre_ping": True, "pool_size": 20, "max_overflow": 40}
-    engine = create_engine(url, **options)
+    engine = create_engine(url, hide_parameters=True, **options)  # an error must never print what a customer wrote
     Base.metadata.create_all(engine)
     _add_missing_columns(engine)
     return sessionmaker(engine, expire_on_commit=False)

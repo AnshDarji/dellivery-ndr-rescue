@@ -72,6 +72,10 @@ class HideNumbers(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         record.msg = _clean(record.msg)
+        if record.exc_info and record.exc_info[0]:  # an error's own text can quote a customer: keep its kind and where it was
+            kind, _, trace = record.exc_info
+            record.exc_info = (kind, kind("details left out"), trace) if kind in (ValueError, TypeError, KeyError, RuntimeError) else None
+            record.msg = f"{record.msg} [{kind.__name__}]"
         if isinstance(record.args, tuple):
             record.args = tuple(_clean(value) for value in record.args)
         return True

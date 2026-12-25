@@ -431,6 +431,10 @@ def house_line(line1: str | None, kept: str | None, language: str) -> str | None
     return line1.replace(kept, KEPT[language], 1) if line1 and kept else line1
 
 
+def has_template(name: str) -> bool:
+    return name in _T
+
+
 def render(name: str, language: str, tone: str = "warm", today: dt.date | None = None, **values) -> str:
     """`today` adds "(tomorrow)" to a date. Only for questions that are answered now, not for what is read again later."""
     for key, value in values.items():

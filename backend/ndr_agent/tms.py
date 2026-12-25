@@ -106,7 +106,8 @@ class TmsClient:
         self.max_wait = max_wait  # seconds one call may spend waiting; must exceed one rate-limit window
         self._pincodes: dict[str, tuple[bool, float]] = {}  # answers we already have, and when we got them
         self.log = lambda **call: None  # told about every write, see with_log
-        self._http = httpx.Client(base_url=base_url, transport=transport, timeout=15,
+        self._http = httpx.Client(base_url=base_url, transport=transport, timeout=6,  # the sandbox answers in under a quarter second; a hanging call is asked again
+                                  
                                   headers={"Authorization": f"Bearer {api_key}"})
 
     def with_log(self, log) -> "TmsClient":

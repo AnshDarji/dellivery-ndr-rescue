@@ -98,3 +98,44 @@ def test_a_landmark_typed_loosely_is_found(text, landmark):
 def test_lenskart_returns_are_saved_too(play, fake):
     play("I never ordered this", "yes send it back", reason="CUSTOMER_REFUSED", brand="Lenskart Lite")
     assert fake.events("AWB1") == ["RTO_CONFIRMED"]
+
+
+def test_a_move_to_another_city_saves_and_reads_out_the_new_city(play, fake):
+    c = play("I moved to Delhi. House 45, Lajpat Nagar, near Central Market, pincode 110024", reason="ADDRESS_ISSUE")
+    assert "Delhi" in c.messages[-1][1]
+    play("House 45, Lajpat Nagar, near Central Market, pincode 110024", "yes", reason="ADDRESS_ISSUE")
+    assert fake.shipments["AWB1"]["address"]["city"] == "Delhi"
+
+
+def test_a_booking_somebody_else_made_is_never_booked_over(play, fake, tms):
+    def book(status):
+        fake.shipments["AWB1"].update(status=status, next_attempt={"date": "2026-12-23", "slot": "morning"} if status != "RTO_CONFIRMED" else None)
+    for status in ("REATTEMPT_SCHEDULED", "RTO_CONFIRMED"):
+        fake.shipments["AWB1"]["timeline"][1:] = []
+        book(status)
+        c = play("tomorrow evening", "yes")
+        assert fake.events("AWB1") == [] and c.state == "handed_off"
+
+
+def test_somebody_who_opted_out_elsewhere_gets_no_write_and_no_more_messages(play, fake):
+    fake.shipments["AWB1"]["opted_out"] = True
+    c = play("tomorrow evening", "yes")
+    assert fake.events("AWB1") == [] and c.state == "opted_out"
+
+
+def test_a_database_error_never_prints_the_message(tmp_path):
+    import logging
+    from ndr_agent import db
+    from ndr_agent.privacy import HideNumbers
+    session = db.connect(f"sqlite:///{tmp_path}/x.db")
+    with session() as s:
+        s.execute(db.text("drop table messages"))
+        s.commit()
+        try:
+            s.add(db.MessageRow(conversation_id="c", sender="customer", text="I am Priya Sharma", at=db.dt.datetime.now(db.dt.timezone.utc)))
+            s.commit()
+        except Exception as e:
+            assert "Priya" not in str(e)
+    record = logging.LogRecord("x", logging.ERROR, "f", 1, "boom", (), (ValueError, ValueError("Priya Sharma 98765 43210"), None))
+    HideNumbers().filter(record)
+    assert "Priya" not in logging.Formatter().format(record)
