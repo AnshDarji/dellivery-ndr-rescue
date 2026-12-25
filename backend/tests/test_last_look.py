@@ -204,6 +204,19 @@ def test_a_booking_the_team_made_after_our_question_is_kept(service, fake, ask):
     assert fake.events("AWB9") == [] and row(service, cid).desk_reason == "already_done_differently"
 
 
+@pytest.mark.parametrize("calls_this_minute, asked", [(0, ["GET", "POST"]), (20, ["POST"])])
+def test_in_a_busy_minute_nobody_waits_for_the_look_before_a_booking(service, fake, clock, ask, calls_this_minute, asked):  # noqa: F811
+    """The courier allows 30 calls a minute. When half of them are used, we book without the extra look."""
+    cid = ask(["tomorrow evening"], "CUSTOMER_NOT_REACHABLE")
+    for _ in range(calls_this_minute):
+        service.tms(service.home_tenant).limiter.try_acquire()
+    fake.requests.clear()
+    before = clock.monotonic()
+    service.receive(cid, "yes")
+    assert fake.events("AWB9") == ["REATTEMPT_SCHEDULED"] and clock.monotonic() == before
+    assert [method for method, _ in fake.requests] == asked
+
+
 def test_an_old_booking_that_failed_is_no_reason_to_stop(service, fake, ask):  # noqa: F811
     cid = ask([], "CUSTOMER_NOT_REACHABLE")
     fake.shipments["AWB9"].update(status="REATTEMPT_SCHEDULED", next_attempt={"date": "2026-12-19", "slot": "morning"})
