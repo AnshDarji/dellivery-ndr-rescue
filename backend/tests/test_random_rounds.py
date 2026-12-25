@@ -19,7 +19,7 @@ from ndr_agent import db
 from ndr_agent.clock import IST, FakeClock
 from ndr_agent.config import Settings
 from ndr_agent.fake_tms import FakeTms
-from ndr_agent.messages import render
+from ndr_agent.messages import only_dates, render
 from ndr_agent.service import NotAllowed, Service
 from ndr_agent.tms import TmsError
 
@@ -38,6 +38,16 @@ SAYS_BOOKED = {render("done_reattempt", "en", day=FIRST_DAY + dt.timedelta(days=
                for i in range(12) for slot in ("morning", "afternoon", "evening")}
 
 
+def question_about(write: str, order: dict, language: str) -> list[str]:
+    """What our question must have said before this may be written."""
+    if write == "REATTEMPT_SCHEDULED":
+        day = dt.date.fromisoformat(order["next_attempt"]["date"])
+        return [render("confirm_reattempt", language, day=day, slot=order["next_attempt"]["slot"]).split("?")[0]]
+    if write == "ADDRESS_UPDATED":
+        return [order["address"][part] for part in ("line1", "landmark", "pincode")]
+    return [render({"RTO_CONFIRMED": "confirm_rto", "PAYMENT_LINK_SENT": "confirm_prepaid"}[write], language)]
+
+
 class ServerDied(BaseException):
     """Not an Exception, so nothing in our own code can catch it."""
 
@@ -50,7 +60,7 @@ class Round:
         self.courier.add_ndr(ORDER, self.random.choice(REASONS))
         self.settings = Settings(database_url=f"sqlite:///{folder}/{seed}.db", secret_key="x", auto_contact_hours=24)
         self.risk = 0.0  # that our server dies before or after a call, or before it saves
-        self.corrections, self.last_message, self.stopped = 0, 0, False
+        self.corrections, self.last_message, self.last_write, self.stopped = 0, 0, 0, False
         self.story: list[str] = []
         self.start_server()
 
@@ -110,6 +120,19 @@ class Round:
     def new_orders(self): self.service.poll()
 
     # --- what must hold ---
+    def agreed(self, write: str) -> bool:
+        """In one of the chats a yes comes after our question about exactly this, and nobody asked them anything in between."""
+        chat, question = None, ""
+        for m in self.all_of(select(db.MessageRow).order_by(db.MessageRow.conversation_id, db.MessageRow.id)):
+            if m.conversation_id != chat:
+                chat, question = m.conversation_id, ""
+            if m.sender == "ops" or m.sender == "agent" and "?" in m.text:  # our "take your time" asks nothing
+                question = only_dates(m.text)
+            elif m.text.startswith("yes") and any(all(part in question for part in question_about(write, self.courier.shipments[ORDER], language))
+                                                  for language in ("en", "hinglish")):
+                return True
+        return False
+
     def after_each_step(self) -> None:
         order, writes = self.courier.shipments[ORDER], self.courier.events(ORDER)
         new = self.all_of(select(db.MessageRow).where(db.MessageRow.id > self.last_message).order_by(db.MessageRow.id))
@@ -121,6 +144,9 @@ class Round:
             if m.text in SAYS_BOOKED and len({m.conversation_id for m in new}) == 1:
                 assert order["status"] == "REATTEMPT_SCHEDULED" and order["next_attempt"] == SAYS_BOOKED[m.text], "said booked, but it is not"
             assert not self.stopped or m.text == render("opt_out", "en"), "wrote to somebody who had said STOP"
+        for n, write in list(enumerate(writes))[self.last_write:]:  # a second booking is a correction by the team
+            assert write == "CUSTOMER_OPTED_OUT" or write in writes[:n] or self.agreed(write), f"{write} without a yes to our own question about it"
+        self.last_write = len(writes)
         self.stopped = self.stopped or bool(self.all_of(select(db.OptOutRow)))
         assert writes.count("REATTEMPT_SCHEDULED") <= 1 + self.corrections, "booked twice"
         assert "CUSTOMER_OPTED_OUT" not in writes or writes[-1] == "CUSTOMER_OPTED_OUT", "changed the order after a STOP"

@@ -38,6 +38,7 @@ const DESK: Record<string, string> = {
   no_reply: 'No reply after one reminder', customer_asked: 'Asked for a person', not_understood: 'We could not understand them', no_day_fits: 'No free day suits them',
   pincode: 'Pincode did not work twice', change_after_done: 'Wants a change',
   book_delivery: 'A delivery still has to be booked', write_outcome_unknown: 'Courier did not confirm. We keep checking',
+  changed_while_unknown: 'Changed their mind. We check the courier',
   already_done_differently: 'Courier has a different booking', opt_out_not_saved: 'STOP not saved with the courier yet',
   no_payment_link: 'No payment link from the courier', promise_broken: 'The parcel did not come', our_mistake: 'Our agent failed on a message', wish_after_stop: 'No more messages, but still wants the parcel', visit_unclear: 'Unclear if the parcel came',
 }

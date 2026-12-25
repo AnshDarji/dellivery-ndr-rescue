@@ -57,7 +57,7 @@ def test_an_empty_ok_over_somebody_elses_booking_is_a_conflict(tms, fake):
 
 def test_the_customer_is_not_told_booked_after_an_empty_ok(chat, fake):
     c = chat("tomorrow morning")
-    fake.script = ["empty"]
+    fake.script = ["ok", "empty"]
     replies = chat.agent.on_message(c, "yes")
     assert "isn't confirmed" in replies[-1] and "booked" not in " ".join(replies)
     assert (c.state, c.desk_reason) == (HANDED_OFF, "write_outcome_unknown")

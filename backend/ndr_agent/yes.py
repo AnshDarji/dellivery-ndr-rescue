@@ -41,7 +41,9 @@ NOW_FINE = re.compile(r"\b(?:now|ab|abhi) (?=(?:it is |is |ye |yeh |sab |hai )*(
 SAID_ANYWAY = re.compile(r"\b(?:i'?m sure|i am sure|thank(?:s| you)(?: (?:very|so) much)?(?: for (?:your|the) help)?)\b", re.I)
 # "I will be at home" agrees to a visit or a new address. It is never a yes to sending the order back.
 AT_HOME = re.compile(r"(?<!\w)(?:(?:i|he|she|we) will be (?:there|at home|home)|i am (?:available|at home|home)|i want it|don'?t be late|that time is fine|(?:please )?(?:confirm the booking|book the slot)|see you then"
-                     r"|(?:main )?(?:ghar (?:pe |par )?(?:hi )?)?(?:rahunga|rahungi|hu|hoon)|मैं घर पर (?:रहूँगा|रहूँगी)|(?:please )?update(?: it| kar ?do)?|i will pay now|upi se|online karunga)(?!\w)", re.I)
+                     r"|(?:main )?(?:ghar (?:pe |par )?(?:hi )?)?(?:rahunga|rahungi|hu|hoon)|मैं घर पर (?:रहूँगा|रहूँगी)|i will pay now|upi se|online karunga)(?!\w)", re.I)
+# To an address: "yes please update". Not "yes update the pincode", which corrects it.
+UPDATE_IT = re.compile(r"^\S+ (?:please )?update(?: it| kar ?do| karo)?(?: please)?$")
 
 FRIENDLY = re.compile("[\U0001F600-\U0001F601\U0001F603-\U0001F60E\U0001F617-\U0001F61D\U0001F638-\U0001F63D\U0001F642\U0001F64B-\U0001F64C\U0001F64F\u2764\ufe0f\U0001F3FB-\U0001F3FF\U0001F44F]")  # says nothing by itself
 JOKING = re.compile("[\U0001F600-\U0001F64F\U0001F923\U0001F92C\U0001F644]|\\b(?:ha ?){2,}\\b|\\bhe ?he|\\blol\\b|^y(?:eah|a|ea),? right\\W*$|(?<!\\w)(?:ho sak\\w+|हो सक[^ ]+)", re.I)  # laughing, angry, sarcastic: ask again
@@ -58,7 +60,10 @@ def _words(text: str) -> list[str]:
 
 # "aana" is "come" in Hindi, and "but" in Tamil. "Ok send me the pincode" asks for something.
 NOT_THE_ANSWER = re.compile(r"\b(?:seri|aama|sari)\b.*\baana\b|(?:send|give|tell)(?: me)?(?: the| your)? (?:number|pincode|address|landmark)"
-                            r"|(?:number|pincode|address|pata|landmark) (?:do|de do|dedo|bhejo|bhej do|batao|dijiye)\b", re.I)
+                            r"|(?:number|pincode|address|pata|landmark) (?:do|de do|dedo|bhejo|bhej do|batao|dijiye)\b"
+                            r"|(?:will|'ll|let me) confirm\b|\bconfirm (?:kar ?(?:dunga|dungi|unga|ungi|ke)|dunga|dungi)\b", re.I)  # "ok I will confirm tomorrow"
+# "Ok, I will send the correct address": the one on the screen is not it.
+SENDS_ANOTHER = re.compile(r"(?:will|'ll|let me) (?:send|share|give|tell|type|write|update|change|correct)\b|\b(?:dunga|dungi|doonga|doongi|bhejta|bhejti|bhejunga|bhejungi)\b|दूँगा|दूंगा|दूँगी|दूंगी|भेजता|भेजती", re.I)
 
 
 def is_yes(text: str, question: str | None = None) -> bool:
@@ -74,6 +79,8 @@ def is_yes(text: str, question: str | None = None) -> bool:
         text = re.sub(r"\bwapas bhej (?:do|dijiye|dena)\b|\bbhej (?:do|dijiye|dena) wapas\b", " ", text)
     if "?" in text or IS_QUESTION.match(text) or NOT_THE_ANSWER.search(text) or JOKING.search(FRIENDLY.sub(" ", text)):
         return False
+    if question == ADDRESS and (SENDS_ANOTHER.search(text) or begins_with_yes(text) and UPDATE_IT.match(" ".join(_words(text)))):
+        return not SENDS_ANOTHER.search(text)
     if question in DO_IT and DO_IT[question].search(text):
         around = PLAIN if question == RTO else PLAIN | FILLER
         return all(w in YES_WORDS or w in around or w in ALSO[question] for w in _words(DO_IT[question].sub(" ", text)))
@@ -118,4 +125,5 @@ def agrees(text: str, u, question: str, day, slot) -> bool:
     goes_on = question == ADDRESS and u.intent == REATTEMPT and (u.day or u.slot)
     says_yes = begins_with_yes(text) or question == REATTEMPT and any(word in YES_WORDS for word in _words(besides))  # "tomorrow evening is fine"
     return bool(says_yes and (repeats or goes_on) and (not u.no or question == RTO) and not u.address and "?" not in text and not NOT_THE_ANSWER.search(text)
+                and not (question == ADDRESS and SENDS_ANOTHER.search(text))
                 and all(word in harmless for word in _words(besides)) and not JOKING.search(FRIENDLY.sub(" ", text)))

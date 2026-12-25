@@ -19,7 +19,7 @@ test('today: what waits, what it is worth, and quiet when nothing does', () => {
 })
 
 test('promises: a percentage only from 5 answers, and the goal is reached or missed', () => {
-  assert.match(say.promises([city('Pune')]), /^No customer has answered yet/)
+  assert.match(say.promises([city('Pune')]), /^No customer has told us yet/)
   assert.equal(say.promises([city('Pune', { morning: [4, 1] })]), '3 of 4 promised parcels came. We show a percentage from 5 answers.')
   assert.equal(say.promises([patna, pune]), '74% of the promised parcels came. The goal of 70% is reached. The evening is the weakest time, with 55%. 1 of 2 cities missed the goal.')
   assert.equal(say.promises([city('Pune', { morning: [10, 3] })]), '70% of the promised parcels came. The goal of 70% is reached.')

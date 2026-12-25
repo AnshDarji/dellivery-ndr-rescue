@@ -40,7 +40,7 @@ export function today(cities: CityStat[], worth: number, paused = false): string
 /** Cities, and the dial on Today: did the promised parcels come? */
 export function promises(cities: CityStat[]): string {
   const all = total(cities), [asked, missed] = all, bad = cities.filter(misses).length
-  if (!asked) return 'No customer has answered yet, so we cannot say how many parcels came.'
+  if (!asked) return 'No customer has told us yet if the parcel came.'
   if (!enough(all)) return `${asked - missed} of ${count(asked, 'promised parcel')} came. We show a percentage from 5 answers.`
   const p = percent(all), times = SLOTS.map(s => [s, total(cities, s)] as const).filter(([, a]) => a[0] >= 20).sort((a, b) => percent(a[1]) - percent(b[1]))
   const low = times[0], high = times.at(-1)

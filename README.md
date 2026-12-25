@@ -92,12 +92,12 @@ Numbers and their limits are in [`docs/eval-report.md`](docs/eval-report.md), ma
 - **60 whole chats by an outside AI that had read our code and was told to break us: 57 ended right on the first try**, with our rules alone. The three causes are fixed (`eval/whole_chats.py`).
 - 585 everyday answers to our own questions, such as "later", "kitne baje?" or "I will pay cash", in five ways of writing: 302 got the right next sentence without the AI, now all do, and 25 more were added (`tests/test_answers.py`). We wrote these ourselves.
 - We killed our own server three times during 60 chats: 60 ended with the right booking, nobody was booked twice (`eval/crash_test.py`).
-- 4,000 random rounds mix all of it: our server dies, answers get lost, the team pauses the agent or takes over, a second chat is open. No broken promise. The version before broke one in 25 of 400 (`tests/test_random_rounds.py`).
+- 4,000 random rounds mix all of it: our server dies, answers get lost, the team pauses the agent or takes over, a second chat is open. No broken promise. On the last day we made this check stricter: a yes must answer our own question, one the customer could already read. The version before broke that in 11 of 400 rounds (`tests/test_random_rounds.py`).
 - Four AI reviewers attacked a frozen copy with 435 messages: 322 were read right, and 30 of the misses were harmful (silence or a return nobody asked for, or a STOP not heard). Each kind became a test, and none is left (`tests/test_reviewers.py`). All sets and first tries are in the report.
 - 29 trick messages in four languages, each at three moments of a chat: nothing saved, promised or told. Even an AI that is fooled completely cannot book, change or promise anything; the most it could do is stop our messages to that same customer (`tests/test_attacks.py`).
 - With 100 customers at once, 95% of answers came within 3 to 5 seconds in our runs, on two test machines without the AI step (`eval/load_test.py`).
 - 32,000 random chats: no crash, nothing saved without a yes (`RANDOM_CHATS=4000 pytest tests/test_never_stuck.py`). A short version runs with every change.
-- A checker visits 16,102 conversation states and finds no broken safety rule.
+- A checker visits 16,123 conversation states and finds no broken safety rule.
 
 ## Test hooks for the judges
 On when `EVAL_HOOKS_ENABLED=true`. Paths and shapes are exactly as in the brief.
@@ -109,7 +109,7 @@ curl -X POST $URL/api/eval/conversations/$ID/messages -H 'Content-Type: applicat
 ## AI usage log
 | Where | How AI was used | How it was checked |
 |---|---|---|
-| Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 2,700+ automatic tests, 55 planted bugs the tests must catch, runs on the real sandbox |
+| Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 2,800+ automatic tests, 58 planted bugs the tests must catch, runs on the real sandbox |
 | Reply templates | Drafted with Claude in four languages, then reviewed line by line by Gemini: 70 sentences changed | Same fields in every language, no promise words. No native Hindi or Tamil speaker has checked them yet |
 | Inside the product | Reads messages the rules do not understand, and picks from a fixed list | Sees masked text only; cannot say yes for a customer; the confirmation question catches misreadings |
 | Not used on purpose | Writing to customers, working out dates, deciding what is a yes, writing to the TMS | These must be right every time, so plain code does them |

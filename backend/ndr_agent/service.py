@@ -11,6 +11,7 @@ TMS write has a fixed idempotency key: repeating it cannot book twice.
 import base64
 import datetime as dt
 import hashlib
+import itertools
 import json
 import logging
 import secrets
@@ -26,7 +27,7 @@ from sqlalchemy.exc import IntegrityError
 from . import db
 from .clock import SystemClock
 from .config import Settings, brand_rules
-from .engine import ACTIVE, DONE, HANDED_OFF, OPTED_OUT, REMINDER_HOURS, SILENCE, Address, Agent, Conversation, Ndr
+from .engine import ACTIVE, DONE, HANDED_OFF, OPTED_OUT, REMINDER_HOURS, SILENCE, UNKNOWN, Address, Agent, Conversation, Ndr
 from .fake_tms import FakeTms
 from .messages import courier_note, promises_money, render
 from .privacy import fingerprint
@@ -186,7 +187,7 @@ class Service:
             raise NotAllowed("The team has paused the agent. Please try again in a few minutes.")
         conversation_id, trace = secrets.token_hex(16), []
         agent = self._agent(row, self._opted_out(row), conversation_id, trace, channel)
-        c = agent.start(Ndr(row.ndr_id, row.awb, row.reason_code, row.brand, row.city, row.language, row.contact, row.cod_amount))
+        c = agent.start(Ndr(row.ndr_id, row.awb, row.reason_code, row.brand, row.city, row.language, row.contact, row.cod_amount, row.pincode or ""))
         c.answers_get_lost = answers_get_lost
         with self.session() as s:
             now = self.now()
@@ -245,8 +246,9 @@ class Service:
                 message = next(iter(waiting), None)
                 if message is None:
                     break
+                instead = self._read_instead(message) if question else None
                 try:
-                    saved = self._run(conversation_id, lease, lambda agent, c, m=message: agent.on_message(c, m.text), message.id,
+                    saved = self._run(conversation_id, lease, lambda agent, c, m=message, i=instead: agent.on_message(c, m.text, i), message.id,
                                       stop=is_opt_out(message.text, question))
                 except (ArithmeticError, AttributeError, LookupError, TypeError, ValueError, AssertionError) as e:  # a mistake in our own code
                     log.error("Our code failed on a message, a person takes over: %s", type(e).__name__)
@@ -258,9 +260,21 @@ class Service:
         finally:
             self._free(lease)
 
+    def _read_instead(self, message: db.MessageRow) -> str | None:
+        """A yes counts only for a question they could read when they wrote it. None: our open question was the last thing they were asked."""
+        with self.session() as s:
+            ours = s.scalars(select(db.MessageRow).where(db.MessageRow.conversation_id == message.conversation_id, db.MessageRow.sender != "customer")
+                             .order_by(db.MessageRow.id.desc())).all()
+        asked = [m for m in ours if m.sender == "ops" or "?" in m.text]  # newest first. Our "take your time" asks nothing
+        question = next((m for m in asked if m.sender == "agent"), None)
+        read = next((m for m in asked if m.id < message.id), None)
+        if question is None or read is question or read and read.sender == "agent" and (question.text in read.text or read.text in question.text):
+            return None  # the very same question, perhaps sent again with a reminder
+        return "later" if question.id > message.id else "person"
+
     @staticmethod
     def _due_work(agent: Agent, c: Conversation) -> list[str]:
-        return agent.settle(c) if c.settle_tries < MAX_SETTLE_TRIES and c.desk_reason == "write_outcome_unknown" \
+        return agent.settle(c) if c.settle_tries < MAX_SETTLE_TRIES and c.desk_reason in UNKNOWN \
             and c.last_sent_at + dt.timedelta(minutes=1) <= agent.clock.now() else agent.tick(c)
 
     def _take_lease(self, conversation_id: str, wait: bool) -> str | None:
@@ -384,7 +398,7 @@ class Service:
             return max(c.last_sent_at + dt.timedelta(minutes=minutes), self.now() + dt.timedelta(seconds=30))
         if c.desk_reason == "opt_out_not_saved":  # after 2 minutes, then 4, 8, and at most every hour
             return self.now() + dt.timedelta(minutes=min(60, 2 ** c.settle_tries))
-        if c.desk_reason == "write_outcome_unknown" and c.settle_tries < MAX_SETTLE_TRIES:
+        if c.desk_reason in UNKNOWN and c.settle_tries < MAX_SETTLE_TRIES:
             return self.now() + dt.timedelta(minutes=2)
         return Agent(None, self.clock, ask_after=asks_after(channel)).visit_due(c)
 
@@ -502,7 +516,7 @@ class Service:
     def set_mode(self, conversation_id: str, mode: str) -> None:
         def step(row, c, s):
             row.mode = mode
-            if mode == "agent" and c.desk_reason == "write_outcome_unknown":
+            if mode == "agent" and c.desk_reason in UNKNOWN:
                 c.settle_tries = 0  # first find out if the courier saved it, then talk
             elif mode == "agent" and c.state == HANDED_OFF:
                 c.desk_reason, c.misses, c.last_sent_at = None, 0, self.now()
@@ -516,12 +530,13 @@ class Service:
             self._answer_what_is_waiting(conversation_id)
 
     def _answer_what_is_waiting(self, conversation_id: str) -> None:
-        """While a person had the chat, the agent only saved what the customer wrote. Their last words get an answer now."""
+        """While a person had the chat, the agent only saved what the customer wrote. What nobody answered gets an answer now, in order."""
         with self.session() as s:
-            last = s.scalars(select(db.MessageRow).where(db.MessageRow.conversation_id == conversation_id).order_by(db.MessageRow.id.desc()).limit(1)).first()
-            if not last or last.sender != "customer":
-                return
-            last.handled = False
+            newest = s.scalars(select(db.MessageRow).where(db.MessageRow.conversation_id == conversation_id).order_by(db.MessageRow.id.desc()).limit(20))
+            # Do we still have to find out if their wish was saved? Then a "no wait" counts even if a person has answered it.
+            unknown = s.get(db.ConversationRow, conversation_id).desk_reason in UNKNOWN
+            for message in itertools.takewhile(lambda m: m.sender == "customer" or unknown and m.sender == "ops", newest):
+                message.handled = message.sender != "customer"
             s.commit()
         self.work_on(conversation_id)
 
@@ -530,8 +545,13 @@ class Service:
         def step(row, c, s):
             if not (row.mode == "human" or c.state == HANDED_OFF or c.state == DONE and c.desk_reason or c.desk_reason == "wish_after_stop"):
                 raise NotAllowed("The agent is still working on this order.")
-            if row.mode != "human" and c.desk_reason == "write_outcome_unknown" and c.settle_tries < MAX_SETTLE_TRIES:
+            if row.mode != "human" and c.desk_reason in UNKNOWN and c.settle_tries < MAX_SETTLE_TRIES:
                 raise NotAllowed("We are still checking if the courier system saved this. Please wait a few minutes.")
+            if c.desk_reason in UNKNOWN:
+                s.commit()  # gives the connection back while we ask the courier system
+                client = self.tms(row.tenant_id).with_log(lambda **w: self._log_write(row.id, [], **w))
+                if Agent(client, self.clock).was_saved(c):
+                    c.outcome = c.written  # so our record says what the courier system holds
             row.mode = "agent"
             c.visit, c.expecting = c.visit or "closed", None  # they are done with it, so we do not ask either
             if c.state != OPTED_OUT:  # a STOP stays a STOP

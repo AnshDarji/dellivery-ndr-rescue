@@ -41,13 +41,13 @@ _LEAD = re.compile(
     r"|पता गलत है[।.]?|முகவரி தவறு\.?"
     r"|(?:(?:the|my|mera|en|ennoda) )?(?:address|adress|pata|pta|mugavari) (?:is |was )?(?:thapp[ua]|galat|galt|glt|wrong|incorrect|incomplete|adhoora|maari\w*)(?: (?:hai|h|tha|iruk\w*|anna|bro|bhaiya|sir))*(?=\W)[.,:!]?)\s*", re.I)
 # More ways to start: "Correct one is ...", "Sahi address ye hai: ...". These words are talk, not part of the street.
-OPENING = re.compile(r"^\W*(?:(?:correct|new) one(?: is)?|(?:it|this) should be|actually it is|update (?:it )?to|i live at|is address pe bhej\w*|sahi address (?:ye|yeh) hai|(?:(?:naya )?address )?likh (?:lo|lijiye)"
+OPENING = re.compile(r"^\W*(?:(?:correct|new) one(?: is)?|(?:it|this) should be|actually it is|update (?:it )?to|(?:please |pls )?(?:change|update) (?:my |the )?(?:delivery )?address to|i (?:live|stay) (?:at|in)|correct is|is address pe bhej\w*|sahi address (?:ye|yeh) hai|(?:(?:naya )?address )?likh (?:lo|lijiye)"
                      r"|(?:mera )?address badal gaya hai|address change ho gaya hai|ghar ka number (?:reh|rah) gaya tha|address galat likha hai|sahi (?:address|pata)(?: hai)?"
                      r"|(?:मेरा |कृपया )?(?:सही )?पता(?: (?:गलत (?:लिखा है|था|है)|बदल गया है|ठीक कर दीजिए|यह है|है))?|(?:சரியான|புதிய) முகவரி|முகவரி (?:தவறாக உள்ளது|தவறு|தப்பு))(?!\w)\s*[.।:,=-]*\s*", re.I)
 _IT_IS = re.compile(r"^(?:it is|it's|its|which is|that is|that's|the rest is|rest is|yeh hai|address is|my address is|mera address)\s+", re.I)
 NOT_THAT_ONE = re.compile(r"^\s*(?:no(?:[,!]\s*|\s+(?=it))|(?:nahi|nahin|nhi|नहीं|illa|இல்லை)[,.!]?\s+)", re.I)  # "No, 12 Gandhi Street". But "No. 12" is a number
 _LANDMARK = [
-    re.compile(r"^(?:(?:change )?(?:the |my |nearest |nearby )?(?:landmark|लैंडमार्क|லேண்ட்மார்க்)(?: (?:is|hai|should be|will be|change(?:d)?(?: to)?|to|ko))*|near|opposite|opp\.?|behind|beside|next to)[: ]+(.+)$", re.I),
+    re.compile(r"^(?:(?:change )?(?:the |my |nearest |nearby )?(?:landmark(?! (?:residency|towers?|apartments?|heights|society|complex|plaza|enclave|villas?)\b)|लैंडमार्क|லேண்ட்மார்க்)(?: (?:is|hai|should be|will be|change(?:d)?(?: to)?|to|ko))*|near|opposite|opp\.?|behind|beside|next to)[: ]+(.+)$", re.I),
     re.compile(r"^(.+?) (?:ke|k) (?:paas|pass|pas|najdeek|saamne|samne|peeche|bagal)(?: mein| me)?(?: (?:wali|wala|waali|waala) (?:gali|galli|road|building|ghar|makan|jagah))?(?: (?:mera |hamara )?(?:ghar|makan|flat))?(?: hai)?$", re.I),
     re.compile(r"^(.+?) के (?:पास|सामने|पीछे)(?: (?:मेरा )?(?:घर|मकान))?(?: है)?$"),
     re.compile(r"^(.+?) (?:அருகில்|அருகே|எதிரில்|எதிர்ல|பக்கத்தில்|பக்கத்துல|கிட்ட|pakkathula|pakathula|ethirla|edhirla)(?: (?:iruk\w*|veedu|வீடு|இருக்கு?))*$", re.I),
@@ -71,8 +71,9 @@ TALK = rx("i|i'm|i've|my|sorry|think|please|it|you|typed|wrong|oh|actually|hi|he
 TALKING = rx("i|me|we|you|am|will|wait|later|leave|busy|know|idea|hoon|raha|rahi|rahe|batata|batati|bataunga|batao|baad|abhi|ruko|pata|nothing|none|मैं|हूँ|रहा|रही|बाद|अभी|रुको|पता|नहीं", "theriya|naan|apram|தெரிய|நான்|அப்புறம்")
 SENTENCE = r"[,\n]| (?:but|lekin|magar|लेकिन|ஆனா|ஆனால்)(?: |$)|(?<=[^\W\d_]{3})[.!।] +(?=[^\W\d_])"  # not after "No." or "M.G."
 HOUSE_IS = re.compile(r"^(?:the |my |mera |meri )?(?:house|flat|door|plot|makan|makaan|ghar ka) (?:number|no\.?|nambar) (?:is|hai) +(?=\S*\d)", re.I)
-LEFTOVERS = {"the", "my", "and", "is", "aur", "hai", "mera", "और", "है", "மற்றும்", "the area"}
-IN_ONE_BREATH = re.compile(r"([^,\n]*?[^,\n ]) +((?:near|opposite|opp\.?|behind|beside|next to|(?:nearest )?landmark(?: is)?:?) )", re.I)  # "12 rose road near sbi atm"
+LEFTOVERS = {"not", "nahi", "it", "it is", "the", "my", "and", "is", "aur", "hai", "mera", "और", "है", "மற்றும்", "the area"}
+# "12 rose road near sbi atm". Only after a number: "the rider was near my house" is no address.
+IN_ONE_BREATH = re.compile(r"(\d|\d[^\n]*?[^,\n ]) +((?:near|opposite|opp\.?|behind|beside|next to|(?:nearest )?landmark(?! (?:residency|towers?|apartments?|heights|society|complex|plaza|enclave|villas?)\b)(?: is)?:?) )", re.I)
 NO_NUMBER = rx(r"no (?:house|flat|door) (?:number|no)|(?:house|flat|door|ghar ka|makan ka|makaan)? ?(?:number|no|nambar) (?:nahi|nahin|nhi|illa)|(?:don't|dont|do not) have (?:a |any )?(?:house |flat |door )?number"
                 "|नंबर नहीं|नम्बर नहीं", "எண் இல்லை|நம்பர் இல்லை")
 
@@ -102,7 +103,7 @@ def _is_house_number(text: str, m: re.Match, has_pincode: bool) -> bool:
 
 # "pin 400001 sorry, pehle 411001 likh diya tha": a corrected mistake, not the pincode
 OLD_BEFORE = re.compile(r"\b(?:pehle|pahle|earlier|old|purana|galat|wrong|not)(?: \w+){0,2}\W*$|(?:पहले|पुराना|गलत)\W*$", re.I)
-OLD_AFTER = re.compile(r"^\W*(?:(?:was|is|galat|pehle|earlier|wrong|nahi|nhi|गलत|पहले|नहीं|not)(?![\w\u0900-\u097f])(?! correct| right)|likh diya)", re.I)
+OLD_AFTER = re.compile(r"^\W*(?:(?:was|is|galat|pehle|earlier|wrong|nahi|nhi|गलत|पहले|नहीं|not(?!\W*\d{6}))(?![\w\u0900-\u097f])(?! correct| right)|likh diya)", re.I)
 
 
 # "Only the pincode is wrong", "the rest is the same". Not "only the pincode is correct".
@@ -112,15 +113,16 @@ SAME = rx(
     rf"|(?:address|pata|rest|everything|everything else|baa?ki|baa?ki sab|baa?ki address|house|पता|एड्रेस|बाकी|बाकी सब|முகவரி|மற்ற(?:து|தெல்லாம்)?) (?:is |are |to |hi |तो |ही )*(?:the )?{_FINE}(?! (?:nahi|नहीं|illa|இல்லை))|same address(?! (?:nahi|illa))")
 
 
-# The first three digits of a pincode name the city, for the places we serve most.
-CITY_OF = {"110": "Delhi", "122": "Gurugram", "201": "Noida", "226": "Lucknow", "302": "Jaipur", "400": "Mumbai", "411": "Pune", "500": "Hyderabad",
-           "560": "Bengaluru", "600": "Chennai", "641": "Coimbatore", "800": "Patna"}
+# The first digits of a pincode name the city, for the places we serve most and the towns right next to them.
+CITY_OF = {"110": "Delhi", "1220": "Gurugram", "2010": "Ghaziabad", "2013": "Noida", "226": "Lucknow", "302": "Jaipur", "4000": "Mumbai", "4001": "Mumbai",
+           "4006": "Thane", "4007": "Navi Mumbai", "411": "Pune", "500": "Hyderabad", "560": "Bengaluru", "600": "Chennai", "6410": "Coimbatore", "800": "Patna"}
 
 
-def city_for(pincode: str, city: str) -> str:
-    """"I moved to Delhi": the new pincode decides the city. When it is in none of these, the order's city stays."""
-    new = CITY_OF.get((pincode or "")[:3])
-    return new if new and new.lower() != " ".join(city.split()).lower() else city
+def city_for(pincode: str, city: str, old_pincode: str = "") -> str:
+    """"I moved to Delhi": the new pincode decides the city. The order's own city stays when the parcel stays in the same area
+    ("New Delhi", "Secunderabad"), and when we do not know the pincode."""
+    new, old = (CITY_OF.get((pin or "")[:3]) or CITY_OF.get((pin or "")[:4]) for pin in (pincode, old_pincode))
+    return new if new and new != old and new.lower() != " ".join(city.split()).lower() else city
 
 
 def parse_address(text: str) -> Address:
@@ -156,7 +158,7 @@ def _parts(text: str) -> Address:
     rest = _IT_IS.sub("", re.sub(r"\bopp\. ?", "opposite ", rest, flags=re.I))
     line, landmark_next = [], False
     for part in (p.strip(" .।-!") for p in re.split(SENTENCE, IN_ONE_BREATH.sub(r"\1, \2", rest))):
-        part = HOUSE_IS.sub("", _IT_IS.sub("", part))
+        part = HOUSE_IS.sub("", _IT_IS.sub("", OPENING.sub("", part)))
         if part.lower() in LEFTOVERS or is_yes(part) or line and names_a_time(usual(part)) and not (PLACE.search(part) or HOME.search(part)):
             continue  # also "come tomorrow evening" after the street
         if ALL_FINE.search(part):

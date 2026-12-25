@@ -2,6 +2,20 @@
 
 What broke or surprised us, why, and what we changed. Newest first.
 
+## 25 Dec — The last look found the worst one
+Everything was finished, and we looked once more at what had changed that day. A customer had asked for a return, and we had asked "send this order back? Reply YES". Then a person of the team took over and asked "would you like to keep it after all?". The customer said yes, the chat was handed back, and the agent sent the order back.
+
+4,000 random rounds had not seen it, because they never asked *which* question a yes belonged to. Now they do: before every write there must be our own question about exactly that, and nobody else may have asked something in between. The same check then found a second one by itself. Somebody who types "I want to return it" and "yes" quickly, while we are slow, said yes before our question was even there. 11 of 400 rounds broke this rule before the fix, and 0 of 4,000 after it.
+
+Four helpers then attacked the fixes of the same day. What they found is fixed, and each has a test (`tests/test_last_look.py`):
+- "Yes update the pincode" saved the old pincode, "yes don't be late" sent an order back, and "ok I will confirm tomorrow" booked. The first two came from the fixes of that morning.
+- The courier system was down when the customer said yes. They changed their mind, and minutes later we saved the first wish anyway.
+- A new house number in Thane was saved under Mumbai, because the first three digits of the pincode are the same.
+- We looked at the courier's record before every question, so a slow courier made customers wait up to a minute to be asked. Now we look just before the booking, once and quickly.
+- "The rider was near my house" was read as an address, and "did my parcel get lost?" as an insult.
+
+What we take from it: the riskiest code is the code changed last, and a random test finds only what its check asks for.
+
 ## 25 Dec — An audit with customers we had never seen
 
 Two sets of new chats, written before reading our code, got 274 of 305 right. The misses were everyday things: "Yes I'm sure" and "जी बिलकुल" were not a yes, "thanks for your help" ended the chat, "Sahi address ye hai:" went into the street line, and "afternoon instead of morning" booked the morning. None saved anything without a yes. Each now has a test in `backend/tests/test_audit_fixes.py`. The audit also found that handing a chat back dropped the customer's last message, and that a database error could print a message into the log.

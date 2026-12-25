@@ -57,9 +57,9 @@ class FakeTms:
         self.calls.append(now)
 
         fault = "ok"
-        if self.script:
+        if self.script and (req.method == "POST" or not self.script[0].endswith("-applied")):  # only a write can be saved without an answer
             fault = self.script.pop(0)
-        elif self.random.random() < self.error_rate:
+        elif not self.script and self.random.random() < self.error_rate:
             fault = self.random.choice(["500", "500-applied"])
         if fault == "500":
             return _error(500, "INTERNAL")

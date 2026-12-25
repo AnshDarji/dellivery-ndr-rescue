@@ -88,7 +88,7 @@ type Start = '' | 'reply' | 'change'
 function nextStep(r: Row): [string, Start] {
   if (!needsYou(r) || r.state === 'opted_out') return ['Open', '']
   if (['change_after_done', 'promise_broken'].includes(r.desk_reason ?? '')) return ['Change time', 'change']
-  if (['wish_after_stop', 'book_delivery', 'opt_out_not_saved', 'write_outcome_unknown', 'already_done_differently'].includes(r.desk_reason ?? '')) return ['Open', '']
+  if (['wish_after_stop', 'book_delivery', 'opt_out_not_saved', 'write_outcome_unknown', 'changed_while_unknown', 'already_done_differently'].includes(r.desk_reason ?? '')) return ['Open', '']
   return ['Reply', 'reply']
 }
 
@@ -210,6 +210,7 @@ const HELP: Record<string, [string, string]> = {
   no_reply: ['The customer did not reply', 'We sent one message and one reminder. If they answer later, the agent carries on.'],
   book_delivery: ['A delivery still has to be booked', 'The first part is saved. The new delivery is not booked yet.'],
   write_outcome_unknown: ['The courier system did not confirm', 'We do not know yet if it was saved. We keep checking.'],
+  changed_while_unknown: ['They changed their mind before the courier confirmed', 'We send nothing more, and look if their first wish was saved.'],
   already_done_differently: ['The courier system has a different booking', 'Look at the courier record before you reply.'],
   opt_out_not_saved: ['STOP is not saved in the courier system yet', 'We are silent already, and we keep trying to save it.'],
   promise_broken: ['The parcel did not come', 'We asked after the promised time, and the customer says they do not have it.'],

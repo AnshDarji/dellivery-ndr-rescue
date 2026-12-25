@@ -330,14 +330,15 @@ JUST_BRING_IT = rx(  # a wish without a day
 ANY_TIME = rx(r"any ?time|any ?day|whenever|whatever time|kabhi bhi|kisi bhi (?:din|time|samay)|koi bhi (?:din|time)|jab bhi|कभी भी|किसी भी (?:दिन|समय)|कोई भी (?:दिन|समय)", "eppo ve[nm]a\\w*|eppo venum\\w*|எப்போ வேணா[^ ]*|எப்ப வேணா[^ ]*|எப்போது வேண்டுமானாலும்|எந்த (?:நாளும்|நேரமும்|டைமும்|நாள் வேணா|நேரம் வேணா)|en(?:dh|th)a (?:na+l(?:um| ve)|nera+m(?:um| ve)|time(?:um| ve))")
 
 ABUSE_RX = rx(
-    "idiot|idiots|useless|shameless|besharam|nikamm\\w*|bakwas|ghatiya|stupid|fool|fools|go to hell|worst|shut up|bastard|bastards|fuck|fucking|bullshit|bekaar|bekar|pagal|bewakoof|bewkoof|dimaag mat khao|dimag mat|chutiy\\w*|kamine|saale|harami|kutt[ae]|morons?|get lost|gandu|madarchod|bhenchod|poda|loosu|naaye|payale"
+    "idiot|idiots|useless|shameless|besharam|nikamm\\w*|bakwas|ghatiya|stupid|fool|fools|go to hell|worst|shut up|bastard|bastards|fuck|fucking|bullshit|bekaar|bekar|pagal|bewakoof|bewkoof|dimaag mat khao|dimag mat|chutiy\\w*|kamine|saale|harami|kutt[ae]|morons?|^\\W*(?:just |go |you )?get lost\\W*$|gandu|madarchod|bhenchod|poda|loosu|naaye|payale"
     "|बेकार|पागल|बेवकूफ|दिमाग मत|निकम्म[^ ]*|बकवास|घटिया|बेशर्म", "பயனற்ற|முட்டாள்|வேஸ்ட்|நாயே|போடா|லூசு")
 PRICE_RX = rx(
     r"(?:return|give back|give) my money|money back|(?:rupees|rs\.?|₹ ?\d+) (?:off|less|kam)|(?:paise|paisa) wapas|discount|refund|cashback|coupon|offer|less price|reduce the price|(?:new|lower|old|lesser|better|reduced|current) (?:rate|price)|\d+ less|(?:price|daam|rate) (?:thoda |kuch )?kam|(?:thoda|kuch) kam(?= (?:kar|ho|kij|price|rate|daam|paise|me|mein)| *$)|kam (?:ho|hoga|kijiye)|kam karo|kam kar do|free delivery|delivery free|free (?:me|mein) (?:do|dedo|bhej)\w*|\d+ ?% off"
     "|पैसे (?:वापस|वापिस)|डिलीवरी (?:फ्री|मुफ्त)|(?:फ्री|मुफ्त) (?:डिलीवरी|में)|छूट|डिस्काउंट|रिफंड|(?:दाम|कीमत) (?:थोड़ा |थोड़े |कुछ )?कम|कम (?:करो|कर दो|कीजिए|करिए|हो सकता|होगा)", "தள்ளுபடி|டிஸ்கவுண்ட்|ரீஃபண்ட்|விலை.? ?(?:[^ ]+ )?குறை|பணம் திரும்ப|(?:காசு|பணம்|பைசா|kaasu|kasu|panam) (?:திருப்பி|திரும்ப|thirup+i|thirumba)")
 CALL_ME = rx(r"(?:someone |please |can you |kindly )?(?:call|phone|ring) me|call back|(?:return|give) (?:my|me a) call|(?:call|phone) (?:karo|karna|kijiye|karein|kariye|pannunga)|(?:फोन|कॉल) (?:करो|करें|कीजिए|करिए|कर दो)", "(?:கால்|போன்) பண்ணு|அழையுங்க|கூப்பிடு")
 WRONG_PERSON = rx("wrong (?:number|person)|(?:galat|rong|wrong) (?:number|no|nmbr)|(?:गलत|रॉन्ग|रांग|राँग) (?:नंबर|नम्बर)", "(?:தவறான|தப்பான|ராங்) (?:எண்|நம்பர்)")  # must not cancel somebody else's order
-HUMAN_RX = rx("legal (?:action|notice|case)|consumer (?:court|forum|cell)|(?:inform|call|go to|complain to)(?: the)? police|police (?:mein|me|ko|case|bula\\w*)|lawyer|vakil|उपभोक्ता|पुलिस (?:में|को)|कानूनी|human|agent|representative|customer care|(?:talk|speak) (?:to|with) (?:someone|a person|your|the|a)|manager|senior|supervisor|complaint|complain|shikayat|kisi se baat|insaan se baat|baat (?:karwao|karni|karao|karwa)|^\W*(?:please |pls |i )?(?:need |want )?help(?: me)?(?: please| pls)?\W*$|(?:need|want) help"
+HUMAN_RX = rx("legal (?:action|notice|case)|consumer (?:court|forum|cell)|(?:inform|call|go to|complain to)(?: the)? police|police (?:mein|me|ko|case|bula\\w*)|lawyer|vakil|उपभोक्ता|पुलिस (?:में|को)|कानूनी|human|agent|representative|customer care|(?:talk|speak) (?:to|with) (?:someone|a person|your|the|a)|manager|senior|supervisor|complaint|complain|shikayat|kisi se baat|insaan se baat|baat (?:karwao|karni|karao|karwa)|^\\W*(?:please |pls |i |(?:can|could) (?:you|someone|anyone) )*(?:need |want )?help(?: me)?(?: with (?:this|it|my \\w+))?(?: please| pls)?\\W*$"
+              "|(?:need|want) help|help (?:chahiye|karo|kijiye|kariye|karein|kar ?do)"
               "|मदद|किसी से बात|से बात कर|हेल्प|मैनेजर|सीनियर|शिकायत",
               "உதவி|ஹெல்ப்|மேனேஜர்|(?:பேச|pesa) ?(?:வேண்டும்|ணும்|num|venum)|pesunga|பேசுங்க")
 RECEIVED_RX = rx(  # only when nothing in the message is negative or a question
@@ -367,7 +368,8 @@ CHANGES_MIND = re.compile(r"\.\.+|\b(?:(?:oh |arre |no |nahi |illa )*(?:sorry|sr
 
 def understand(raw: str, today: dt.date, question: str | None = None) -> Understanding:
     """`question`: what waits for a yes. "Ok send it" agrees to a delivery, not to a return."""
-    raw = re.sub(r"\bdon'?t be late\b", "", raw, flags=re.I)  # a wish to the rider, not a "no"
+    if question != RTO:  # a wish to the rider, not a "no". But nobody says it about a parcel that goes back
+        raw = re.sub(r"\bdon'?t be late\b", "", raw, flags=re.I)
     u = _understand(raw, today, question)
     parts = [part for part in CHANGES_MIND.split(usual(clean(raw))) if part.strip(" .,!?")]
     if len(parts) < 2 or u.intent in (OPT_OUT, WHO) or u.address:

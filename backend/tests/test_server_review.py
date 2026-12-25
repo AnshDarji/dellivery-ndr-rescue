@@ -28,14 +28,14 @@ MONDAY = dt.date(2026, 12, 21)
 def test_1_a_worker_that_lost_its_turn_stops(service, monkeypatch):  # noqa: F811
     cid, calls, really = begin(service), [], Agent.on_message
 
-    def slow(agent, c, text):  # while we work, our turn runs out and somebody else takes the chat
+    def slow(agent, c, text, instead=None):  # while we work, our turn runs out and somebody else takes the chat
         calls.append(text)
         if len(calls) > 3:
             raise RuntimeError("it goes round and round")
         with service.session() as s:
             s.get(db.ConversationRow, cid).lease = "somebody else"
             s.commit()
-        return really(agent, c, text)
+        return really(agent, c, text, instead)
     monkeypatch.setattr(Agent, "on_message", slow)
     monkeypatch.setattr(Agent, "tick", lambda *a, **k: calls.append("tick") or [])
     service.receive(cid, "tomorrow morning")

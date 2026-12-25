@@ -28,6 +28,7 @@ WINDOW_DAYS = 3  # the TMS accepts today up to today + 3
 SLOT_OVER = {"morning": 12, "afternoon": 17, "evening": 21}
 REMINDER_HOURS = range(9, 20)  # IST
 SILENCE = ("no_reply", "book_delivery")  # handed over only because the customer went silent, so an answer wakes the agent up
+UNKNOWN = ("write_outcome_unknown", "changed_while_unknown")  # we still have to find out if the courier system saved it
 FOUR_DIGITS = re.compile(r"\W*\d{4,5}[a-z]?\W*", re.I)
 NAMES_PIN = re.compile("pin|पिन|பின்", re.I)
 NAMES_A_PART = re.compile(rf"{HOME.pattern}|{PLACE.pattern}", re.I)
@@ -45,6 +46,7 @@ class Ndr:
     preferred_language: str | None = None
     contact: str = ""  # who an opt-out covers: this shipment, or the customer's hashed phone
     cod_amount: float = 0  # something the customer can check when they doubt that we are real
+    pincode: str = ""  # of the order. A new one in another area brings its own city
 
 
 @dataclass
@@ -109,7 +111,10 @@ class Agent:
         self._say(c, f"open_{ndr.reason_code}" if has_template(f"open_{ndr.reason_code}") else "open_CUSTOMER_NOT_REACHABLE")
         return c
 
-    def on_message(self, c: Conversation, text: str) -> list[str]:
+    def on_message(self, c: Conversation, text: str, instead: str | None = None) -> list[str]:
+        """`instead`: our open question was not what they had in front of them when they wrote this, so a yes does not count for it.
+        "person": somebody of the team had written after it. "later": we sent it only after their message.
+        """
         sent_before = len(c.messages) + 1
         c.messages.append(("customer", text))
         if not self._silenced(c):
@@ -129,7 +134,7 @@ class Agent:
             self.trace("understood", by=u.by, intent=u.intent, day=u.day, slot=u.slot, yes=u.yes, no=u.no,
                        gave=[part for part, value in vars(u.address).items() if value],  # which parts, never the text
                        nobody_came=u.nobody_came or None, requests=u.requests or None, language=c.language)
-            self._handle(c, text, u)
+            self._handle(c, text, u, instead)
         return [text for _, text in c.messages[sent_before:]]
 
     def after_our_mistake(self, c: Conversation, text: str) -> list[str]:
@@ -230,12 +235,15 @@ class Agent:
         return c.state == OPTED_OUT
 
     # --- routing ---
-    def _handle(self, c: Conversation, text: str, u: Understanding) -> None:
+    def _handle(self, c: Conversation, text: str, u: Understanding, instead: str | None = None) -> None:
         """In this order: a STOP, an order that is already settled, a fair question, a yes, and then the wish itself."""
         if u.intent == OPT_OUT:
             c.wish_after_stop = u.also_wants
             return self._opt_out(c)
         if c.state == HANDED_OFF:
+            if c.desk_reason == "write_outcome_unknown" and self._takes_it_back(c, u):
+                c.settle_tries = 0
+                return self._hand_off(c, "changed_while_unknown", "outcome_unclear")  # from now on settle() only looks
             if c.desk_reason not in SILENCE:
                 return None
             c.state, c.desk_reason = ACTIVE, "book_delivery" if c.address_saved else None  # only silence got us here
@@ -257,6 +265,8 @@ class Agent:
         if self._requests_change_the_question(c, u, intent):
             c.pending = None
             return self._ask_confirmation(c, REATTEMPT)
+        if c.pending and u.yes and instead:  # "later": our question already stands below their yes and waits for the next one
+            return self._ask_once_more(c) if instead == "person" else None
         if c.pending and u.yes:
             if c.pending == ADDRESS:  # "yes, and come tomorrow evening"
                 c.day, c.slot = u.day or c.day, u.slot or c.slot
@@ -284,6 +294,13 @@ class Agent:
                 return self._miss(c, None, repeat_question=True)
         c.away = c.away or u.away
         return self._act_on(c, text, u, intent)
+
+    @staticmethod
+    def _takes_it_back(c: Conversation, u: Understanding) -> bool:
+        """We do not know yet if their wish was saved, and now they write "no wait, I want it". Then their yes no longer stands."""
+        if u.no or c.written in (ADDRESS, PREPAID) and u.intent == REATTEMPT:  # "and come tomorrow" only adds to a new address
+            return u.no
+        return u.intent in (REATTEMPT, ADDRESS, PREPAID, RTO) and (u.intent != c.written or u.day not in (None, c.day) or u.slot not in (None, c.slot))
 
     def _requests_change_the_question(self, c: Conversation, u: Understanding, intent: str | None) -> bool:
         """"Call me first", "not with the guard": what the rider is told is part of what they say yes to."""
@@ -548,20 +565,13 @@ class Agent:
             return self._hand_off(c, "not_understood")
         if action not in self.allowed_actions:
             return self._hand_off(c, f"brand_does_not_allow:{action}")
-        stands = self._already_there(c, action)
-        if stands == "stopped":
-            c.state, c.outcome, c.desk_reason = OPTED_OUT, OPT_OUT, None
-            self.opted_out.add(c.ndr.contact or c.ndr.awb)
-            return None
-        if stands == "different":
-            return self._hand_off(c, "already_done_differently", "outcome_unclear")
         c.pending, c.expecting = action, None
         self._ask(c)
 
     def _commit(self, c: Conversation) -> None:
         action = c.pending
         too_late = action == REATTEMPT and not self._is_bookable(c.day, c.slot)
-        if too_late and not self.tms.is_booked(c.ndr.ndr_id, c.ndr.awb, c.day.isoformat(), c.slot):
+        if too_late and not self.was_saved(c, action):
             return self._continue_reattempt(c)
         ndr = c.ndr
         c.pending, c.written = None, action
@@ -569,12 +579,14 @@ class Agent:
             if too_late:  # but it stands there already: saved a moment before our server died
                 result = {}
             elif action == REATTEMPT:
+                if self.tms.settled_otherwise(ndr.awb, c.day.isoformat(), c.slot):
+                    raise TmsConflict("ALREADY_DONE_DIFFERENTLY")
                 result = self.tms.reattempt(ndr.ndr_id, ndr.awb, c.day.isoformat(), c.slot,
                                             note=courier_note(c.requests, c.nobody_came))
             elif action == ADDRESS:
                 a = c.address
                 result = self.tms.update_address(ndr.ndr_id, ndr.awb, {
-                    "line1": a.line1, "landmark": a.landmark_line, "city": city_for(a.pincode, ndr.city), "pincode": a.pincode})
+                    "line1": a.line1, "landmark": a.landmark_line, "city": self._city(c), "pincode": a.pincode})
             elif action == PREPAID:
                 result = self.tms.switch_to_prepaid(ndr.ndr_id, ndr.awb)
             else:
@@ -604,26 +616,20 @@ class Agent:
             c.state, c.address_saved = ACTIVE, True
             self._continue_reattempt(c)
 
-    def _already_there(self, c: Conversation, action: str) -> str:
-        """Before we ask for a yes to a booking or a return, look at the courier's record: the desk or another chat may have acted.
+    def _ask_once_more(self, c: Conversation) -> None:
+        """This yes may answer a person of the team, so nothing is written and our question comes again.
 
-        "different": something else stands there. "stopped": they opted out. "": go on, also when what stands there is what we
-        are about to ask for. If we cannot look, we ask anyway, and the write's own checks still apply.
+        A return cannot be undone. There we start over with "do you still want your order?".
         """
-        if action not in (REATTEMPT, RTO):
-            return ""
-        try:
-            shipment = self.tms.shipment(c.ndr.awb)
-        except TmsError:
-            return ""
-        if shipment.get("opted_out"):
-            return "stopped"
-        status, booked = shipment.get("status"), str(shipment.get("next_attempt"))
-        if status == "RTO_CONFIRMED" and action != RTO:
-            return "different"
-        if status == "REATTEMPT_SCHEDULED" and action == REATTEMPT and not (c.day.isoformat() in booked and c.slot in booked):
-            return "different"
-        return ""
+        self._forget_a_past_time(c)
+        action, c.pending = c.pending, None
+        if action in (None, RTO):
+            c.expecting = c.expecting or "want"
+            return self._ask(c)
+        self._ask_confirmation(c, action)
+
+    def _city(self, c: Conversation) -> str:
+        return city_for(c.address.pincode, c.ndr.city, c.ndr.pincode)
 
     def _opt_out(self, c: Conversation) -> None:
         c.state, c.outcome, c.pending = OPTED_OUT, OPT_OUT, None
@@ -645,10 +651,12 @@ class Agent:
     def settle(self, c: Conversation) -> list[str]:
         """Finish a write whose outcome was unknown. Safe to repeat, because the key is the same."""
         action = c.written
-        if self._silenced(c) or c.desk_reason != "write_outcome_unknown":
+        if self._silenced(c) or c.desk_reason not in UNKNOWN:
             return []
+        if c.desk_reason == "changed_while_unknown":
+            return self._after_a_change_of_mind(c)
         if action == REATTEMPT and not self._is_bookable(c.day, c.slot):
-            if self.tms.is_booked(c.ndr.ndr_id, c.ndr.awb, c.day.isoformat(), c.slot):  # it was saved. Its time is over, so we only ask later if it came
+            if self.was_saved(c):  # it was saved. Its time is over, so we only ask later if it came
                 c.state, c.outcome, c.desk_reason = DONE, action, None
             else:
                 c.settle_tries += 1  # too late to send again; after a few rounds a person may close it
@@ -662,15 +670,36 @@ class Agent:
             return []
         return [text for _, text in c.messages[sent:]]
 
+    def _after_a_change_of_mind(self, c: Conversation) -> list[str]:
+        """Their first wish may be saved, but they no longer want it. We send nothing and only look. It is there: the team changes it. It is not: we start over."""
+        saved = self.was_saved(c)
+        if saved is None:
+            c.settle_tries += 1
+        elif saved:
+            c.outcome, c.desk_reason = c.written, "change_after_done"
+        else:
+            c.state, c.desk_reason, c.written, c.day, c.slot, c.misses, c.expecting = ACTIVE, None, None, None, None, 0, "want"
+            self._ask(c)
+            return [c.messages[-1][1]]
+        return []
+
+    def was_saved(self, c: Conversation, action: str | None = None) -> bool | None:
+        """Does the courier system have the booking or the return whose answer never reached us? None: we cannot tell."""
+        action = action or c.written
+        if action not in (REATTEMPT, RTO):
+            return None  # an address or a payment link: a person looks
+        when = (c.day.isoformat(), c.slot) if action == REATTEMPT else ()
+        return self.tms.was_saved(c.ndr.ndr_id, c.ndr.awb, action, *when)
+
     # --- talking ---
     def _ask(self, c: Conversation) -> None:
         if c.pending:
-            a = c.address
+            a, city = c.address, self._city(c)
             if c.pending == REATTEMPT and c.requests:
                 return self._say(c, "confirm_reattempt_with", day=c.day, slot=c.slot, requests=c.requests)
             self._say(c, f"confirm_{c.pending}", day=c.day, slot=c.slot,
                       line1=house_line(a.line1, a.kept, c.language), landmark=a.landmark_line,
-                      pincode=a.pincode if not a.pincode or city_for(a.pincode, c.ndr.city) == c.ndr.city else f"{city_for(a.pincode, c.ndr.city)} {a.pincode}")
+                      pincode=a.pincode if not a.pincode or city == c.ndr.city else f"{city} {a.pincode}")
         elif c.expecting == "slot":
             self._say(c, "ask_slot", day=c.day)
         elif c.expecting == "day":

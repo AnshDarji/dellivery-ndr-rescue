@@ -22,6 +22,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 PINCODE_SECONDS = 3600
+LOOKING_RESERVE = 14  # of our 28 calls a minute. When fewer are free, we write without the extra look
 
 
 class TmsError(Exception):
@@ -106,8 +107,8 @@ class TmsClient:
         self.max_wait = max_wait  # seconds one call may spend waiting; must exceed one rate-limit window
         self._pincodes: dict[str, tuple[bool, float]] = {}  # answers we already have, and when we got them
         self.log = lambda **call: None  # told about every write, see with_log
-        self._http = httpx.Client(base_url=base_url, transport=transport, timeout=6,  # the sandbox answers in under a quarter second; a hanging call is asked again
-                                  
+        # The sandbox answers in under a quarter second, so a call that hangs for 6 is asked again.
+        self._http = httpx.Client(base_url=base_url, transport=transport, timeout=6,
                                   headers={"Authorization": f"Bearer {api_key}"})
 
     def with_log(self, log) -> "TmsClient":
@@ -156,15 +157,31 @@ class TmsClient:
         return self._write(ndr_id, awb, "reattempt", {"date": date, "slot": slot, "note": note}, lambda s: _this_booking(s, date, slot),
                            lambda s: _other_booking(s, date, slot), f"#ops-{correction}" if correction else "")
 
-    def is_booked(self, ndr_id: str, awb: str, date: str, slot: str) -> bool:
-        """For a booking that cannot be sent again because its time is over: was it saved? False when we cannot look."""
+    def was_saved(self, ndr_id: str, awb: str, action: str, date: str = "", slot: str = "") -> bool | None:
+        """For a booking or a return that we must not send again: does the courier system have it? None when we cannot look."""
         try:
-            saved = _this_booking(self.shipment(awb), date, slot)
+            shipment = self.shipment(awb)
+        except TmsError:
+            return None
+        saved = _this_booking(shipment, date, slot) if action == "reattempt" else shipment.get("status") == "RTO_CONFIRMED"
+        if saved:
+            self.log(key=idempotency_key(self.tenant, ndr_id, action), action=action, status="confirmed")
+        return saved
+
+    def settled_otherwise(self, awb: str, date: str, slot: str) -> bool:
+        """Just before a booking: has the team or another chat settled this order since we asked? Only a person may change that.
+
+        One quick try, and only while half of the calls are free, so no customer waits for this look. False when we cannot look.
+        """
+        quick = copy.copy(self)
+        quick.MAX_ATTEMPTS, quick.max_wait, quick.reserve = 1, 0, LOOKING_RESERVE
+        try:
+            now = quick.shipment(awb)
         except TmsError:
             return False
-        if saved:
-            self.log(key=idempotency_key(self.tenant, ndr_id, "reattempt"), action="reattempt", status="confirmed")
-        return saved
+        days = re.findall(r"\d{4}-\d\d-\d\d", str(now.get("next_attempt")))
+        to_come = not days or max(days) >= self.clock.now().date().isoformat()  # an old booking that failed settles nothing
+        return now.get("status") == "RTO_CONFIRMED" or now.get("status") == "REATTEMPT_SCHEDULED" and to_come and not _this_booking(now, date, slot)
 
     def update_address(self, ndr_id: str, awb: str, address: dict) -> dict:
         def applied(s):

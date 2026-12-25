@@ -41,7 +41,8 @@ If the server dies anywhere in between, the restarted one frees the old leases a
 ## Never booking twice
 The TMS gives the same answer to a repeated `Idempotency-Key` and books again for a new one. We measured this before writing the client.
 - **Key = hash of (TMS account, NDR, action).** The date is left out on purpose: even a bug that changes the date cannot create a second booking.
-- **Lost answer:** repeat with the same key, then read the shipment. Still unclear: the customer hears "not confirmed yet", the desk is told, and we keep checking.
+- **Lost answer:** repeat with the same key, then read the shipment. Still unclear: the customer hears "not confirmed yet", the desk is told, and we keep checking. If the customer changes their mind meanwhile, we send nothing more and only look: if the first wish was saved, the team changes it; if not, we start over.
+- **Somebody else was faster:** just before a booking we take one quick look at the courier's record. If the team has booked another time there, nothing is written and a person decides. While the courier is busy we skip this look, so nobody waits for it.
 - **Replayed old answer:** a second chat about the same shipment gets the *first* booking back. We compare it with what was asked and never confirm the wrong date.
 - **Desk correction:** a person can replace a wrong booking on purpose. It gets its own key, needs a reason and is kept on record.
 
@@ -64,6 +65,7 @@ A wrong yes books a delivery nobody wanted, so this is plain code, never the AI.
 - Or "do it" to exactly our question: "bhej do" to a delivery, "cancel it" to a return.
 - Or a yes that repeats exactly what we asked: "Yes, please send it back." Next to it only words from a short list of harmless ones may stand. Any other word, another day, time or address, or a question mark, and we ask again. So a sentence we do not understand can never book: "yes, don't come", "yes, next week".
 - **A return cannot be undone, so there only plain words may stand next to the yes.** After "yes, I will take it" or "yes, the parcel please" we ask again.
+- **A yes counts only for a question they could read when they wrote it** (`_read_instead` in `service.py`). If a person of the team wrote after our question, the yes may be for them, so we ask again; for a return we start over with "do you still want your order?". If they typed "yes" before our question was sent, it waits for the next yes.
 - "Yes, and come tomorrow evening" agrees to an address. The day is what we ask about next.
 
 ## When nobody replies

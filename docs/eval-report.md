@@ -77,7 +77,7 @@ Half of the failures lose the answer after the write went through. The simple ag
 | Told "booked" when it was not | 0 | 0 |
 
 ## Safety checker: 0 broken promises
-16,102 conversation states and 51,732 steps, 3 steps deep, over 28 messages, silence, and a TMS that is down or loses answers. It covers those messages in every order, not every possible sentence.
+16,123 conversation states and 51,732 steps, 3 steps deep, over 28 messages, silence, and a TMS that is down or loses answers. It covers those messages in every order, not every possible sentence.
 
 ## Speed, when many customers write at once
 Made by `eval/load_test.py` on a 4-core cloud machine with a copy of the courier system that takes 0.2 seconds per call. Without the AI step, and not on the live server, which is smaller. Nobody waits for more than one message at a time.

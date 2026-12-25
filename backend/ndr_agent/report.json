@@ -104,14 +104,14 @@
  "reader": "our rules and our own examples, without the AI",
  "checker": {
   "depth": 3,
-  "states": 16102,
+  "states": 16123,
   "steps_tried": 51732,
   "violations": 0
  },
  "crash": {
   "chats": 60,
   "kills": 3,
-  "seconds": 22,
+  "seconds": 65,
   "finished": 60,
   "exactly_right": 60,
   "booked_twice": 0

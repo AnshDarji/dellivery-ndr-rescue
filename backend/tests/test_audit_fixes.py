@@ -47,7 +47,7 @@ def test_an_ordinary_yes_switches_to_online(play, fake, yes):
     assert fake.events("AWB1") == ["PAYMENT_LINK_SENT"]
 
 
-@pytest.mark.parametrize("yes", ["yes update it", "yes please update", "haan update kar do"])
+@pytest.mark.parametrize("yes", ["yes update it", "yes please update", "haan update kar do", "haan update karo"])
 def test_an_ordinary_yes_saves_the_address(play, fake, yes):
     play("Flat 9, Orchid Heights, Wakad, near Phoenix Mall, 411057", yes, reason="ADDRESS_ISSUE")
     assert fake.events("AWB1") == ["ADDRESS_UPDATED"]

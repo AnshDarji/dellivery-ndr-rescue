@@ -84,7 +84,7 @@ def test_customer_opted_out_elsewhere_gets_no_reply(chat, tms):
 
 def test_unknown_outcome_is_not_reported_as_booked(chat, fake):
     c = chat("tomorrow morning")
-    fake.script = ["500"] * 5
+    fake.script = ["500"] * 6
     reply = chat.agent.on_message(c, "yes")
     assert "isn't confirmed yet" in reply[0] and c.desk_reason == "write_outcome_unknown"
 
