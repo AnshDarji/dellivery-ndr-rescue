@@ -12,7 +12,7 @@ YES_WORDS = set("alright seringa kandippa கண்டிப்பா கண்�
                 "definitely proceed haan han ha haanji hanji hnji ji jee sahi theek thik thk tik pakka bilkul zaroor chalega "
                 "हाँ हां हा जी सही ठीक बिल्कुल बिलकुल சரியானது சரியா पक्का कन्फर्म ओके जरूर चलेगा "
                 "ஆம் ஆமாம் ஆமா ஆமாங்க சரி சரிங்க சரிதான் அதுதான் அதேதான் சரியாக ஓகே ஓகேங்க உறுதி கன்ஃபார்ம் aam aama sari seri 👍 👌 ✅ 🆗".split())
-YES_PHRASES = re.compile(r"go ahead|do it|book it|please book|sounds good|that works|works for me|all good|i (?:confirm|agree|accept)|(?:book |confirm )?kar ?do|(?:बुक |कन्फर्म )?कर दो|பண்ணுங்க|pannunga|pannidunga")
+YES_PHRASES = re.compile(r"go ahead|do it|book it|please book|sounds good|that works|works for me|all good|of course|i (?:confirm|agree|accept)|(?:book |confirm )?kar ?do|(?:बुक |कन्फर्म )?कर दो|பண்ணுங்க|pannunga|pannidunga")
 YES_FILLER = set("cool chalo chaliye rahega rahegi रहेगा रहेगी भैया சார் dhaan தான் then it is that this all good please thanks thank you hai kar do karo kijiye go ahead है कर दो कीजिए धन्यवाद நன்றி நன்றிங்க nandri nandringa romba ரொம்ப so very much a lot bahut बहुत bhai bhaiya sir anna akka dhanyavaad dhanyavad dhanyawad shukriya शुक्रिया aapka aapko आपका आपको மிகவும் மிக்க இருக்கு இப்போ ippo".split())
 # These add nothing to a yes: "ok book it bro", "ஆமா பண்ணுங்க".
 FILLER = YES_FILLER | set("bro yaar da pa thing sounds works for me book done accha acha achha a lot of course same i agree accept madam mam boss dear anna akka thambi "
@@ -67,7 +67,7 @@ def is_yes(text: str, question: str | None = None) -> bool:
     A return cannot be undone. "Yes, I will take it" and "yes, the parcel please" want the parcel, so there only plain words may stand next to a yes.
     """
     text = re.sub(r"\bwhy not\b", " ", NOW_FINE.sub("", usual(text)), flags=re.I)
-    text = SAID_ANYWAY.sub(" ", re.sub(r"\bof course\b", "yes", text, flags=re.I))
+    text = SAID_ANYWAY.sub(" ", text)
     if question != RTO:
         text = AT_HOME.sub(" ", text)
     elif begins_with_yes(text):  # "haan bhej do wapas". Without the yes it may mean: send it to me again

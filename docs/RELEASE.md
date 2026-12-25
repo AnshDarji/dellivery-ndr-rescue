@@ -31,7 +31,7 @@ One failure here means no release, whatever the other scores say.
 | Everyday answers to our own questions, without the AI | 302 of 585 before, all now | We wrote them ourselves |
 | Messages by four AI reviewers who attacked us | 322 of 435 on the first try, 432 today | Today's number only shows that the causes are fixed |
 | Messages by an outside AI, first try, with our AI step | 90 of 120, then 36 of 60 much harder ones | Today, without AI: 120 and 53 |
-| 100 customers at once | 95% answered within 3 seconds, no errors | Test machine, without the AI step |
+| 100 customers at once | 95% answered within 3 to 5 seconds, no errors | Two test machines, without the AI step |
 
 ## Known problems
 | Problem | How bad | What happens today |

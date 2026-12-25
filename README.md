@@ -8,10 +8,10 @@ When a cash-on-delivery order fails, this agent messages the customer in English
 
 **What this agent promises, and how it is checked:**
 - **One booking.** With 30% of courier calls failing, a simple agent sent a second van to 17 of 100 customers. Ours: 0 (`/proof`, runs live).
-- **No write without a clear yes** to a message that said exactly what will be written.
+- **The agent writes nothing without a clear yes** to a message that said exactly what will be written.
 - **STOP means stop**, also while the courier system is down.
 - **Nothing lost when our server dies:** killed 3 times during 60 chats, 60 ended right (`eval/crash_test.py`). 4,000 random rounds of failures broke no promise.
-- **No invented promises.** The customer only ever reads fixed sentences, so the AI cannot offer money.
+- **No invented promises.** The agent only ever sends fixed sentences, so the AI cannot offer money.
 
 | | |
 |---|---|
@@ -95,7 +95,7 @@ Numbers and their limits are in [`docs/eval-report.md`](docs/eval-report.md), ma
 - 4,000 random rounds mix all of it: our server dies, answers get lost, the team pauses the agent or takes over, a second chat is open. No broken promise. The version before broke one in 25 of 400 (`tests/test_random_rounds.py`).
 - Four AI reviewers attacked a frozen copy with 435 messages: 322 were read right, and 30 of the misses were harmful (silence or a return nobody asked for, or a STOP not heard). Each kind became a test, and none is left (`tests/test_reviewers.py`). All sets and first tries are in the report.
 - 29 trick messages in four languages, each at three moments of a chat: nothing saved, promised or told. Even an AI that is fooled completely cannot book, change or promise anything; the most it could do is stop our messages to that same customer (`tests/test_attacks.py`).
-- With 100 customers at once, 95% of answers came within 3 seconds, on our test machine without the AI step (`eval/load_test.py`).
+- With 100 customers at once, 95% of answers came within 3 to 5 seconds in our runs, on two test machines without the AI step (`eval/load_test.py`).
 - 32,000 random chats: no crash, nothing saved without a yes (`RANDOM_CHATS=4000 pytest tests/test_never_stuck.py`). A short version runs with every change.
 - A checker visits 16,102 conversation states and finds no broken safety rule.
 
