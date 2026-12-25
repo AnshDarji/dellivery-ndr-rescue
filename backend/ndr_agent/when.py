@@ -141,7 +141,12 @@ def _one_thing(m: re.Match) -> str:
     return m[0] if any(said.lastgroup in ("no", "busy") for said in BEFORE.finditer(m[1])) else m[1] + " "
 
 
+# "afternoon instead of morning", "subah ki jagah shaam": the time they are leaving behind is taken out.
+LEFT_BEHIND = re.compile(r"\binstead of (?:the |in the )?(?:morning|afternoon|evening)\b|(?<!\w)(?:subah|dopahar|shaam|sham|morning|afternoon|evening|सुबह|दोपहर|शाम) (?:ki jagah|के बदले|की जगह|ke badle)(?!\w)", re.I)
+
+
 def read_when(text: str, today: dt.date) -> When:
+    text = LEFT_BEHIND.sub(" ", text)
     text = THESE_DAYS.sub(" ", THAN.sub(" ", WEEK_COMMA_DAY.sub(_one_thing, DAY_COMMA_WEEK.sub(r"\1 ", text))))
     when, wanted, named, facts, busy, rest = When(), [], [], [], set(), []
     all_days, all_slots, last = set(), set(), None

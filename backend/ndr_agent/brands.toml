@@ -16,6 +16,6 @@ calls = true
 ["Bombay Shaving Co"]
 tone = "formal"
 
-# Examples of stricter rules: returns go to a person first.
+# Example of a brand's own rule: no phone calls. Every brand may still settle everything.
 ["Lenskart Lite"]
-actions = ["reattempt", "address_update", "prepaid"]
+calls = false

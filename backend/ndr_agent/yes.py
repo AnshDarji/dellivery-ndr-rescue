@@ -10,10 +10,10 @@ from .spelling import clean, rx, usual
 
 YES_WORDS = set("alright seringa kandippa கண்டிப்பா கண்டிப்பாக கரெக்ட் yes yeah yeh yep yup ya yea yeap yess y k kk ok okay okey okk oki okie sure correct confirm confirmed right done perfect great fine good absolutely agreed exactly certainly indeed "
                 "definitely proceed haan han ha haanji hanji hnji ji jee sahi theek thik thk tik pakka bilkul zaroor chalega "
-                "हाँ हां हा जी सही ठीक बिल्कुल पक्का कन्फर्म ओके जरूर चलेगा "
+                "हाँ हां हा जी सही ठीक बिल्कुल बिलकुल சரியானது சரியா पक्का कन्फर्म ओके जरूर चलेगा "
                 "ஆம் ஆமாம் ஆமா ஆமாங்க சரி சரிங்க சரிதான் அதுதான் அதேதான் சரியாக ஓகே ஓகேங்க உறுதி கன்ஃபார்ம் aam aama sari seri 👍 👌 ✅ 🆗".split())
 YES_PHRASES = re.compile(r"go ahead|do it|book it|please book|sounds good|that works|works for me|all good|i (?:confirm|agree|accept)|(?:book |confirm )?kar ?do|(?:बुक |कन्फर्म )?कर दो|பண்ணுங்க|pannunga|pannidunga")
-YES_FILLER = set("cool chalo chaliye rahega rahegi रहेगा रहेगी भैया சார் dhaan தான் then it is that this all good please thanks thank you hai kar do karo kijiye go ahead है कर दो कीजिए धन्यवाद நன்றி நன்றிங்க nandri nandringa romba ரொம்ப so very much a lot bahut बहुत bhai bhaiya sir anna akka dhanyavaad dhanyavad dhanyawad shukriya शुक्रिया".split())
+YES_FILLER = set("cool chalo chaliye rahega rahegi रहेगा रहेगी भैया சார் dhaan தான் then it is that this all good please thanks thank you hai kar do karo kijiye go ahead है कर दो कीजिए धन्यवाद நன்றி நன்றிங்க nandri nandringa romba ரொம்ப so very much a lot bahut बहुत bhai bhaiya sir anna akka dhanyavaad dhanyavad dhanyawad shukriya शुक्रिया aapka aapko आपका आपको மிகவும் மிக்க இருக்கு இப்போ ippo".split())
 # These add nothing to a yes: "ok book it bro", "ஆமா பண்ணுங்க".
 FILLER = YES_FILLER | set("bro yaar da pa thing sounds works for me book done accha acha achha a lot of course same i agree accept madam mam boss dear anna akka thambi "
                           "would will be suits suit nice ye yeh yahi wahi यही वही mera meri sakte sakta hain ho beta uncle aunty didi baba looks look very much so the order parcel "
@@ -36,6 +36,12 @@ DO_IT = {
             "(?:கேன்சல்|ரிட்டர்ன்|ரத்து|எடுத்துட்டு போ)[^ ]*"),  # not "send it back": to us, or to them again? That needs a yes in front
 }
 NOW_FINE = re.compile(r"\b(?:now|ab|abhi) (?=(?:it is |is |ye |yeh |sab |hai )*(?:correct|right|fine|ok|okay|good|perfect|sahi|theek))|(?:अब|अभी) (?=(?:ये |यह |सब )*(?:सही|ठीक))", re.I)
+
+# Polite or everyday words around a yes that change nothing: thanks, "I'm sure".
+SAID_ANYWAY = re.compile(r"\b(?:i'?m sure|i am sure|thank(?:s| you)(?: (?:very|so) much)?(?: for (?:your|the) help)?)\b", re.I)
+# "I will be at home" agrees to a visit or a new address. It is never a yes to sending the order back.
+AT_HOME = re.compile(r"(?<!\w)(?:(?:i|he|she|we) will be (?:there|at home|home)|i am (?:available|at home|home)|i want it|don'?t be late|that time is fine|(?:please )?(?:confirm the booking|book the slot)|see you then"
+                     r"|(?:main )?(?:ghar (?:pe |par )?(?:hi )?)?(?:rahunga|rahungi|hu|hoon)|मैं घर पर (?:रहूँगा|रहूँगी)|(?:please )?update(?: it| kar ?do)?|i will pay now|upi se|online karunga)(?!\w)", re.I)
 
 FRIENDLY = re.compile("[\U0001F600-\U0001F601\U0001F603-\U0001F60E\U0001F617-\U0001F61D\U0001F638-\U0001F63D\U0001F642\U0001F64B-\U0001F64C\U0001F64F\u2764\ufe0f\U0001F3FB-\U0001F3FF\U0001F44F]")  # says nothing by itself
 JOKING = re.compile("[\U0001F600-\U0001F64F\U0001F923\U0001F92C\U0001F644]|\\b(?:ha ?){2,}\\b|\\bhe ?he|\\blol\\b|^y(?:eah|a|ea),? right\\W*$|(?<!\\w)(?:ho sak\\w+|हो सक[^ ]+)", re.I)  # laughing, angry, sarcastic: ask again
@@ -61,6 +67,11 @@ def is_yes(text: str, question: str | None = None) -> bool:
     A return cannot be undone. "Yes, I will take it" and "yes, the parcel please" want the parcel, so there only plain words may stand next to a yes.
     """
     text = re.sub(r"\bwhy not\b", " ", NOW_FINE.sub("", usual(text)), flags=re.I)
+    text = SAID_ANYWAY.sub(" ", re.sub(r"\bof course\b", "yes", text, flags=re.I))
+    if question != RTO:
+        text = AT_HOME.sub(" ", text)
+    elif begins_with_yes(text):  # "haan bhej do wapas". Without the yes it may mean: send it to me again
+        text = re.sub(r"\bwapas bhej (?:do|dijiye|dena)\b|\bbhej (?:do|dijiye|dena) wapas\b", " ", text)
     if "?" in text or IS_QUESTION.match(text) or NOT_THE_ANSWER.search(text) or JOKING.search(FRIENDLY.sub(" ", text)):
         return False
     if question in DO_IT and DO_IT[question].search(text):
@@ -97,7 +108,7 @@ def agrees(text: str, u, question: str, day, slot) -> bool:
     It counts only if it says yes and nothing else, and names no other day, time or address.
     "Yes, and come tomorrow" to an address: the address is agreed, and the day is what we ask about next.
     """
-    text, besides = usual(clean(text)), u.besides
+    text, besides = SAID_ANYWAY.sub(" ", usual(clean(text))), SAID_ANYWAY.sub(" ", u.besides)
     if question == RTO:
         besides = SEND_BACK.sub(" ", text)
     elif question in DO_IT:

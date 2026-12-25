@@ -337,7 +337,7 @@ PRICE_RX = rx(
     "|पैसे (?:वापस|वापिस)|डिलीवरी (?:फ्री|मुफ्त)|(?:फ्री|मुफ्त) (?:डिलीवरी|में)|छूट|डिस्काउंट|रिफंड|(?:दाम|कीमत) (?:थोड़ा |थोड़े |कुछ )?कम|कम (?:करो|कर दो|कीजिए|करिए|हो सकता|होगा)", "தள்ளுபடி|டிஸ்கவுண்ட்|ரீஃபண்ட்|விலை.? ?(?:[^ ]+ )?குறை|பணம் திரும்ப|(?:காசு|பணம்|பைசா|kaasu|kasu|panam) (?:திருப்பி|திரும்ப|thirup+i|thirumba)")
 CALL_ME = rx(r"(?:someone |please |can you |kindly )?(?:call|phone|ring) me|call back|(?:return|give) (?:my|me a) call|(?:call|phone) (?:karo|karna|kijiye|karein|kariye|pannunga)|(?:फोन|कॉल) (?:करो|करें|कीजिए|करिए|कर दो)", "(?:கால்|போன்) பண்ணு|அழையுங்க|கூப்பிடு")
 WRONG_PERSON = rx("wrong (?:number|person)|(?:galat|rong|wrong) (?:number|no|nmbr)|(?:गलत|रॉन्ग|रांग|राँग) (?:नंबर|नम्बर)", "(?:தவறான|தப்பான|ராங்) (?:எண்|நம்பர்)")  # must not cancel somebody else's order
-HUMAN_RX = rx("legal (?:action|notice|case)|consumer (?:court|forum|cell)|(?:inform|call|go to|complain to)(?: the)? police|police (?:mein|me|ko|case|bula\\w*)|lawyer|vakil|उपभोक्ता|पुलिस (?:में|को)|कानूनी|help|human|agent|representative|customer care|(?:talk|speak) (?:to|with) (?:someone|a person|your|the|a)|manager|senior|supervisor|complaint|complain|shikayat|kisi se baat|insaan se baat|baat (?:karwao|karni|karao|karwa)"
+HUMAN_RX = rx("legal (?:action|notice|case)|consumer (?:court|forum|cell)|(?:inform|call|go to|complain to)(?: the)? police|police (?:mein|me|ko|case|bula\\w*)|lawyer|vakil|उपभोक्ता|पुलिस (?:में|को)|कानूनी|human|agent|representative|customer care|(?:talk|speak) (?:to|with) (?:someone|a person|your|the|a)|manager|senior|supervisor|complaint|complain|shikayat|kisi se baat|insaan se baat|baat (?:karwao|karni|karao|karwa)|^\W*(?:please |pls |i )?(?:need |want )?help(?: me)?(?: please| pls)?\W*$|(?:need|want) help"
               "|मदद|किसी से बात|से बात कर|हेल्प|मैनेजर|सीनियर|शिकायत",
               "உதவி|ஹெல்ப்|மேனேஜர்|(?:பேச|pesa) ?(?:வேண்டும்|ணும்|num|venum)|pesunga|பேசுங்க")
 RECEIVED_RX = rx(  # only when nothing in the message is negative or a question
@@ -367,6 +367,7 @@ CHANGES_MIND = re.compile(r"\.\.+|\b(?:(?:oh |arre |no |nahi |illa )*(?:sorry|sr
 
 def understand(raw: str, today: dt.date, question: str | None = None) -> Understanding:
     """`question`: what waits for a yes. "Ok send it" agrees to a delivery, not to a return."""
+    raw = re.sub(r"\bdon'?t be late\b", "", raw, flags=re.I)  # a wish to the rider, not a "no"
     u = _understand(raw, today, question)
     parts = [part for part in CHANGES_MIND.split(usual(clean(raw))) if part.strip(" .,!?")]
     if len(parts) < 2 or u.intent in (OPT_OUT, WHO) or u.address:

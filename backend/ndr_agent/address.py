@@ -40,11 +40,15 @@ _LEAD = re.compile(
     r"|address galat hai\.?|(?:galat|galt|glt) (?:pata|pta|address|adress) (?:hai|h)\.?|(?:house no|number) (?:is )?missing(?: tha| hai)?\.?|ghar ka number missing tha\.?"
     r"|पता गलत है[।.]?|முகவரி தவறு\.?"
     r"|(?:(?:the|my|mera|en|ennoda) )?(?:address|adress|pata|pta|mugavari) (?:is |was )?(?:thapp[ua]|galat|galt|glt|wrong|incorrect|incomplete|adhoora|maari\w*)(?: (?:hai|h|tha|iruk\w*|anna|bro|bhaiya|sir))*(?=\W)[.,:!]?)\s*", re.I)
+# More ways to start: "Correct one is ...", "Sahi address ye hai: ...". These words are talk, not part of the street.
+OPENING = re.compile(r"^\W*(?:(?:correct|new) one(?: is)?|(?:it|this) should be|actually it is|update (?:it )?to|i live at|is address pe bhej\w*|sahi address (?:ye|yeh) hai|(?:(?:naya )?address )?likh (?:lo|lijiye)"
+                     r"|(?:mera )?address badal gaya hai|address change ho gaya hai|ghar ka number (?:reh|rah) gaya tha|address galat likha hai|sahi (?:address|pata)(?: hai)?"
+                     r"|(?:मेरा |कृपया )?(?:सही )?पता(?: (?:गलत (?:लिखा है|था|है)|बदल गया है|ठीक कर दीजिए|यह है|है))?|(?:சரியான|புதிய) முகவரி|முகவரி (?:தவறாக உள்ளது|தவறு|தப்பு))(?!\w)\s*[.।:,=-]*\s*", re.I)
 _IT_IS = re.compile(r"^(?:it is|it's|its|which is|that is|that's|the rest is|rest is|yeh hai|address is|my address is|mera address)\s+", re.I)
 NOT_THAT_ONE = re.compile(r"^\s*(?:no(?:[,!]\s*|\s+(?=it))|(?:nahi|nahin|nhi|नहीं|illa|இல்லை)[,.!]?\s+)", re.I)  # "No, 12 Gandhi Street". But "No. 12" is a number
 _LANDMARK = [
     re.compile(r"^(?:(?:change )?(?:the |my |nearest |nearby )?(?:landmark|लैंडमार्क|லேண்ட்மார்க்)(?: (?:is|hai|should be|will be|change(?:d)?(?: to)?|to|ko))*|near|opposite|opp\.?|behind|beside|next to)[: ]+(.+)$", re.I),
-    re.compile(r"^(.+?) (?:ke|k) (?:paas|pass|saamne|samne|peeche|bagal)(?: mein| me)?(?: (?:wali|wala|waali|waala) (?:gali|galli|road|building|ghar|makan|jagah))?(?: (?:mera |hamara )?(?:ghar|makan|flat))?(?: hai)?$", re.I),
+    re.compile(r"^(.+?) (?:ke|k) (?:paas|pass|pas|najdeek|saamne|samne|peeche|bagal)(?: mein| me)?(?: (?:wali|wala|waali|waala) (?:gali|galli|road|building|ghar|makan|jagah))?(?: (?:mera |hamara )?(?:ghar|makan|flat))?(?: hai)?$", re.I),
     re.compile(r"^(.+?) के (?:पास|सामने|पीछे)(?: (?:मेरा )?(?:घर|मकान))?(?: है)?$"),
     re.compile(r"^(.+?) (?:அருகில்|அருகே|எதிரில்|எதிர்ல|பக்கத்தில்|பக்கத்துல|கிட்ட|pakkathula|pakathula|ethirla|edhirla)(?: (?:iruk\w*|veedu|வீடு|இருக்கு?))*$", re.I),
 ]
@@ -68,7 +72,7 @@ TALKING = rx("i|me|we|you|am|will|wait|later|leave|busy|know|idea|hoon|raha|rahi
 SENTENCE = r"[,\n]| (?:but|lekin|magar|लेकिन|ஆனா|ஆனால்)(?: |$)|(?<=[^\W\d_]{3})[.!।] +(?=[^\W\d_])"  # not after "No." or "M.G."
 HOUSE_IS = re.compile(r"^(?:the |my |mera |meri )?(?:house|flat|door|plot|makan|makaan|ghar ka) (?:number|no\.?|nambar) (?:is|hai) +(?=\S*\d)", re.I)
 LEFTOVERS = {"the", "my", "and", "is", "aur", "hai", "mera", "और", "है", "மற்றும்", "the area"}
-IN_ONE_BREATH = re.compile(r"(\d[^,\n]*?) +((?:near|opposite|opp\.?|behind|beside|next to|(?:nearest )?landmark(?: is)?:?) )", re.I)  # "12 rose road near sbi atm"
+IN_ONE_BREATH = re.compile(r"([^,\n]*?[^,\n ]) +((?:near|opposite|opp\.?|behind|beside|next to|(?:nearest )?landmark(?: is)?:?) )", re.I)  # "12 rose road near sbi atm"
 NO_NUMBER = rx(r"no (?:house|flat|door) (?:number|no)|(?:house|flat|door|ghar ka|makan ka|makaan)? ?(?:number|no|nambar) (?:nahi|nahin|nhi|illa)|(?:don't|dont|do not) have (?:a |any )?(?:house |flat |door )?number"
                 "|नंबर नहीं|नम्बर नहीं", "எண் இல்லை|நம்பர் இல்லை")
 
@@ -135,7 +139,7 @@ def _parts(text: str) -> Address:
         rest = rest[:m.start()] + rest[m.end():]
     rest = NOT_THAT_ONE.sub("", rest)
     rest = TALK_AFTER.sub("", rest.rstrip(" .,!।-"))
-    while (shorter := TALK_BEFORE.sub("", _LEAD.sub("", rest))) != rest:  # "House no is missing. Full address: ..."
+    while (shorter := OPENING.sub("", TALK_BEFORE.sub("", _LEAD.sub("", rest)))) != rest:  # "House no is missing. Full address: ..."
         rest = shorter
     rest = _IT_IS.sub("", re.sub(r"\bopp\. ?", "opposite ", rest, flags=re.I))
     line, landmark_next = [], False
