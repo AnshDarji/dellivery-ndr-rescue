@@ -196,7 +196,7 @@ export function CityPage({ name }: { name: string }) {
   if (!data) return <p className="empty">{error || 'Counting…'}</p>
   const c = data.cities.find(c => c.name.toLowerCase() === name.toLowerCase())
   if (!c) return <main className="wrap"><div className="pagehead"><h1>No orders from {name} yet</h1></div><a className="button" href="/cities">See all cities</a></main>
-  const slot = weakest(c), bad = misses(c), best = SLOTS.filter(s => enough(c.slots[s]) && percent(c.slots[s]) >= 80).sort((a, b) => percent(c.slots[b]) - percent(c.slots[a]))[0], asked = total([c])[0]
+  const slot = weakest(c), bad = misses(c), best = SLOTS.filter(s => enough(c.slots[s]) && percent(c.slots[s]) >= GOAL).sort((a, b) => percent(c.slots[b]) - percent(c.slots[a]))[0], asked = total([c])[0]
   const advice: ReactNode = bad && best ? <p>{capital(best)}s work well in {c.name}: {c.slots[best][0] - c.slots[best][1]} of {c.slots[best][0]} came. When you change a booking, offer the {best}.</p>
     : bad ? <p>No time of the day works well in {c.name} yet. Please check with the courier.</p>
     : c.need ? <p>{c.need === 1 ? 'One customer is' : `${c.need} customers are`} waiting for your team.</p> : <p>{c.silent > 0 ? `${c.silent} ${c.silent === 1 ? 'customer' : 'customers'} did not answer. Phone them when there is time.` : 'Nothing to do here. The agent is handling every chat.'}</p>
@@ -235,11 +235,12 @@ export function Find() {
   }, [text])
   const none = found && !found.cities.length && !found.orders.length
   return (
-    <div className="find" onKeyDown={e => { if (e.key === 'Escape') setText('') }}>
+    <form className="find" role="search" onKeyDown={e => { if (e.key === 'Escape') setText('') }} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setText('') }}
+      onSubmit={e => { e.preventDefault(); (e.currentTarget.querySelector('.found a') as HTMLElement | null)?.click() }}>
       <Icon name="pin" /><input type="search" aria-label="Find a city, pincode or order" placeholder="City, pincode or order" value={text} onChange={e => setText(e.target.value)} />
       {found && <div className="found">{none && <p>Nothing found.</p>}
         {found.cities.map(c => <a key={c.name} href={`/city/${encodeURIComponent(c.name)}`}><Town pincode={c.pincode} /><span><b>{cityName(c.name)}</b><small>{number(c.orders)} failed deliveries</small></span></a>)}
         {found.orders.map(o => <a key={o.awb} href={o.id ? `/console/${o.id}` : `/city/${encodeURIComponent(o.city)}`}><Town pincode={o.pincode} /><span><b>Order {o.awb}</b><small>{o.brand}, {cityName(o.city)}{o.id ? '' : '. No chat yet'}</small></span></a>)}</div>}
-    </div>
+    </form>
   )
 }

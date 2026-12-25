@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { LANGUAGES, OUTCOMES, REASONS, call, clock, day, why } from './api'
+import { LANGUAGES, OUTCOMES, REASONS, call, clock, day, stamp, why } from './api'
 import { Phone } from './Phone'
 import { van } from './art'
 import { Icon, Tick } from './parts'
@@ -17,16 +17,16 @@ export interface PhoneKey { key: string; say: string; sends: string }
 /** The page around the chat, in the customer's own language. What the agent says comes from the server. */
 export const WORDS: Record<string, {
   speak: string; type: string; send: string; stop: string; booked: string; locale: string; times: Record<string, string>; place: string; findingPlace: string
-  calling: string; answer: string; decline: string; again: string; hangUp: string; ended: string; noVoice: string
+  calling: string; answer: string; decline: string; again: string; hangUp: string; ended: string; noVoice: string; youStopped: string
 }> = {
   en: { speak: 'Language', type: 'Type a message', send: 'Send', stop: 'Stop messages', booked: 'Booked', locale: 'en-IN', times: { morning: 'morning', afternoon: 'afternoon', evening: 'evening' }, place: 'Share my location', findingPlace: 'Finding your place…',
-    calling: 'is calling', answer: 'Answer', decline: 'Decline', again: 'Say it again', hangUp: 'Hang up', ended: 'Call ended', noVoice: 'This device has no voice for this language, so please read along.' },
+    calling: 'is calling', answer: 'Answer', decline: 'Decline', again: 'Say it again', hangUp: 'Hang up', ended: 'Call ended', noVoice: 'This device has no voice for this language, so please read along.', youStopped: 'You said STOP. We will not message you again.' },
   hinglish: { speak: 'Bhasha', type: 'Message likhein', send: 'Bhejein', stop: 'Message band karein', booked: 'Book ho gaya', locale: 'en-IN', times: { morning: 'subah', afternoon: 'dopahar', evening: 'shaam' }, place: 'Meri location bhejein', findingPlace: 'Jagah dhoondh rahe hain…',
-    calling: 'ka call aa raha hai', answer: 'Uthayein', decline: 'Kaat dein', again: 'Phir se sunein', hangUp: 'Call khatam karein', ended: 'Call khatam', noVoice: 'Is phone mein is bhasha ki awaaz nahi hai, please padh lein.' },
+    calling: 'ka call aa raha hai', answer: 'Uthayein', decline: 'Kaat dein', again: 'Phir se sunein', hangUp: 'Call khatam karein', ended: 'Call khatam', noVoice: 'Is phone mein is bhasha ki awaaz nahi hai, please padh lein.', youStopped: 'Aapne STOP likha. Ab hum aapko message nahi karenge.' },
   hi: { speak: 'भाषा', type: 'मैसेज लिखें', send: 'भेजें', stop: 'मैसेज बंद करें', booked: 'बुक हो गया', locale: 'hi-IN', times: { morning: 'सुबह', afternoon: 'दोपहर', evening: 'शाम' }, place: 'मेरी लोकेशन भेजें', findingPlace: 'जगह ढूँढ रहे हैं…',
-    calling: 'का कॉल आ रहा है', answer: 'उठाएँ', decline: 'काट दें', again: 'फिर से सुनें', hangUp: 'कॉल खत्म करें', ended: 'कॉल खत्म', noVoice: 'इस फ़ोन में इस भाषा की आवाज़ नहीं है, कृपया पढ़ लें।' },
+    calling: 'का कॉल आ रहा है', answer: 'उठाएँ', decline: 'काट दें', again: 'फिर से सुनें', hangUp: 'कॉल खत्म करें', ended: 'कॉल खत्म', noVoice: 'इस फ़ोन में इस भाषा की आवाज़ नहीं है, कृपया पढ़ लें।', youStopped: 'आपने STOP लिखा है। अब हम आपको मैसेज नहीं करेंगे।' },
   ta: { speak: 'மொழி', type: 'மெசேஜ் எழுதுங்கள்', send: 'அனுப்பு', stop: 'செய்திகளை நிறுத்து', booked: 'பதிவாகியுள்ளது', locale: 'ta-IN', times: { morning: 'காலை', afternoon: 'மதியம்', evening: 'மாலை' }, place: 'என் இருப்பிடத்தை அனுப்பு', findingPlace: 'இடத்தைத் தேடுகிறோம்…',
-    calling: 'அழைக்கிறது', answer: 'எடு', decline: 'துண்டி', again: 'மீண்டும் சொல்லுங்கள்', hangUp: 'அழைப்பை முடி', ended: 'அழைப்பு முடிந்தது', noVoice: 'இந்தக் கருவியில் இந்த மொழிக்கான குரல் இல்லை, தயவுசெய்து படியுங்கள்.' },
+    calling: 'அழைக்கிறது', answer: 'எடு', decline: 'துண்டி', again: 'மீண்டும் சொல்லுங்கள்', hangUp: 'அழைப்பை முடி', ended: 'அழைப்பு முடிந்தது', noVoice: 'இந்தக் கருவியில் இந்த மொழிக்கான குரல் இல்லை, தயவுசெய்து படியுங்கள்.', youStopped: 'நீங்கள் STOP என்று அனுப்பியுள்ளீர்கள். இனி உங்களுக்கு செய்தி வராது.' },
 }
 
 export function Bubbles({ messages, mine, working }: { messages: Message[]; mine: 'customer' | 'desk'; working?: boolean }) {
@@ -42,7 +42,7 @@ export function Bubbles({ messages, mine, working }: { messages: Message[]; mine
         <div key={m.id} className={`bubble ${(m.from === 'customer') === (mine === 'customer') ? 'mine' : 'theirs'} ${m.from}`}>
           {m.from === 'ops' && <b>Dellivery team</b>}
           <Linked text={m.text} />
-          <time>{clock(m.at)}</time>
+          <time>{stamp(m.at)}</time>
         </div>
       ))}
       {working && <div className="bubble theirs dots" role="status" aria-label="Working on it"><i /><i /><i /></div>}
@@ -120,7 +120,7 @@ export function ChatBox({ live, chat }: { live: ReturnType<typeof useChat>; chat
         <select value={chat.language} disabled={waiting !== null} onChange={e => void post('/language', { language: e.target.value })}>{chat.languages.map(l => <option key={l} value={l}>{LANGUAGES[l]}</option>)}</select></label>}
       <Bubbles messages={shown} mine="customer" working={waiting !== null} />
       {booked && <p className="booked"><Tick />{words.booked}: {day(chat.day!, words.locale)}, {words.times[booked]}<svg viewBox="-86 -46 128 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: van }} /></p>}
-      {chat.state === 'opted_out' && <p className="small">You said STOP. We will not message you again.</p>}
+      {chat.state === 'opted_out' && <p className="small">{words.youStopped}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {!waiting && (chat.choices.length > 0 || chat.wants_place) && (
         <div className="quick">
@@ -163,6 +163,7 @@ export function Progress({ chat }: { chat: ChatData | null }) {
   if (booked) stages.push(visit === 'came' ? ['done', 'The parcel came', 'The customer told us.']
     : visit ? ['problem', visit === 'unclear' ? 'A person checks the answer' : 'The parcel did not come', 'It goes to the top of the team’s list.']
     : ['next', 'We ask if it came', asked >= 0 ? 'Waiting for the answer.' : 'Once, after the promised time.'])
+  else if (chat?.call === 'ringing' || chat?.call === 'answered') stages.push(['next', 'We phone the customer', 'One call, when the message and reminder get no reply.'])
   else if (person) stages.push(['problem', 'A person takes over', 'The team sees the full chat.'])
   return (
     <ol className="progress">{stages.map(([state, title, detail], i) => (

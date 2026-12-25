@@ -1,4 +1,4 @@
-import { LANGUAGES, REASONS, REQUESTS, VISITS, clock, day, deskReason } from './api'
+import { LANGUAGES, REASONS, REQUESTS, VISITS, stamp, day, deskReason } from './api'
 
 export interface Step { at: string; kind: string; data: Record<string, any> }
 
@@ -60,6 +60,6 @@ export function describe({ kind, data }: Step): [string, string?] | null {
 export function StepLine({ step }: { step: Step }) {
   const line = describe(step)
   if (!line) return null
-  return <li className={`${step.kind} ${step.data.by ?? ''}`}><time>{clock(step.at)}</time><span><strong>{line[0]}</strong>{line[1] && <span className="small">{line[1]}</span>}</span></li>
+  return <li className={`${step.kind} ${step.data.by ?? ''}`}><time>{stamp(step.at)}</time><span><strong>{line[0]}</strong>{line[1] && <span className="small">{line[1]}</span>}</span></li>
 }
 

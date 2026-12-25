@@ -604,3 +604,15 @@ td small { display: block; }
   *, ::before, ::after { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+
+/* From the audit: the courier table stays inside its box, the call fits its chat, long names wrap, wide pictures scroll. */
+.workspace .about > table { width: calc(100% - 48px); }
+.chatbox .phone { min-height: 0; height: min(calc(100% + 16px), calc(100dvh - 90px)); overflow-y: auto; scroll-margin-top: 76px; }
+.lines .who, .lines .failed { min-width: 0; overflow-wrap: anywhere; }
+.chatbox form button { white-space: nowrap; }
+@media (max-width: 700px) {
+  .workspace .about > table { width: calc(100% - 32px); }
+  .lines .failed small { display: block; max-width: 92px; }
+  .waits { overflow-x: auto; } .waits svg { min-width: 640px; }
+  .chatbox form button { padding-inline: 12px; font-size: 15px; }
+}

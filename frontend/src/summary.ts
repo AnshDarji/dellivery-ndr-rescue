@@ -9,7 +9,7 @@ export interface Numbers {
   contacted: number; contacted_within_30_min: number; answered: number; resolved: number; rescued: number
   minutes_to_resolve_median: number | null; minutes_to_resolve_p90: number | null; double_bookings: number
   rupees_per_rescue: number | null; nobody_came: number; return_cost_avoided_at_most: number; groups: Record<string, number>
-  by_reason: Group[]; by_language: Group[]; where: { desk: number; silent: number }; visits: Overview['visits']
+  by_reason: Group[]; by_language: Group[]; where: { desk: number; silent: number }; needs_team: number; visits: Overview['visits']
   days: { date: string; contacted: number; fast: number; rescued: number; minutes: number | null }[]
 }
 export interface Side { booked_once: number; booked_twice: number; not_booked: number }
@@ -92,7 +92,7 @@ export function orders(view: string, counts: Record<string, number>, shown: numb
   if (n === undefined) return 'Counting…'
   switch (view) {
     case 'desk': return n ? `${count(n, 'order needs', 'orders need')} you${counts.rupees_waiting ? `, worth ${rupees(counts.rupees_waiting)}` : ''}. ${counts.late ? `${number(counts.late)} ${counts.late === 1 ? 'is' : 'are'} over the 2-hour goal.` : 'All are within the 2-hour goal.'}` : 'Nobody is waiting for you. The agent is handling every chat.'
-    case 'silent': return n ? `${count(n, 'customer')} did not answer our message and one reminder. Phone them when there is time.` : 'Everybody has answered so far.'
+    case 'silent': return n ? `${count(n, 'customer')} did not answer our message and one reminder. Phone them from your calling system when there is time.` : 'No customer is left waiting for a phone call.'
     case 'active': return n ? `The agent is talking to ${count(n, 'customer')}. You do not have to do anything.` : 'No chat is open right now.'
     case 'done': return `${count(n, 'order is', 'orders are')} finished. Nothing is left to do.`
     default: return `${count(n, 'chat')} from tests. They are not your work.`
@@ -122,7 +122,7 @@ export function results(n: Numbers | null, { booked }: Pick<Overview, 'booked'>)
     asked > 0 && `${number(booked.came)} of ${count(asked, 'new delivery', 'new deliveries')} came.`)
 }
 
-export const LED: [string, string][] = [['booked', 'New delivery booked'], ['online', 'Pays online'], ['address', 'Address fixed'], ['returned', 'Sent back'], ['desk', 'With your team'], ['silent', 'No answer'], ['waiting', 'Waiting for a reply'], ['stopped', 'Said STOP'], ['other', 'Closed without a booking']]
+export const LED: [string, string][] = [['booked', 'New delivery booked'], ['online', 'Pays online'], ['address', 'Address fixed'], ['returned', 'Sent back'], ['desk', 'With your team, not booked'], ['silent', 'No answer'], ['waiting', 'Waiting for a reply'], ['stopped', 'Said STOP'], ['other', 'Closed without a booking']]
 /** What happened to every failed delivery. */
 export function flow(all: Overview['flow']): string {
   const sums = LED.map(([key, name]) => [key, name, Object.values(all).reduce((n, led) => n + (led[key] ?? 0), 0)] as const).sort((a, b) => b[2] - a[2])

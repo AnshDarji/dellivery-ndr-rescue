@@ -162,7 +162,8 @@ function Silence({ live, chat }: { live: ReturnType<typeof useChat>; chat: ChatD
 function Try() {
   const [reason, setReason] = useState('CUSTOMER_NOT_REACHABLE')
   const [language, setLanguage] = useState('hinglish')
-  const [id, setId] = useState<string | null>(null)
+  const [id, setId] = useState<string | null>(() => sessionStorage.getItem('demo'))  // a reload keeps the chat
+  useEffect(() => { if (id) sessionStorage.setItem('demo', id); else sessionStorage.removeItem('demo') }, [id])
   const [breakIt, setBreakIt] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')

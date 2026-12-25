@@ -47,6 +47,7 @@ NEEDS_TEAM = and_(~SILENT, or_(db.ConversationRow.state == "handed_off", db.Conv
 
 # The Orders page: what its filter can pick, and in which orders the list can be.
 SAME_CITY = func.lower(func.trim(db.NdrRow.city))  # " patna" and "Patna" are one place
+FINISHED = ("done", "opted_out", "closed")
 GROUPS = {"reason": db.NdrRow.reason_code, "language": db.ConversationRow.language, "brand": db.NdrRow.brand, "city": SAME_CITY}
 AT_RISK = (db.NdrRow.cod_amount + metrics.RUPEES_PER_RETURN) * case((db.NdrRow.attempt_no > 1, 1.5), else_=1)  # as in _at_risk below
 SORTS = {
@@ -315,8 +316,10 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
             query = query.where(db.ConversationRow.channel != "eval")
         if state in ("desk", "silent"):
             query = query.where(NEEDS_TEAM if state == "desk" else SILENT)
-        elif state in ("active", "done"):
+        elif state == "active":
             query = query.where(db.ConversationRow.state == state, ~NEEDS_TEAM)
+        elif state == "done":  # finished, stopped by the customer, or closed politely
+            query = query.where(db.ConversationRow.state.in_(FINISHED), ~NEEDS_TEAM)
         for group, column in GROUPS.items():
             if group != leave_out and pick[group]:
                 query = query.where(column.in_(pick[group]))
@@ -354,7 +357,7 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
         waiting = [(amount, at) for _, needs_team, _, amount, at in rows if needs_team]
         others = [state for state, needs_team, *_ in rows if not needs_team]
         late = [at for _, at in waiting if service.now() - at > GOAL_TO_RESOLVE]
-        return {"desk": len(waiting), "silent": sum(silent for _, _, silent, *_ in rows), "active": others.count("active"), "done": others.count("done"),
+        return {"desk": len(waiting), "silent": sum(silent for _, _, silent, *_ in rows), "active": others.count("active"), "done": sum(state in FINISHED for state in others),
                 "tests": tests, "rupees_waiting": sum(amount for amount, _ in waiting), "late": len(late), "oldest": min((at for _, at in waiting), default=None)}
 
     @app.get("/api/conversations/{conversation_id}", dependencies=[Depends(desk)])
@@ -429,7 +432,9 @@ def create_app(service: Service | None = None, background: bool = True) -> FastA
 
     @app.get("/api/metrics", dependencies=[Depends(desk)])
     def numbers():
-        return metrics.compute(service.session, service.now())
+        result = metrics.compute(service.session, service.now())
+        result["needs_team"] = counts()["desk"]  # the same count as on Today and Orders
+        return result
 
     # --- proof, public on purpose ---
     @app.get("/api/quality")

@@ -43,7 +43,10 @@ export function Phone({ live, chat }: { live: ReturnType<typeof useChat>; chat: 
   const script = [...said, ...menu.map(k => k.say)].join(' ')
   const button = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => { if (ringing) { button.current?.focus(); return ring() } }, [ringing])
+  const panel = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (ringing) { button.current?.focus({ preventScroll: true }); panel.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return ring() } }, [ringing])
+  const over = talking && !live.waiting && menu.length === 0
+  useEffect(() => { if (over) { const later = setTimeout(() => { quiet(); setTalking(false) }, 4000); return () => clearTimeout(later) } }, [over])
   useEffect(() => { if (talking && !live.waiting) setSilent(!speak(script, words.locale)) }, [talking, last?.id, live.waiting])  // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => quiet, [])
 
@@ -51,7 +54,7 @@ export function Phone({ live, chat }: { live: ReturnType<typeof useChat>; chat: 
   const answer = async (answered: boolean) => { if (answered) setTalking(true); await live.post('/call', { answered }) }
   const hangUp = () => { quiet(); setTalking(false) }
   return (
-    <div className={`phone ${ringing ? 'ringing' : ''}`} role="dialog" aria-label={`Dellivery ${words.calling}`}>
+    <div ref={panel} className={`phone ${ringing ? 'ringing' : ''}`} role="dialog" aria-label={`Dellivery ${words.calling}`}>
       <span className="face"><Icon name="phone" /></span>
       <b>Dellivery</b>
       <span>{ringing ? `${chat.brand} · ${words.calling}` : menu.length || live.waiting ? chat.brand : words.ended}</span>

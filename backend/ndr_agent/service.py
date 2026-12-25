@@ -512,6 +512,18 @@ class Service:
                     c.state, c.expecting = ACTIVE, c.expecting or "want"
             return ("taken_over" if mode == "human" else "handed_back"), {}
         self._desk_step(conversation_id, step)
+        if mode == "agent":
+            self._answer_what_is_waiting(conversation_id)
+
+    def _answer_what_is_waiting(self, conversation_id: str) -> None:
+        """While a person had the chat, the agent only saved what the customer wrote. Their last words get an answer now."""
+        with self.session() as s:
+            last = s.scalars(select(db.MessageRow).where(db.MessageRow.conversation_id == conversation_id).order_by(db.MessageRow.id.desc()).limit(1)).first()
+            if not last or last.sender != "customer":
+                return
+            last.handled = False
+            s.commit()
+        self.work_on(conversation_id)
 
     def finish(self, conversation_id: str) -> None:
         """The team is done with this order. If the customer writes again, it comes back to the team."""

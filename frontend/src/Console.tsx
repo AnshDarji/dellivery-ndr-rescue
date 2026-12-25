@@ -107,7 +107,8 @@ const PAGE = 25
 export function Desk() {
   const [selected, setSelected] = useState<string | null>(location.pathname.split('/')[2] ?? null)
   const [start, setStart] = useState<Start>('')
-  const [view, setView] = useState<string>(new URLSearchParams(location.search).get('view') ?? (selected ? '' : 'desk'))
+  const asked = new URLSearchParams(location.search).get('view')
+  const [view, setView] = useState<string>(asked === 'all' ? '' : asked ?? (selected ? '' : 'desk'))
   const [picked, pick] = useState(() => fromAddress(['reason', 'language', 'brand', 'city']))
   const [sorted, setSorted] = useState(new URLSearchParams(location.search).get('sort') ?? '')  // empty: the usual order of the list that is open
   const sort = SORTS.some(([code]) => code === sorted) ? sorted : ['desk', 'silent'].includes(view) ? 'urgent' : 'newest'
@@ -136,7 +137,7 @@ export function Desk() {
   useEffect(() => { callAndKeep<summary.Numbers>('/metrics').then(setMetrics, () => {}) }, [])
   useEffect(() => { const wait = setTimeout(() => setSearch(words.trim()), 250); return () => clearTimeout(wait) }, [words])
   useEffect(() => setPage(0), [view, picked, sort, search])
-  useEffect(() => toAddress(selected ? `/console/${selected}` : '/console', picked, { view: view === 'desk' && !selected ? '' : view, sort: sorted }), [selected, picked, view, sorted])
+  useEffect(() => toAddress(selected ? `/console/${selected}` : '/console', picked, { view: view === 'desk' && !selected ? '' : view || 'all', sort: sorted }), [selected, picked, view, sorted])
   // The back button of the browser goes from an order to the list.
   useEffect(() => {
     const back = () => { setStart(''); setSelected(location.pathname.split('/')[2] ?? null) }
@@ -214,7 +215,7 @@ const HELP: Record<string, [string, string]> = {
   promise_broken: ['The parcel did not come', 'We asked after the promised time, and the customer says they do not have it.'],
   visit_unclear: ['Please read the last message', 'We asked if the parcel came, and the answer was not clear.'],
   our_mistake: ['Our agent could not handle a message', 'That was our mistake, not the customer\'s. Please read the last message and answer.'],
-  wish_after_stop: ['No more messages, but they still want the parcel', 'Do not write to them. Read their last message, then phone them.'],
+  wish_after_stop: ['No more messages, but they still want the parcel', 'Do not write to them. Read their last message, then phone them from your calling system.'],
   no_payment_link: ['The courier system gave no payment link', 'The customer wants to pay online.'],
 }
 function headline(d: Detail): [string, string] {
@@ -341,10 +342,13 @@ function Path({ data }: { data: Detail }) {
 function Reply({ send, ready, language }: { send: (text: string) => Promise<ApiError | null>; ready: TeamReply[]; language: string }) {
   const [text, setText] = useState('')
   const [stopped, setStopped] = useState<ApiError | null>(null)
+  const [busy, setBusy] = useState(false)
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (!text.trim()) return
+    if (!text.trim() || busy) return  // a double click must not reach the customer twice
+    setBusy(true)
     const problem = await send(text)
+    setBusy(false)
     setStopped(problem?.instead ? problem : null)
     if (!problem) setText('')
   }
@@ -354,8 +358,8 @@ function Reply({ send, ready, language }: { send: (text: string) => Promise<ApiE
       <button type="button" onClick={() => { setText(stopped.instead!); setStopped(null) }}>Say instead: “We cannot change the price”</button></div>}
     <form className="reply" onSubmit={submit}>
       <select value="" aria-label={`Ready replies in ${language}`} onChange={e => setText(ready[Number(e.target.value)].text)}><option value="" disabled>Ready replies in {language}</option>{ready.map((r, i) => <option key={r.means} value={i}>{r.means}</option>)}</select>
-      <input value={text} onChange={e => setText(e.target.value)} placeholder="Write to the customer" aria-label="Your reply" />
-      <button className="main" disabled={!text.trim()}>Send</button>
+      <input value={text} onChange={e => setText(e.target.value)} placeholder="Write to the customer" aria-label="Your reply" maxLength={2000} />
+      <button className="main" disabled={!text.trim() || busy} aria-busy={busy}>Send</button>
     </form>
     </>
   )

@@ -16,6 +16,11 @@ function useLogin(needed: boolean) {
   const know = (yes: boolean) => { localStorage.setItem('team', yes ? 'in' : 'out'); setInside(yes); if (!yes) sessionStorage.clear() }
   const check = useCallback(() => { call('/counts').then(() => know(true), e => e instanceof ApiError && e.status === 401 ? know(false) : setError(why(e))) }, [])
   useEffect(() => { if (needed || remembered) check() }, [])  // a visitor on a public page is never asked
+  useEffect(() => {  // the login ran out while a page was open: show the form again
+    const out = () => { if (localStorage.getItem('team') === 'in') know(false) }
+    addEventListener('signed-out', out)
+    return () => removeEventListener('signed-out', out)
+  }, [])
   const logOut = () => { localStorage.setItem('team', 'out'); sessionStorage.clear(); void call('/logout', {}).finally(() => location.assign('/')) }
   return { inside, error, check, logOut }
 }

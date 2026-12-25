@@ -402,3 +402,23 @@ def test_odd_input_is_answered_and_not_a_server_error(web):
     assert say(('{"text":"' + "please come " * 400 + '"}').encode()) == 200
     assert say(b'{"text":"hello \\ud83d"}') == 200
     assert web.get("/api/conversations", headers={"Cookie": b"session=1.\xe9"}).status_code == 401
+
+
+def test_handing_back_answers_what_the_customer_wrote_meanwhile(desk, fake):
+    chat = start_demo(desk, "CUSTOMER_NOT_REACHABLE")
+    desk.post(f"/api/conversations/{chat}/takeover")
+    desk.post(f"/api/chat/{chat}", json={"text": "tomorrow morning"})
+    desk.post(f"/api/conversations/{chat}/handback")
+    now = desk.get(f"/api/chat/{chat}").json()
+    assert now["pending"] and "?" in now["messages"][-1]["text"]
+
+
+def test_every_order_is_in_one_tab_and_the_report_counts_what_today_counts(desk):
+    for texts in (["STOP"], ["HELP"], ["tomorrow morning", "yes"]):
+        chat = start_demo(desk, "CUSTOMER_NOT_REACHABLE")
+        for text in texts:
+            desk.post(f"/api/chat/{chat}", json={"text": text})
+    counts = desk.get("/api/counts").json()
+    assert counts["desk"] + counts["silent"] + counts["active"] + counts["done"] == 3 == len(desk.get("/api/conversations").json())
+    assert len(desk.get("/api/conversations?state=done").json()) == counts["done"] == 2
+    assert desk.get("/api/metrics").json()["needs_team"] == counts["desk"]

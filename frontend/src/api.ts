@@ -15,6 +15,7 @@ export async function call<T>(path: string, body?: unknown): Promise<T> {
   }
   const data = await response.json().catch(() => null)
   if (!response.ok) {
+    if (response.status === 401) dispatchEvent(new Event('signed-out'))
     const detail = typeof data?.detail === 'string' ? data.detail : 'The server did not answer properly. Please send it again.'
     throw new ApiError(response.status, detail, data?.instead)
   }
@@ -56,6 +57,8 @@ export const time = (at: string) =>
   new Date(at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 export const clock = (at: string) =>
   new Date(at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })
+/** The time, with the day too when it was not today. */
+export const stamp = (at: string) => new Date(at).toDateString() === new Date().toDateString() ? clock(at) : time(at)
 export const day = (date: string, locale = 'en-IN') =>
   new Date(`${date}T12:00:00Z`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: locale === 'en-IN' ? 'short' : 'long' })
 export const ago = (at: string) => {
