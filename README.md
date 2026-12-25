@@ -4,6 +4,15 @@ When a cash-on-delivery order fails, this agent messages the customer in English
 
 **The AI understands, code decides, templates speak, and every decision can be explained.**
 
+**The problem.** A courier system sometimes saves a booking but the answer never arrives. Simple software tries again and sends a second van. A customer told "booked" when nothing was saved waits at home for nobody.
+
+**What this agent promises, and how it is checked:**
+- **One booking.** With 30% of courier calls failing, a simple agent sent a second van to 17 of 100 customers. Ours: 0 (`/proof`, runs live).
+- **No write without a clear yes** to a message that said exactly what will be written.
+- **STOP means stop**, also while the courier system is down.
+- **Nothing lost when our server dies:** killed 3 times during 60 chats, 60 ended right (`eval/crash_test.py`). 4,000 random rounds of failures broke no promise.
+- **No invented promises.** The customer only ever reads fixed sentences, so the AI cannot offer money.
+
 | | |
 |---|---|
 | Live link | https://15-134-193-137.sslip.io |
@@ -24,7 +33,7 @@ Each chat is the live agent on a new test order. Bonus items are marked with ★
 5. **Break a promise.** Book again with "tomorrow morning, call me before coming", then press "Jump ahead" and answer "Nobody came". Press "See it as the team": both sides are next to each other, and the rider's note holds the request.
 6. **See why.** "See every decision" shows what it understood and which rule decided.
 7. **Break the rule yourself.** On an order, press "Reply to the customer" (that also takes the chat over) and offer 10% off. It is not sent, and you get a sentence you may send, in the customer's language.
-8. **Be the desk.** "Today" has the most urgent order on top. "Results" has the Friday report. On an order, "Summary" shows the rules of its brand: for Lenskart Lite a person decides about returns. "See it with 312 cities" shows the same pages with invented numbers.
+8. **Be the desk.** "Today" has the most urgent order on top. "Results" has the Friday report. On an order, "Summary" shows the rules of its brand, for example that Lenskart Lite has phone calls switched off. "See it with 312 cities" shows the same pages with invented numbers.
 
 ## Run it in one command
 ```bash
@@ -100,7 +109,7 @@ curl -X POST $URL/api/eval/conversations/$ID/messages -H 'Content-Type: applicat
 ## AI usage log
 | Where | How AI was used | How it was checked |
 |---|---|---|
-| Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 2,600+ automatic tests, 55 planted bugs the tests must catch, runs on the real sandbox |
+| Code, tests and documents | Written with Claude Code, in small steps, from decisions made by the author | 2,700+ automatic tests, 55 planted bugs the tests must catch, runs on the real sandbox |
 | Reply templates | Drafted with Claude in four languages, then reviewed line by line by Gemini: 70 sentences changed | Same fields in every language, no promise words. No native Hindi or Tamil speaker has checked them yet |
 | Inside the product | Reads messages the rules do not understand, and picks from a fixed list | Sees masked text only; cannot say yes for a customer; the confirmation question catches misreadings |
 | Not used on purpose | Writing to customers, working out dates, deciding what is a yes, writing to the TMS | These must be right every time, so plain code does them |
